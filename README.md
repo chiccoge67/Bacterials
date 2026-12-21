@@ -17,7 +17,8 @@ python main.py
 |---|---|
 | SPAZIO | pausa / riprendi |
 | N | un passo alla volta (in pausa) |
-| + / - | velocità di simulazione |
+| + / - | velocità del tempo |
+| ↑ / ↓ | velocità di movimento dei batteri |
 | Click sinistro | aggiunge cibo, oppure seleziona un batterio |
 | Click destro | aggiunge un nuovo batterio |
 | F | mostra / nasconde i nutrienti |
@@ -34,6 +35,7 @@ python main.py
 - **Crescere**: con energia in eccesso il raggio aumenta fino alla *taglia di divisione*.
 - **Moltiplicarsi**: scissione binaria in due figlie con metà energia e metà area; ogni figlia eredita il genoma con mutazioni casuali (geni + pesi del cervello).
 - **Morire**: per fame (energia a zero) o vecchiaia (gene *età massima*). Il corpo torna nel terreno come nutriente.
+- **Carnivori**: con il cibo scarso un vegetariano può mutare in carnivoro (rosso). I carnivori sono più lenti ma si segnalano le prede via radio, cacciano in branco e dividono il pasto.
 
 ## File
 

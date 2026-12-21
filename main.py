@@ -38,6 +38,10 @@ def main():
                     speed = min(speed + 1, 20)
                 elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
                     speed = max(speed - 1, 1)
+                elif event.key == pygame.K_UP:      # batteri più veloci
+                    world.move_scale = min(round(world.move_scale + 0.1, 1), 3.0)
+                elif event.key == pygame.K_DOWN:    # batteri più lenti
+                    world.move_scale = max(round(world.move_scale - 0.1, 1), 0.1)
                 elif event.key == pygame.K_r:
                     world.reset()
                     selected = None
@@ -66,7 +70,8 @@ def main():
 
         renderer.draw_food(world)
         renderer.draw_bacteria(world, selected)
-        renderer.draw_panel(world, selected, paused, speed, clock.get_fps())
+        renderer.draw_panel(world, selected, paused, speed, clock.get_fps(),
+                            world.move_scale)
         pygame.display.flip()
         clock.tick(C.FPS)
 

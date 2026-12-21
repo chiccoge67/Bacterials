@@ -53,6 +53,7 @@ CORPSE_TICKS = 90         # per quanti tick resta visibile il cadavere (solo gra
 
 # --- Movimento ----------------------------------------------------------------
 MAX_TURN = 0.25           # rotazione massima per tick (radianti)
+MOVE_SCALE = 1.0          # moltiplicatore globale della velocità (frecce SU/GIÙ)
 FRICTION = 0.85           # attrito del mezzo (velocità mantenuta per tick)
 PUSH_STRENGTH = 0.5       # quanto i batteri si spingono quando si sovrappongono
 
@@ -74,6 +75,28 @@ BRAIN_MUTATION_STRENGTH = 0.25
 # Trade-off: geni "costosi" aumentano il metabolismo
 SPEED_TRAIT_COST = 0.004      # costo extra per unità di max_speed
 EFFICIENCY_TRAIT_COST = 0.010 # costo extra per unità di efficienza
+
+# --- Carnivori (batteri che mangiano altri batteri) -------------------------
+# Una mutazione rara può trasformare un vegetariano in carnivoro. È molto più
+# probabile quando la madre si divide in una zona povera di cibo (stress da fame:
+# i batteri affamati mutano di più, come nella risposta SOS reale).
+CARNIVORE_MUTATION_BASE = 0.0005  # probabilità per figlia in condizioni normali
+CARNIVORE_MUTATION_STRESS = 0.03  # probabilità per figlia quando il cibo scarseggia
+STARVATION_FOOD = 0.15            # sotto questo nutriente nella cella = "carestia"
+CARNIVORE_REVERT = 0.002          # probabilità che un carnivoro torni vegetariano
+CARNIVORE_SPEED_FACTOR = 0.75     # i carnivori sono più lenti: 75% della loro velocità genetica
+CARNIVORE_METABOLISM = 1.15       # consumano il 15% in più (enzimi per digerire prede)
+CARNIVORE_PLANT_FACTOR = 0.11     # quanto bene un carnivoro mangia ancora i nutrienti
+PREY_SIZE_RATIO = 1.2             # da solo inghiotte prede fino a 1.2 volte il suo raggio
+PREDATION_EFFICIENCY = 0.8        # frazione dell'energia della preda che ottiene
+PREY_BIOMASS = 4.0                # energia extra per unità di raggio² della preda
+CARNIVORE_DIGEST = 60             # tick di digestione dopo un pasto (non può cacciare)
+SCENT_CELL = 20                   # griglia per "fiutare" prede e carnivori a distanza
+# Intelligenza di branco
+COMM_RADIUS = 130                 # raggio entro cui i carnivori si scambiano informazioni
+PACK_RADIUS = 40                  # alleati entro questa distanza contano come "branco"
+PACK_SIZE_BONUS = 0.35            # ogni alleato vicino permette prede più grandi (+35% raggio)
+PACK_SHARE = 0.4                  # frazione del pasto divisa con i carnivori in contatto radio
 
 # --- Cervello (AI) ------------------------------------------------------------
 # Piccola rete neurale: ingressi -> strato nascosto -> uscite (rotazione, spinta)

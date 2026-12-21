@@ -13,8 +13,12 @@ INPUTS = [
     "energia",         # riserva di energia (normalizzata)
     "affollamento",    # quanti vicini ha intorno
     "dimensione",      # quanto è vicino alla taglia di divisione
+    "pericolo_qui",    # odore di predatori intorno
+    "pericolo_lato",   # predatori più a destra (+) o a sinistra (-)
     "bias",            # costante 1
 ]
+# Nota: per un predatore i sensi "cibo_*" misurano l'odore delle PREDE invece dei
+# nutrienti. Così lo stesso istinto "vai verso il cibo" diventa "insegui le prede".
 OUTPUTS = ["rotazione", "spinta"]
 N_IN, N_HID, N_OUT = len(INPUTS), C.BRAIN_HIDDEN, len(OUTPUTS)
 
@@ -71,7 +75,8 @@ class Brain:
 
 
 class Genome:
-    def __init__(self, genes=None, brain=None):
+    def __init__(self, genes=None, brain=None, predator=False):
+        self.predator = predator
         if genes is None:
             genes = {}
             for name, (lo, hi, mean) in C.GENES.items():
@@ -83,8 +88,9 @@ class Genome:
     def __getitem__(self, name):
         return self.genes[name]
 
-    def mutated(self):
-        """Copia del genoma con mutazioni casuali (usata alla divisione)."""
+    def mutated(self, starving=False):
+        """Copia del genoma con mutazioni casuali (usata alla divisione).
+        starving=True se la madre si divide in una zona senza cibo."""
         child = {}
         for name, value in self.genes.items():
             lo, hi, _ = C.GENES[name]
@@ -94,4 +100,12 @@ class Genome:
                     value %= 1.0
                 value = _clamp(value, lo, hi)
             child[name] = value
-        return Genome(child, self.brain.mutated())
+        predator = self.predator
+        if predator:
+            if random.random() < C.CARNIVORE_REVERT:
+                predator = False
+        else:
+            p = C.CARNIVORE_MUTATION_STRESS if starving else C.CARNIVORE_MUTATION_BASE
+            if random.random() < p:
+                predator = True
+        return Genome(child, self.brain.mutated(), predator)

@@ -19,6 +19,11 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Carnivori: mutazione che trasforma un vegetariano in carnivoro, molto più probabile "
+                   "in carestia. I carnivori sono rossi, più lenti, si scambiano via radio la posizione delle "
+                   "prede, cacciano in branco prede più grandi e dividono il pasto. Nuovi sensi di pericolo per "
+                   "tutti. Frecce SU/GIÙ per la velocità di movimento. Cibo visibile come granuli verdi. "
+                   "Pannello con vegetariani e carnivori."),
     ("2026-12-21", "Prima versione: cibo con ricrescita e diffusione, cervello neurale a 8 sensi, "
                    "metabolismo, crescita, scissione binaria con mutazioni, morte per fame o vecchiaia, "
                    "riciclo dei corpi."),
@@ -30,14 +35,16 @@ GENI_DESCR = {
     "efficiency": ("Efficienza", "Quanta energia ricava da un'unità di nutriente. Più alta = più energia, ma ha un costo fisso di mantenimento."),
     "division_size": ("Taglia di divisione", "Raggio a cui il batterio si divide. Piccola = si riproduce spesso con figlie fragili; grande = meno figlie ma più robuste."),
     "max_age": ("Età massima", "Numero di tick dopo i quali il batterio muore di vecchiaia."),
-    "hue": ("Colore", "Solo estetico. Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
+    "hue": ("Colore", "Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
 }
 
 SENSI_DESCR = {
-    "cibo_qui": "Nutriente nella cella in cui si trova (0 = vuota, 1 = piena).",
-    "cibo_davanti": "Nutriente davanti, alla distanza di percezione, meno quello qui. Positivo = davanti c'è più cibo.",
-    "cibo_sinistra": "Come sopra, 45° a sinistra.",
-    "cibo_destra": "Come sopra, 45° a destra.",
+    "cibo_qui": "Vegetariano: nutriente nella cella in cui si trova (0 = vuota, 1 = piena). Carnivoro: quanto la preda è a portata di bocca.",
+    "cibo_davanti": "Vegetariano: nutriente davanti, alla distanza di percezione, meno quello qui. Carnivoro: preda (vista o segnalata) davanti.",
+    "cibo_sinistra": "Come sopra, 45° a sinistra (carnivoro: preda sulla sinistra).",
+    "cibo_destra": "Come sopra, 45° a destra (carnivoro: preda sulla destra).",
+    "pericolo_qui": "Odore di carnivori nella zona (0 = nessuno, 1 = molti).",
+    "pericolo_lato": "Odore di carnivori a destra meno a sinistra: serve per imparare a scappare dal lato giusto.",
     "energia": "Energia attuale / 100 (massimo 2).",
     "affollamento": "Numero di vicini entro 30 pixel / 6 (massimo 2).",
     "dimensione": "Raggio attuale / taglia di divisione (1 = pronto a dividersi).",
@@ -132,7 +139,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#mondo">Il terreno di coltura</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -149,7 +156,8 @@ python main.py</div>
 <table><tr><th>Comando</th><th>Azione</th></tr>
 <tr><td><kbd>SPAZIO</kbd></td><td>Pausa / riprendi</td></tr>
 <tr><td><kbd>N</kbd></td><td>Avanza di un solo tick (in pausa)</td></tr>
-<tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Velocità della simulazione (1–20 tick per fotogramma)</td></tr>
+<tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Velocità del tempo (1–20 tick per fotogramma)</td></tr>
+<tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Velocità di movimento di tutti i batteri (da x0.1 a x3.0, passi di 0.1). Attenzione: nuotare più veloce costa più energia</td></tr>
 <tr><td>Click sinistro</td><td>Su un batterio: lo seleziona e ne mostra i dati. Altrove: aggiunge cibo</td></tr>
 <tr><td>Click destro</td><td>Aggiunge un nuovo batterio con genoma iniziale</td></tr>
 <tr><td><kbd>F</kbd></td><td>Mostra / nasconde i nutrienti</td></tr>
@@ -159,7 +167,8 @@ python main.py</div>
 
 <h2 id="mondo">Il terreno di coltura</h2>
 <p>La piastra misura {C.WORLD_W}×{C.WORLD_H} pixel ed è divisa in celle di {C.FOOD_CELL}×{C.FOOD_CELL}
-pixel, ognuna con una quantità di nutriente da 0 a {fmt(C.FOOD_MAX)}. Più una zona è verde, più è ricca.
+pixel, ognuna con una quantità di nutriente da 0 a {fmt(C.FOOD_MAX)}. Sulla mappa ogni cella mostra un
+<b>granulo verde</b>: più è grande e luminoso, più nutriente contiene; le zone nere sono state spolpate.
 All'inizio il cibo è distribuito a macchie irregolari.</p>
 <p><b>Ricrescita.</b> A ogni tick ogni cella ricresce in modo <i>logistico</i>: lentamente quando è quasi vuota,
 velocemente a metà, di nuovo lentamente vicino al massimo. Un piccolo seme costante permette anche alle celle
@@ -172,7 +181,8 @@ spolpate vengono lentamente ricolonizzate dai bordi.</p>
 <h2 id="batterio">Il batterio</h2>
 <p>Ogni batterio è disegnato come un bastoncello (bacillo) orientato nella direzione in cui nuota.</p>
 <ul>
-<li><b>Colore</b>: dato dal gene <i>colore</i>; batteri imparentati hanno colori simili.</li>
+<li><b>Colore</b>: i <b>vegetariani</b> hanno il colore del loro gene <i>colore</i> (giallo-verde, azzurro, blu, viola), quindi batteri imparentati hanno colori simili. Il <b>rosso</b> è riservato ai <b>carnivori</b>, che hanno anche un bordo chiaro.</li>
+<li><b>Linee rosse scure</b>: collegamenti radio tra carnivori (chi riceve la posizione di una preda da un compagno).</li>
 <li><b>Luminosità</b>: proporzionale all'energia rispetto al massimo. Un batterio scuro sta morendo di fame.</li>
 <li><b>Flagello</b>: la "coda". È più lungo quando il cervello sta spingendo forte.</li>
 <li><b>Nucleoide</b>: il puntino chiaro al centro.</li>
@@ -188,7 +198,8 @@ La colonia parte con {C.START_BACTERIA} batteri al centro della piastra; il tett
 <ol class=steps>
 <li><b>Percepire</b> – legge i suoi 8 sensi.</li>
 <li><b>Pensare</b> – il cervello trasforma i sensi in due comandi: rotazione e spinta.</li>
-<li><b>Muoversi</b> – ruota (al massimo {fmt(C.MAX_TURN)} radianti per tick, più un piccolo tremolio casuale, il moto browniano) e accelera. L'attrito del liquido conserva il {fmt(C.FRICTION*100)}% della velocità a ogni tick. Sui bordi rimbalza.</li>
+<li><b>Muoversi</b> – ruota (al massimo {fmt(C.MAX_TURN)} radianti per tick, più un piccolo tremolio casuale, il moto browniano) e accelera fino a
+<code>spinta × velocità_max × movimento</code> (il moltiplicatore delle frecce SU/GIÙ, ×{fmt(C.CARNIVORE_SPEED_FACTOR)} per i carnivori). L'attrito del liquido conserva il {fmt(C.FRICTION*100)}% della velocità a ogni tick. Sui bordi rimbalza.</li>
 <li><b>Mangiare</b> – preleva nutriente dalla cella sotto di sé.</li>
 <li><b>Consumare</b> – paga il costo del metabolismo.</li>
 <li><b>Crescere</b> – se ha energia in eccesso, aumenta il raggio.</li>
@@ -226,8 +237,9 @@ generazione    = generazione madre + 1</div>
 <p>Ogni figlia riceve una copia del genoma e del cervello <b>con mutazioni</b>.</p>
 
 <h2 id="morte">Morte</h2>
-<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i>.</li></ul>
-<p>Il corpo si decompone: il {fmt(C.DEATH_RECYCLE*100)}% della sua massa torna come nutriente nelle 9 celle intorno.</p>
+<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i>.</li>
+<li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
+<p>Negli altri casi il corpo si decompone: il {fmt(C.DEATH_RECYCLE*100)}% della sua massa torna come nutriente nelle 9 celle intorno.</p>
 <div class=formula>nutriente restituito = {fmt(C.DEATH_RECYCLE)} × raggio² / 20</div>
 
 <h2 id="genoma">Il genoma</h2>
@@ -243,6 +255,39 @@ cambiare di un valore casuale con deviazione {fmt(C.BRAIN_MUTATION_STRENGTH)}.</
 <div class=box><b>Cosa si osserva.</b> Nelle prove la colonia si stabilizza in un equilibrio con il cibo, e nel giro
 di qualche migliaio di tick la velocità e l'efficienza medie salgono mentre la taglia di divisione scende: la
 selezione premia chi raggiunge il cibo prima e si riproduce più spesso. I valori medi sono nel pannello a destra.</div>
+
+<h2 id="carnivori">I carnivori</h2>
+<p>I carnivori sono batteri <b>mutati</b> che mangiano altri batteri. Non esistono all'inizio: nascono da
+vegetariani per mutazione.</p>
+<h3>Come nasce un carnivoro</h3>
+<p>Quando un vegetariano si divide, ogni figlia può diventare carnivora con probabilità:</p>
+<div class=formula>{fmt(C.CARNIVORE_MUTATION_STRESS*100)}%  se la madre si divide in carestia (nutriente nella cella &lt; {fmt(C.STARVATION_FOOD)})
+{fmt(C.CARNIVORE_MUTATION_BASE*100)}%  in condizioni normali</div>
+<p>È la regola "quando il cibo scarseggia può comparire la mutazione": i batteri affamati mutano di più
+(come nella risposta SOS dei batteri reali). La mutazione è ereditaria: le figlie di un carnivoro sono
+carnivore, salvo una rara retromutazione ({fmt(C.CARNIVORE_REVERT*100)}% per figlia).</p>
+<h3>Punti deboli</h3>
+<ul><li><b>Più lenti</b>: nuotano al {fmt(C.CARNIVORE_SPEED_FACTOR*100)}% della loro velocità genetica, quindi
+da soli faticano a raggiungere un vegetariano.</li>
+<li><b>Metabolismo più caro</b>: consumano il {fmt((C.CARNIVORE_METABOLISM-1)*100)}% in più.</li>
+<li><b>Digeriscono male i nutrienti</b>: dal terreno ricavano solo il {fmt(C.CARNIVORE_PLANT_FACTOR*100)}% rispetto a un vegetariano.</li>
+<li><b>Digestione</b>: dopo un pasto non possono cacciare per {C.CARNIVORE_DIGEST} tick.</li></ul>
+<h3>Caccia</h3>
+<p>Un carnivoro "vede" la preda più vicina entro 48 pixel e la punta. Se la tocca e la preda non è troppo
+grande, la inghiotte:</p>
+<div class=formula>taglia massima preda = raggio × ({fmt(C.PREY_SIZE_RATIO)} + {fmt(C.PACK_SIZE_BONUS)} × alleati entro {C.PACK_RADIUS} px)
+energia del pasto    = (energia preda + {fmt(C.PREY_BIOMASS)} × raggio_preda²) × {fmt(C.PREDATION_EFFICIENCY)}</div>
+<h3>Intelligenza di branco</h3>
+<ol class=steps>
+<li><b>Radio</b>: un carnivoro che vede una preda la segnala a tutti i carnivori entro {C.COMM_RADIUS} pixel.</li>
+<li><b>Convergenza</b>: un carnivoro che non vede prede si dirige verso quella segnalata dal compagno più vicino. Così il branco si raduna intorno alla stessa preda arrivando da direzioni diverse.</li>
+<li><b>Prede più grandi in gruppo</b>: ogni alleato vicino aumenta del {fmt(C.PACK_SIZE_BONUS*100)}% la taglia di preda catturabile.</li>
+<li><b>Condivisione</b>: chi cattura la preda tiene il {fmt((1-C.PACK_SHARE)*100)}% del pasto e divide il {fmt(C.PACK_SHARE*100)}% tra i compagni in contatto radio.</li>
+</ol>
+<div class=box><b>Cosa si osserva.</b> Nelle prove i carnivori compaiono già nei primi mille tick, nelle zone
+spolpate, e la loro popolazione oscilla tra pochi individui e qualche decina, come nei cicli preda-predatore.
+Un branco può estinguersi, ma quando il cibo torna a scarseggiare la mutazione si ripresenta. I vegetariani
+hanno i sensi di pericolo, ma all'inizio non sanno usarli: la fuga deve evolversi.</div>
 
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti
@@ -260,16 +305,17 @@ rumore casuale. Da lì l'evoluzione può migliorare, cambiare o perfino stravolg
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
-<ul><li><b>Urti</b>: due batteri non possono sovrapporsi; se succede si spingono via (forza {fmt(C.PUSH_STRENGTH)}).</li>
+<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a>.</li><li><b>Urti</b>: due batteri non possono sovrapporsi; se succede si spingono via (forza {fmt(C.PUSH_STRENGTH)}).</li>
 <li><b>Affollamento</b>: ogni batterio conta i vicini entro 30 pixel e lo sente come ingresso del cervello.</li>
 <li><b>Competizione</b>: indiretta, perché tutti mangiano dallo stesso terreno.</li></ul>
 
 <h2 id="pannello">Il pannello</h2>
-<ul><li>Popolazione, cibo totale, nascite e morti (per fame e per età).</li>
+<ul><li>Velocità del tempo e di movimento.</li>
+<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), cibo totale, nascite, morti per fame, per età e mangiati.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
-<li>Grafico storico: popolazione (blu) e cibo totale (verde).</li>
-<li>Scheda del batterio selezionato: generazione, età, energia, raggio, geni e decisioni dell'AI.</li></ul>
+<li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
+<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora).</li></ul>
 
 <h2 id="parametri">Tutti i parametri</h2>
 <p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>

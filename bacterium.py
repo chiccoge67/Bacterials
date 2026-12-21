@@ -33,6 +33,17 @@ class Bacterium:
         self.last_turn = 0.0
         self.last_thrust = 0.0
         self.children = 0
+        self.digest = 0            # tick di digestione rimasti (predatori)
+        self.kills = 0
+        self.target = None         # preda più vicina vista (solo carnivori)
+        self.target_d2 = 0.0
+        self.shared = None         # preda segnalata da un compagno (solo carnivori)
+        self.informer = None       # il compagno che l'ha segnalata
+        self.pack = 0              # alleati carnivori vicini (branco)
+
+    @property
+    def predator(self):
+        return self.genome.predator
 
     # --- proprietà derivate -------------------------------------------------
     @property
@@ -42,7 +53,8 @@ class Bacterium:
     def metabolism(self):
         g = self.genome
         speed2 = self.vx * self.vx + self.vy * self.vy
-        return (C.BASE_METABOLISM * self.radius * self.radius
+        k = C.CARNIVORE_METABOLISM if self.predator else 1.0
+        return k * (C.BASE_METABOLISM * self.radius * self.radius
                 + C.MOVE_COST * speed2 * self.radius
                 + C.SENSE_COST * g["sense_radius"]
                 + C.SPEED_TRAIT_COST * g["max_speed"]
@@ -51,21 +63,49 @@ class Bacterium:
     # --- sensi --------------------------------------------------------------
     def sense(self, world):
         r = self.genome["sense_radius"]
-        here = world.food_at(self.x, self.y)
+        # per un predatore il "cibo" sono le prede
+        smell = world.prey_at if self.predator else world.food_at
+        here = smell(self.x, self.y)
 
-        def probe(angle):
+        def probe(angle, fn=smell, base=here):
             a = self.heading + angle
-            return world.food_at(self.x + math.cos(a) * r,
-                                 self.y + math.sin(a) * r) - here
+            return fn(self.x + math.cos(a) * r, self.y + math.sin(a) * r) - base
+
+        danger = world.danger_at(self.x, self.y)
+
+        ahead, left, right = probe(0.0), probe(-math.pi / 4), probe(math.pi / 4)
+        if self.predator:
+            # Un carnivoro punta la preda che vede lui; se non ne vede, quella
+            # che gli ha segnalato un compagno via radio (COMM_RADIUS).
+            t, scale = None, 1.0
+            if self.target is not None and self.target.alive:
+                t, scale = self.target, world.VIEW
+            elif self.shared is not None and self.shared.alive:
+                t, scale = self.shared, C.COMM_RADIUS + world.VIEW
+            here = 0.0
+            if t is not None:
+                dx, dy = t.x - self.x, t.y - self.y
+                rel = math.atan2(dy, dx) - self.heading
+                rel = (rel + math.pi) % (2 * math.pi) - math.pi
+                near = max(0.0, 1.0 - math.hypot(dx, dy) / scale)
+                ahead = near * max(0.0, math.cos(rel))
+                left = near * max(0.0, -math.sin(rel)) * 2
+                right = near * max(0.0, math.sin(rel)) * 2
+                # "cibo qui" = preda a portata di bocca: finché è lontana il
+                # vecchio istinto "qui non c'è cibo, nuota" lo fa scattare
+                if t is self.target:
+                    here = near ** 4
 
         return [
             here,
-            probe(0.0),
-            probe(-math.pi / 4),
-            probe(math.pi / 4),
+            ahead,
+            left,
+            right,
             min(self.energy / 100.0, 2.0),
             min(self.neighbors / 6.0, 2.0),
             self.radius / self.genome["division_size"],
+            danger,
+            probe(math.pi / 4, world.danger_at, 0) - probe(-math.pi / 4, world.danger_at, 0),
             1.0,
         ]
 
@@ -75,6 +115,8 @@ class Bacterium:
         self.age += 1
         if self.cooldown > 0:
             self.cooldown -= 1
+        if self.digest > 0:
+            self.digest -= 1
 
         # 1) PENSARE: il cervello decide rotazione e spinta
         turn, thrust = g.brain.think(self.sense(world))
@@ -82,7 +124,9 @@ class Bacterium:
 
         # 2) MUOVERSI (con un po' di moto browniano)
         self.heading += turn * C.MAX_TURN + random.gauss(0, 0.05)
-        speed = thrust * g["max_speed"]
+        speed = thrust * g["max_speed"] * world.move_scale
+        if self.predator:
+            speed *= C.CARNIVORE_SPEED_FACTOR
         k = 1.0 - C.FRICTION
         self.vx = self.vx * C.FRICTION + math.cos(self.heading) * speed * k
         self.vy = self.vy * C.FRICTION + math.sin(self.heading) * speed * k
@@ -91,7 +135,10 @@ class Bacterium:
         self._walls()
 
         # 3) MANGIARE
-        eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius)
+        # (i predatori mangiano male i nutrienti: vivono soprattutto di prede,
+        #  vedi World._predation)
+        factor = C.CARNIVORE_PLANT_FACTOR if self.predator else 1.0
+        eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius * factor)
         self.energy += eaten * C.FOOD_TO_ENERGY * g["efficiency"]
 
         # 4) CONSUMARE energia (metabolismo)
@@ -128,6 +175,26 @@ class Bacterium:
         self.alive = False
         self.cause = cause
 
+    # --- CACCIARE ------------------------------------------------------------
+    def can_eat(self, prey):
+        # in branco si possono catturare prede più grandi
+        ratio = C.PREY_SIZE_RATIO + C.PACK_SIZE_BONUS * self.pack
+        return (self.predator and self.alive and prey.alive and not prey.predator
+                and self.digest == 0
+                and prey.radius <= self.radius * ratio)
+
+    def devour(self, prey):
+        """Inghiotte la preda. Restituisce l'energia ottenuta (una parte verrà
+        divisa con i compagni dal mondo)."""
+        gain = (max(prey.energy, 0) + C.PREY_BIOMASS * prey.radius ** 2) * C.PREDATION_EFFICIENCY
+        self.digest = C.CARNIVORE_DIGEST
+        self.kills += 1
+        prey.die("predato")
+        return gain
+
+    def feed(self, energy):
+        self.energy = min(self.energy + energy, self.max_energy)
+
     # --- MOLTIPLICARSI ------------------------------------------------------
     def can_divide(self):
         return (self.alive
@@ -135,16 +202,17 @@ class Bacterium:
                 and self.radius >= self.genome["division_size"]
                 and self.energy >= C.DIVISION_MIN_ENERGY)
 
-    def divide(self):
+    def divide(self, starving=False):
         """Scissione binaria: due figlie con metà energia e metà area ciascuna.
-        Ogni figlia riceve una copia del genoma che può mutare."""
+        Ogni figlia riceve una copia del genoma che può mutare (di più se c'è
+        carestia: starving=True)."""
         energy = (self.energy - C.DIVISION_COST) / 2.0
         radius = max(C.MIN_RADIUS, self.radius / math.sqrt(2))
         ox, oy = math.cos(self.heading) * radius, math.sin(self.heading) * radius
         daughters = []
         for sign in (1, -1):
             d = Bacterium(self.x + sign * ox, self.y + sign * oy,
-                          genome=self.genome.mutated(), energy=energy,
+                          genome=self.genome.mutated(starving), energy=energy,
                           radius=radius, generation=self.generation + 1,
                           heading=self.heading + (0 if sign > 0 else math.pi))
             d.cooldown = C.DIVISION_COOLDOWN
