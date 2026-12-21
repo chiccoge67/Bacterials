@@ -173,7 +173,7 @@ class Renderer:
             kind = "CARNIVORO" if b.predator else "vegetariano"
             title = f"#{b.id} {kind}" + ("" if b.alive else f" (morto: {b.cause})")
             y = self._text(title, x, y, (255, 255, 255))
-            y = self._text(f" gen {b.generation}  età {b.age}/{g['max_age']:.0f}", x, y)
+            y = self._text(f" gen {b.generation}  età {b.age}/{b.lifespan:.0f}", x, y)
             y = self._text(f" energia {b.energy:.1f}/{b.max_energy:.0f}", x, y)
             y = self._text(f" raggio {b.radius:.1f}/{g['division_size']:.1f}", x, y)
             y = self._text(f" vel {g['max_speed']:.2f} perc {g['sense_radius']:.0f}"

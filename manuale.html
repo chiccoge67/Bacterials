@@ -55,7 +55,7 @@ All'inizio il cibo è distribuito a macchie irregolari.</p>
 <p><b>Ricrescita.</b> A ogni tick ogni cella ricresce in modo <i>logistico</i>: lentamente quando è quasi vuota,
 velocemente a metà, di nuovo lentamente vicino al massimo. Un piccolo seme costante permette anche alle celle
 vuote di ripartire.</p>
-<div class=formula>cibo += 0.0012 × 4 × cibo × (1 − cibo/1) + 0.0002</div>
+<div class=formula>cibo += 0.0006 × 4 × cibo × (1 − cibo/1) + 0.0001</div>
 <p><b>Diffusione.</b> Il nutriente si sparge verso le celle vicine (coefficiente 0.02), così le zone
 spolpate vengono lentamente ricolonizzate dai bordi.</p>
 <p><b>Cibo extra.</b> Il click sinistro aggiunge una macchia di cibo con raggio 5 celle.</p>
@@ -119,7 +119,7 @@ generazione    = generazione madre + 1</div>
 <p>Ogni figlia riceve una copia del genoma e del cervello <b>con mutazioni</b>.</p>
 
 <h2 id="morte">Morte</h2>
-<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i>.</li>
+<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× 3 per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
 <p>Negli altri casi il corpo si decompone: il 60% della sua massa torna come nutriente nelle 9 celle intorno.</p>
 <div class=formula>nutriente restituito = 0.6 × raggio² / 20</div>
@@ -131,7 +131,7 @@ generazione    = generazione madre + 1</div>
 <tr><td><b>Raggio di percezione</b><br><code>sense_radius</code></td><td class=num>10</td><td class=num>90</td><td class=num>35</td><td>A che distanza il batterio &quot;annusa&quot; il cibo davanti, a sinistra e a destra. Costa energia proporzionalmente.</td></tr>
 <tr><td><b>Efficienza</b><br><code>efficiency</code></td><td class=num>0.4</td><td class=num>1.4</td><td class=num>0.8</td><td>Quanta energia ricava da un&#x27;unità di nutriente. Più alta = più energia, ma ha un costo fisso di mantenimento.</td></tr>
 <tr><td><b>Taglia di divisione</b><br><code>division_size</code></td><td class=num>5</td><td class=num>14</td><td class=num>8</td><td>Raggio a cui il batterio si divide. Piccola = si riproduce spesso con figlie fragili; grande = meno figlie ma più robuste.</td></tr>
-<tr><td><b>Età massima</b><br><code>max_age</code></td><td class=num>800</td><td class=num>6000</td><td class=num>2500</td><td>Numero di tick dopo i quali il batterio muore di vecchiaia.</td></tr>
+<tr><td><b>Età massima</b><br><code>max_age</code></td><td class=num>800</td><td class=num>6000</td><td class=num>2500</td><td>Numero di tick dopo i quali il batterio muore di vecchiaia. I carnivori vivono 3 volte tanto.</td></tr>
 <tr><td><b>Colore</b><br><code>hue</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.55</td><td>Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d&#x27;occhio.</td></tr>
 </table>
 
@@ -155,6 +155,9 @@ vegetariani per mutazione.</p>
 <p>È la regola "quando il cibo scarseggia può comparire la mutazione": i batteri affamati mutano di più
 (come nella risposta SOS dei batteri reali). La mutazione è ereditaria: le figlie di un carnivoro sono
 carnivore, salvo una rara retromutazione (0.2% per figlia).</p>
+<h3>Punti di forza</h3>
+<ul><li><b>Vita lunga</b>: vivono 3 volte più a lungo di un vegetariano con lo stesso gene <i>età massima</i>.</li>
+<li><b>Branco</b>: comunicano e collaborano (vedi sotto).</li></ul>
 <h3>Punti deboli</h3>
 <ul><li><b>Più lenti</b>: nuotano al 75% della loro velocità genetica, quindi
 da soli faticano a raggiungere un vegetariano.</li>
@@ -229,8 +232,8 @@ rumore casuale. Da lì l'evoluzione può migliorare, cambiare o perfino stravolg
 <tr><td><code>FOOD_CELL</code></td><td class=num>10</td><td>lato di una cella della griglia dei nutrienti</td></tr>
 <tr><td><code>FOOD_MAX</code></td><td class=num>1</td><td>quantità massima di nutriente per cella</td></tr>
 <tr><td><code>FOOD_INITIAL</code></td><td class=num>0.55</td><td>riempimento iniziale medio</td></tr>
-<tr><td><code>FOOD_REGROW</code></td><td class=num>0.0012</td><td>ricrescita per tick (logistica: veloce a metà, lenta vicino a 0 e al massimo)</td></tr>
-<tr><td><code>FOOD_SEED</code></td><td class=num>0.0002</td><td>piccola ricrescita &quot;spontanea&quot; anche nelle celle vuote</td></tr>
+<tr><td><code>FOOD_REGROW</code></td><td class=num>0.0006</td><td>ricrescita per tick (logistica: veloce a metà, lenta vicino a 0 e al massimo)</td></tr>
+<tr><td><code>FOOD_SEED</code></td><td class=num>0.0001</td><td>piccola ricrescita &quot;spontanea&quot; anche nelle celle vuote</td></tr>
 <tr><td><code>FOOD_DIFFUSION</code></td><td class=num>0.02</td><td>quanto i nutrienti si spargono verso le celle vicine</td></tr>
 <tr><td><code>FOOD_CLICK_AMOUNT</code></td><td class=num>1</td><td>cibo aggiunto con il click sinistro</td></tr>
 <tr><td><code>FOOD_CLICK_RADIUS</code></td><td class=num>5</td><td>raggio (in celle) del cibo aggiunto col click</td></tr>
@@ -282,6 +285,7 @@ rumore casuale. Da lì l'evoluzione può migliorare, cambiare o perfino stravolg
 <tr><td><code>CARNIVORE_MUTATION_STRESS</code></td><td class=num>0.03</td><td>probabilità per figlia quando il cibo scarseggia</td></tr>
 <tr><td><code>STARVATION_FOOD</code></td><td class=num>0.15</td><td>sotto questo nutriente nella cella = &quot;carestia&quot;</td></tr>
 <tr><td><code>CARNIVORE_REVERT</code></td><td class=num>0.002</td><td>probabilità che un carnivoro torni vegetariano</td></tr>
+<tr><td><code>CARNIVORE_LIFESPAN_FACTOR</code></td><td class=num>3</td><td>i carnivori vivono 3 volte più a lungo (età massima del gene × 3)</td></tr>
 <tr><td><code>CARNIVORE_SPEED_FACTOR</code></td><td class=num>0.75</td><td>i carnivori sono più lenti: 75% della loro velocità genetica</td></tr>
 <tr><td><code>CARNIVORE_METABOLISM</code></td><td class=num>1.15</td><td>consumano il 15% in più (enzimi per digerire prede)</td></tr>
 <tr><td><code>CARNIVORE_PLANT_FACTOR</code></td><td class=num>0.11</td><td>quanto bene un carnivoro mangia ancora i nutrienti</td></tr>
@@ -304,6 +308,7 @@ rumore casuale. Da lì l'evoluzione può migliorare, cambiare o perfino stravolg
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Carnivori: mutazione che trasforma un vegetariano in carnivoro, molto più probabile in carestia. I carnivori sono rossi, più lenti, si scambiano via radio la posizione delle prede, cacciano in branco prede più grandi e dividono il pasto. Nuovi sensi di pericolo per tutti. Frecce SU/GIÙ per la velocità di movimento. Cibo visibile come granuli verdi. Pannello con vegetariani e carnivori.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>I carnivori vivono 3 volte più a lungo dei vegetariani. La ricrescita del cibo è dimezzata (e anche il seme spontaneo), quindi la colonia è più piccola e la carestia più frequente.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Carnivori: mutazione che trasforma un vegetariano in carnivoro, molto più probabile in carestia. I carnivori sono rossi, più lenti, si scambiano via radio la posizione delle prede, cacciano in branco prede più grandi e dividono il pasto. Nuovi sensi di pericolo per tutti. Frecce SU/GIÙ per la velocità di movimento. Cibo visibile come granuli verdi. Pannello con vegetariani e carnivori.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Prima versione: cibo con ricrescita e diffusione, cervello neurale a 8 sensi, metabolismo, crescita, scissione binaria con mutazioni, morte per fame o vecchiaia, riciclo dei corpi.</td></tr></table>
 </main></body></html>

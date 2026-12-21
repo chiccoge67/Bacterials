@@ -19,6 +19,8 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "I carnivori vivono 3 volte più a lungo dei vegetariani. La ricrescita del cibo è "
+                   "dimezzata (e anche il seme spontaneo), quindi la colonia è più piccola e la carestia più frequente."),
     ("2026-12-21", "Carnivori: mutazione che trasforma un vegetariano in carnivoro, molto più probabile "
                    "in carestia. I carnivori sono rossi, più lenti, si scambiano via radio la posizione delle "
                    "prede, cacciano in branco prede più grandi e dividono il pasto. Nuovi sensi di pericolo per "
@@ -34,7 +36,7 @@ GENI_DESCR = {
     "sense_radius": ("Raggio di percezione", "A che distanza il batterio \"annusa\" il cibo davanti, a sinistra e a destra. Costa energia proporzionalmente."),
     "efficiency": ("Efficienza", "Quanta energia ricava da un'unità di nutriente. Più alta = più energia, ma ha un costo fisso di mantenimento."),
     "division_size": ("Taglia di divisione", "Raggio a cui il batterio si divide. Piccola = si riproduce spesso con figlie fragili; grande = meno figlie ma più robuste."),
-    "max_age": ("Età massima", "Numero di tick dopo i quali il batterio muore di vecchiaia."),
+    "max_age": ("Età massima", f"Numero di tick dopo i quali il batterio muore di vecchiaia. I carnivori vivono {C.CARNIVORE_LIFESPAN_FACTOR:g} volte tanto."),
     "hue": ("Colore", "Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
 }
 
@@ -237,7 +239,7 @@ generazione    = generazione madre + 1</div>
 <p>Ogni figlia riceve una copia del genoma e del cervello <b>con mutazioni</b>.</p>
 
 <h2 id="morte">Morte</h2>
-<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i>.</li>
+<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
 <p>Negli altri casi il corpo si decompone: il {fmt(C.DEATH_RECYCLE*100)}% della sua massa torna come nutriente nelle 9 celle intorno.</p>
 <div class=formula>nutriente restituito = {fmt(C.DEATH_RECYCLE)} × raggio² / 20</div>
@@ -266,6 +268,9 @@ vegetariani per mutazione.</p>
 <p>È la regola "quando il cibo scarseggia può comparire la mutazione": i batteri affamati mutano di più
 (come nella risposta SOS dei batteri reali). La mutazione è ereditaria: le figlie di un carnivoro sono
 carnivore, salvo una rara retromutazione ({fmt(C.CARNIVORE_REVERT*100)}% per figlia).</p>
+<h3>Punti di forza</h3>
+<ul><li><b>Vita lunga</b>: vivono {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} volte più a lungo di un vegetariano con lo stesso gene <i>età massima</i>.</li>
+<li><b>Branco</b>: comunicano e collaborano (vedi sotto).</li></ul>
 <h3>Punti deboli</h3>
 <ul><li><b>Più lenti</b>: nuotano al {fmt(C.CARNIVORE_SPEED_FACTOR*100)}% della loro velocità genetica, quindi
 da soli faticano a raggiungere un vegetariano.</li>

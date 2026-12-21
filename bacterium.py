@@ -42,6 +42,12 @@ class Bacterium:
         self.pack = 0              # alleati carnivori vicini (branco)
 
     @property
+    def lifespan(self):
+        """Età massima effettiva: i carnivori vivono più a lungo."""
+        k = C.CARNIVORE_LIFESPAN_FACTOR if self.genome.predator else 1.0
+        return self.genome["max_age"] * k
+
+    @property
     def predator(self):
         return self.genome.predator
 
@@ -153,7 +159,7 @@ class Bacterium:
         # 6) MORIRE
         if self.energy <= 0:
             self.die("fame")
-        elif self.age > g["max_age"]:
+        elif self.age > self.lifespan:
             self.die("vecchiaia")
 
     def _walls(self):
