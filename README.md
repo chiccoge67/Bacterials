@@ -40,20 +40,22 @@ Senza grafica: `python main.py --veloce 20000 --seme 3` (alla fine salva ed espo
 
 F1 o ? elenco comandi · K salva · L carica · H grafici storici · B cervello del selezionato · V evento ambientale ·
 1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno · X regioni isolate · M modalità veloce · J esporta CSV ·
-I segui un batterio con il suo diario · U suoni.
+I segui un batterio con il suo diario · U suoni ·
+6 / 7 allevamento (click per premiare / punire) · O salva il selezionato come campione · P arena dei campioni.
 
 ## Regole attuali (tutte in `config.py`)
 
 - **Cibo**: esiste solo nelle oasi (60, raggruppate in 5 zone fertili), il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
 - **Mangiare**: ogni tick il batterio preleva nutrienti dalla cella in cui si trova (più è grande, più mangia) e li trasforma in energia secondo il gene *efficienza*.
 - **Metabolismo**: costo fisso ∝ area, costo di movimento ∝ velocità², costo dei sensori, e un costo per i geni "di lusso" (velocità, efficienza).
-- **Muoversi**: il cervello riceve 10 sensi e decide rotazione, spinta e scatto. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.
+- **Muoversi**: il cervello riceve 27 sensi (naso, 8 occhi, memoria, voce sentita, sorpresa, ormoni) e decide rotazione, spinta, scatto e voce. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.
 - **Acqua**: pozze vicino alle oasi. La riserva d'acqua cala sempre; con sete il batterio va alla pozza più vicina a bere; a riserva vuota si disidrata e può morire di sete.
 - **Vista**: i vegetariani vedono a 30 px, i carnivori a 100 px. L'allarme dei vegetariani si passa entro 260 px, il doppio del richiamo dei carnivori.
 - **Riposo e letargo**: un vegetariano fermo non consuma e si ricarica; sotto il 10% di energia si ferma da solo; a energia zero va in letargo per 1000 tick e poi si risveglia ricaricato invece di morire.
 - **Ambiente realistico**: chemiotassi sui nutrienti che si diffondono, quorum sensing e biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni di tolleranza, rifiuti metabolici, batteriofagi. Tasto T per vedere le mappe dell'ambiente.
 - **Specie**: le linee che si allontanano geneticamente dal fondatore diventano nuove specie; tasto G per l'albero genealogico.
 - **Intelligenza**: memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma, imitazione, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità.
+- **AI avanzata**: occhi veri a 8 raggi; linguaggio che evolve (uscita voce); previsione del futuro con sorpresa e curiosità intrinseca; pianificazione del viaggio verso l'oasi; ormoni (fame, paura, sazietà); sonno che consolida i ricordi; fiducia e reputazione negli allarmi; falchi e colombe per il cibo conteso; finta morte e trappole dei carnivori vicino alle pozze; allevamento con il mouse e arena dei campioni.
 - **Crescere**: con energia in eccesso il raggio aumenta fino alla *taglia di divisione*.
 - **Moltiplicarsi**: scissione binaria in due figlie con metà energia e metà area; ogni figlia eredita il genoma con mutazioni casuali (geni + pesi del cervello).
 - **Morire**: per fame (solo carnivori), sete, vecchiaia (gene *età massima*) o predazione. Chi muore di fame o vecchiaia lascia un cadavere per 500 tick, cibo per i carnivori saprofagi; poi si decompone in nutrienti.
@@ -69,7 +71,7 @@ I segui un batterio con il suo diario · U suoni.
 - `genome.py` — geni, cervello neurale, mutazioni
 - `bacterium.py` — comportamento del singolo batterio
 - `environment.py` — campi chimici, temperatura, pH e albero delle specie
-- `tools.py` — salvataggi, CSV, modalità veloce
+- `tools.py` — salvataggi, CSV, modalità veloce, campioni e arena
 - `sounds.py` — suoni
 - `world.py` — terreno, popolazione, interazioni, statistiche
 - `render.py` — grafica e pannello

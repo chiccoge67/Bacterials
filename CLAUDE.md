@@ -44,7 +44,8 @@ al manuale a ogni modifica delle regole.
   radio dei carnivori, allarme dei vegetariani, statistiche
 - `render.py` — camera con zoom e pan, minimappa, disegno contestuale, pannello
 - `main.py` — finestra, comandi e avvio da riga di comando (`--veloce`, `--seme`, `--carica`)
-- `tools.py` — salvataggio/caricamento (pickle compresso), esportazione CSV, modalità veloce senza grafica
+- `tools.py` — salvataggio/caricamento (pickle compresso), esportazione CSV, modalità veloce senza grafica,
+  campioni (`salvataggi/campioni/`) e arena
 - `sounds.py` — suoni sintetizzati con numpy (nessun file audio)
 - `genera_manuale.py` → `manuale.html`
 
@@ -57,7 +58,8 @@ sinistro cibo/selezione · click destro nuovo batterio · C centra · F cibo ·
 S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce.
 Strumenti: F1/? elenco comandi · K salva · L carica · H grafici · B cervello ·
 V evento · 1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno ·
-X regioni isolate · M veloce · J CSV · I segui con diario · U suoni.
+X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
+6/7 allevamento (premia/punisci col click) · O salva campione · P arena.
 
 ## Regole della simulazione decise con Chicco (in ordine)
 
@@ -122,6 +124,20 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni.
     dio con muri; regioni isolate; modalità veloce; CSV per Excel italiano
     (`;` e virgola decimale); segui con diario; suoni.
 
+19. AI avanzata (le 10 nuove idee, tutte richieste da Chicco): occhi veri a 8
+    raggi (vicinanza × tipo: cibo +1, acqua +0.6, compagno +0.3, muro −0.5,
+    nemico −1; calcolati in blocco con numpy in `World._eyes` ogni 2 tick);
+    linguaggio (4ª uscita `voce`, sensi `voce_sentita`/`voce_lato`); previsione
+    dei sensi futuri con pesi `Brain.w3` → sorpresa, ricompensa intrinseca e
+    noia; piano di viaggio verso l'oasi (`World.plan_trip`); ormoni fame,
+    paura (adrenalina), sazietà; sonno che ripassa i ricordi importanti
+    (`episodes`, `dream`); fiducia negli allarmi per origine (`trust`);
+    falchi e colombe (gene `aggression`, `World._contest`); finta morte (gene
+    `thanatosis`, i saprofagi non ci cascano) e trappole vicino alle pozze
+    (gene `ambush`); allevamento (pennelli 6/7) e arena dei campioni (O/P).
+    Ora il cervello ha 27 ingressi e 4 uscite. I salvataggi vecchi si caricano
+    ancora (`__setstate__` in Brain, Genome e World completa i campi nuovi).
+
 ## Prossimi lavori
 
 Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
@@ -138,7 +154,8 @@ Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
 ## Note tecniche
 
 - Prove senza grafica: creare un `World()`, chiamare `w.step()` in ciclo e
-  leggere `w.stats()`. Con 1500 batteri un tick costa circa 40–50 ms.
+  leggere `w.stats()`. Con 1300–1500 batteri un tick costa circa 50–70 ms
+  (dopo l'AI avanzata; il collo di bottiglia è `_vegetarian_alarm`).
 - I costi dei geni chimici e dell'ambiente vanno moltiplicati per il fattore
   di metabolismo dei carnivori (0.1), altrimenti i carnivori si estinguono.
 - Per gli screenshot senza finestra: `SDL_VIDEODRIVER=dummy` (e `SDL_AUDIODRIVER=dummy`).

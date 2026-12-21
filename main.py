@@ -117,9 +117,28 @@ def main():
                         renderer.toast("Seleziona un batterio per vedere il suo cervello")
                 elif k == pygame.K_v:               # 4) evento ambientale
                     renderer.toast(f"Evento: {world.start_event()}")
-                elif pygame.K_0 <= k <= pygame.K_5:  # 5) pennelli
+                elif pygame.K_0 <= k <= pygame.K_7:  # 5) pennelli (6-7 allevamento)
                     renderer.brush = k - pygame.K_0
                     renderer.toast(f"Pennello: {BRUSHES[renderer.brush]}")
+                elif k == pygame.K_o:               # ALLEVAMENTO: salva un campione
+                    if selected is not None:
+                        renderer.toast(f"Campione salvato: {tools.save_champion(selected)}")
+                    else:
+                        renderer.toast("Seleziona prima un batterio da salvare come campione")
+                elif k == pygame.K_p:               # ARENA: i campioni gareggiano
+                    if renderer.arena_result is not None:
+                        renderer.arena_result = None
+                    else:
+                        def progress(f):
+                            pygame.event.pump()
+                            renderer.big_text(f"ARENA IN CORSO... {f * 100:.0f}%",
+                                              C.VIEW_W // 2, C.VIEW_H // 2)
+                            pygame.display.flip()
+                        res = tools.arena(progress=progress)
+                        if res:
+                            renderer.arena_result = res
+                        else:
+                            renderer.toast("Nessun campione: seleziona un batterio e premi O")
                 elif k == pygame.K_x:               # 6) regioni isolate
                     world.toggle_regions()
                     renderer.toast("Campo diviso in 4 regioni isolate" if world.regions
@@ -163,6 +182,17 @@ def main():
                     world.add_oasis(mx, my)           # pennello: nuova oasi
                 elif event.button == 1 and renderer.brush == 3:
                     world.add_pond(mx, my)            # pennello: nuova pozza
+                elif event.button == 1 and renderer.brush in (6, 7):
+                    # ALLEVAMENTO: premia o punisce il batterio cliccato
+                    hit = world.bacterium_at(mx, my, tolerance=12 / renderer.zoom)
+                    if hit is not None:
+                        if renderer.brush == 6:
+                            world.reward(hit)
+                            renderer.toast(f"#{hit.id} premiato: farà figli presto")
+                        else:
+                            world.punish(hit)
+                            renderer.toast(f"#{hit.id} punito")
+                        selected = hit
                 elif event.button == 1 and renderer.brush == 0:
                     hit = world.bacterium_at(mx, my, tolerance=12 / renderer.zoom)
                     if hit is not None:
@@ -229,6 +259,8 @@ def main():
                 renderer.draw_brain(selected)
             if renderer.follow:
                 renderer.draw_diary(selected)
+            if renderer.arena_result is not None:
+                renderer.draw_arena()
         if renderer.show_help:
             renderer.draw_help()
         renderer.draw_hud(world)

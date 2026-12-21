@@ -1,5 +1,6 @@
 """Strumenti: salvataggio e caricamento, esportazione CSV, modalità veloce senza grafica."""
 import csv
+import math
 import datetime
 import glob
 import gzip
@@ -121,3 +122,87 @@ def run_fast(ticks, seed=None, load=None):
     for p in export_csv(world):
         print("Esportato:", p)
     return world
+
+
+# --- ALLEVAMENTO E ARENA ------------------------------------------------------------
+def _champion_dir():
+    return os.path.join(HERE, C.SAVE_DIR, C.CHAMPION_DIR)
+
+
+def save_champion(b):
+    """Salva il genoma (geni + cervello) di un batterio come CAMPIONE."""
+    import copy
+    folder = _champion_dir()
+    os.makedirs(folder, exist_ok=True)
+    kind = ("cannibale" if b.cannibal else "saprofago" if b.scavenger else "predatore") \
+        if b.predator else "vegetariano"
+    name = f"#{b.id} {kind} S{b.species} gen {b.generation}"
+    path = os.path.join(folder, f"campione_{_stamp()}_{b.id}.pkl")
+    with gzip.open(path, "wb") as f:
+        pickle.dump({"nome": name, "genome": copy.deepcopy(b.genome)}, f,
+                    protocol=pickle.HIGHEST_PROTOCOL)
+    return name
+
+
+def list_champions():
+    files = sorted(glob.glob(os.path.join(_champion_dir(), "*.pkl")), key=os.path.getmtime)
+    out = []
+    for p in files:
+        try:
+            with gzip.open(p, "rb") as f:
+                out.append(pickle.load(f))
+        except Exception:
+            pass
+    return out
+
+
+def arena(champions=None, ticks=C.ARENA_TICKS, progress=None):
+    """ARENA: ogni campione entra con ARENA_COPIES copie in un mondo nuovo,
+    insieme a vegetariani comuni (prede per i campioni carnivori). Vince chi
+    dopo `ticks` tick ha più discendenti vivi (poi energia e prede).
+    Lo stato del caso della simulazione principale non viene toccato."""
+    import copy
+    from bacterium import Bacterium
+    from world import World
+    champions = list_champions() if champions is None else champions
+    if not champions:
+        return []
+    rs, ns = random.getstate(), np.random.get_state()
+    try:
+        random.seed(12345)
+        np.random.seed(12345)
+        w = World()
+        w.arena = True
+        cx, cy = C.WORLD_W / 2, C.WORLD_H / 2
+        bs = []
+        for team, ch in enumerate(champions):
+            for _ in range(C.ARENA_COPIES):
+                a, d = random.uniform(0, 2 * math.pi), random.uniform(0, 150)
+                b = Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d,
+                              genome=copy.deepcopy(ch["genome"]))
+                b.team = team
+                bs.append(b)
+        for _ in range(C.ARENA_COPIES * 2):          # prede comuni, senza squadra
+            a, d = random.uniform(0, 2 * math.pi), random.uniform(0, 150)
+            bs.append(Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d))
+        sid = next(iter(w.tree.species))
+        for b in bs:
+            b.species = sid
+        w.bacteria = bs
+        kills = [0] * len(champions)
+        for t in range(ticks):
+            w.step()
+            if progress and t % 100 == 0:
+                progress(t / ticks)
+        res = []
+        for team, ch in enumerate(champions):
+            mine = [b for b in w.bacteria if b.team == team]
+            energy = sum(b.energy for b in mine)
+            kills = sum(b.kills for b in mine)
+            res.append({"nome": ch["nome"], "vivi": len(mine), "energia": energy, "prede": kills,
+                        "punti": len(mine) * 10 + energy / 100 + kills})
+        res.sort(key=lambda r: -r["punti"])
+        return res
+    finally:
+        random.setstate(rs)
+        np.random.set_state(ns)

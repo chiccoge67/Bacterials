@@ -4,6 +4,7 @@ import random
 from collections import deque
 
 import config as C
+import genome as genome_mod
 from genome import Genome
 
 _next_id = 0
@@ -16,6 +17,32 @@ def _new_id():
 
 
 class Bacterium:
+    # --- AI avanzata: valori di partenza (anche per i salvataggi vecchi) ---
+    eyes = (0.0,) * C.EYE_RAYS     # OCCHI: valore di ogni raggio
+    eye_kind = (-1,) * C.EYE_RAYS  # OCCHI: tipo visto da ogni raggio (-1 = niente)
+    voice = 0.0                    # LINGUAGGIO: la voce emessa
+    heard = 0.0                    # voce media sentita
+    heard_side = 0.0
+    pred = None                    # PREVISIONE: sensi previsti per il tick dopo
+    h_prev = None
+    surprise = 0.1
+    hunger = 0.0                   # ORMONI
+    fear = 0.0
+    satiety = 0.0
+    episodes = ()                  # SONNO: ricordi importanti (ricompensa, traccia)
+    trust = None                   # FIDUCIA: {chi ha dato l'allarme: fiducia}
+    alarm_origin = None            # chi ha lanciato per primo l'allarme ricevuto
+    alarm_check = None             # (origine, scadenza, confermato)
+    yield_t = 0                    # FALCHI E COLOMBE: tick in cui cede il posto
+    contest_t = -999
+    feign = 0                      # FINTA MORTE: tick rimasti
+    trap = None                    # TRAPPOLA: (x, y, tick) della pozza dove ha cacciato
+    lurking = False                # appostato in attesa
+    plan = None                    # PIANO DI VIAGGIO: (x, y) dell'oasi scelta
+    plan_tick = -9999
+    team = None                    # ARENA: squadra (campione) di appartenenza
+    favored = 0                    # ALLEVAMENTO: premi (+) e punizioni (-) ricevuti
+
     def __init__(self, x, y, genome=None, energy=C.START_ENERGY,
                  radius=C.MIN_RADIUS, generation=0, heading=None):
         self.id = _new_id()
@@ -117,6 +144,7 @@ class Bacterium:
                      + (C.BIOFILM_COST if self.biofilm else 0.0)
                      + C.CAMO_COST * g["camo"]
                      + C.BRAIN_CONN_COST * g.brain.size   # un cervello grande costa
+                     + C.VOICE_COST * abs(self.voice)     # parlare costa
                      + self.env_stress))
 
     # --- sensi --------------------------------------------------------------
@@ -142,6 +170,20 @@ class Bacterium:
     @property
     def is_flanker(self):
         return self.predator and self.genome["flank"] > 0.5
+
+    @property
+    def is_hawk(self):
+        return not self.predator and self.genome["aggression"] > 0.5
+
+    @property
+    def is_trapper(self):
+        return self.predator and self.genome["ambush"] > 0.5
+
+    def fooled_by(self, prey):
+        """FINTA MORTE: un predatore (non un saprofago) crede che la preda
+        immobile sia morta (ogni predatore ci casca o no, sempre uguale)."""
+        return (prey.feign and not self.scavenger
+                and (self.id * 7919 + prey.id * 104729) % 1000 < C.FEIGN_FOOL * 1000)
 
     def sense(self, world):
         r = self.genome["sense_radius"]
@@ -179,6 +221,8 @@ class Bacterium:
             danger_side = side * self.alarm
 
         ahead, left, right = probe(0.0), probe(-math.pi / 4), probe(math.pi / 4)
+        if here > C.MEMORY_FOOD_MIN and not self.predator:
+            self.plan = None                               # arrivato: il viaggio è finito
         m = self.food_mem
         if m is not None and world.tick - m[2] > C.MEMORY_FADE:
             self.food_mem = m = None                       # ricordo svanito
@@ -192,10 +236,21 @@ class Bacterium:
                 else:
                     ahead, left, right = self._steer(dx, dy, 0.4)
             if self.food_mem is None or self.predator:
-                # nel DESERTO non c'è cibo da sentire vicino: segue il "profumo"
-                # lontano delle oasi (chemiotassi a lunga distanza)
-                sx, sy = world.smell_dir(self.x, self.y)
-                ahead, left, right = self._steer(sx, sy, 0.3)
+                # PIANIFICARE IL VIAGGIO: nel deserto sceglie l'oasi migliore
+                # (cibo, distanza, energia e acqua per arrivarci, pericoli) e la
+                # rivede ogni PLAN_EVERY tick
+                if self.plan is None or world.tick - self.plan_tick > C.PLAN_EVERY:
+                    old = self.plan
+                    self.plan = world.plan_trip(self)
+                    self.plan_tick = world.tick
+                    if self.plan is not None and self.plan != old:
+                        self.log(world.tick, "pianifica il viaggio verso un'oasi")
+                if self.plan is not None:
+                    ahead, left, right = self._steer(self.plan[0] - self.x, self.plan[1] - self.y, 0.35)
+                else:
+                    # senza piano segue il "profumo" lontano delle oasi
+                    sx, sy = world.smell_dir(self.x, self.y)
+                    ahead, left, right = self._steer(sx, sy, 0.3)
         if not self.predator:
             # CHEMIOTASSI: i nutrienti si diffondono dalle oasi e creano un
             # gradiente; il batterio confronta la concentrazione davanti e ai
@@ -244,6 +299,17 @@ class Bacterium:
                 # vecchio istinto "qui non c'è cibo, nuota" lo fa scattare
                 if t is self.target:
                     here = near ** 4
+            self.lurking = False
+            if (t is None and self.trap is not None and self.is_trapper
+                    and world.tick - self.trap[2] < C.TRAP_FADE):
+                # TRAPPOLA: torna alla pozza dove ha già cacciato e aspetta
+                # fermo che le prede vengano a bere
+                dx, dy = self.trap[0] - self.x, self.trap[1] - self.y
+                if dx * dx + dy * dy < C.TRAP_WAIT ** 2:
+                    self.lurking = True
+                    here, ahead, left, right = 1.0, 0.0, 0.0, 0.0
+                else:
+                    ahead, left, right = self._steer(dx, dy, 0.4)
 
         exploring = False
         if self.explore and not (self.predator and self.target is not None):
@@ -284,6 +350,11 @@ class Bacterium:
                 here = 0.0
                 ahead, left, right = self._steer(wx, wy, 0.5, 2.0)
 
+        # ORMONI ED EMOZIONI: la paura sale col pericolo e si spegne piano;
+        # la fame segue lentamente la mancanza di energia
+        self.fear = max(self.fear * C.FEAR_DECAY, min(1.0, danger))
+        self.hunger += C.HUNGER_RATE * ((1.0 - self.energy / self.max_energy) - self.hunger)
+
         return [
             here,
             ahead,
@@ -298,6 +369,13 @@ class Bacterium:
             trend,
             self.mem[0],
             self.mem[1],
+            *self.eyes,
+            self.heard,
+            self.heard_side,
+            min(1.0, self.surprise * C.SURPRISE_SCALE),
+            self.hunger,
+            self.fear,
+            self.satiety,
         ]
 
     # --- un passo di vita ---------------------------------------------------
@@ -324,6 +402,9 @@ class Bacterium:
             self.resting = True
             self.last_turn = self.last_thrust = self.last_sprint = 0.0
             self.dormant += 1
+            self.voice = 0.0
+            if self.dormant % C.SLEEP_REPLAY_EVERY == 0:
+                self.dream()          # SONNO: ripassa i ricordi importanti
             if self.dormant > C.DORMANCY_TICKS:
                 self.dormant = 0
                 self.energy = C.DORMANCY_WAKE_ENERGY * self.max_energy
@@ -332,19 +413,51 @@ class Bacterium:
                 self.die("vecchiaia")
             return
 
+        if self.feign:
+            # FINTA MORTE: immobile e muto come un cadavere
+            self.feign -= 1
+            self.vx = self.vy = 0.0
+            self.voice = 0.0
+            self.resting = True
+            self.last_turn = self.last_thrust = self.last_sprint = 0.0
+            if self.energy < C.REST_RECOVERY_CAP * self.max_energy:
+                self.energy += C.VEG_REST_GAIN * self.max_energy
+            self.water -= C.WATER_LOSS * world.water_mult
+            if self.feign == 0:
+                self.log(world.tick, "smette di fingersi morto")
+            if self.age > self.lifespan:
+                self.die("vecchiaia")
+            return
+        if (not self.predator and self.threat is not None
+                and self.threat_d2 < C.FEIGN_DIST ** 2
+                and random.random() < C.FEIGN_CHANCE * g["thanatosis"]):
+            self.feign = C.FEIGN_TICKS
+            world.feigns += 1
+            self.log(world.tick, f"si finge morto davanti al carnivoro #{self.threat.id}")
+            return
+
         if self.liar:
             self.liar -= 1
+        if self.yield_t:
+            self.yield_t -= 1
+        bored = self.surprise < C.BORED      # PREVISIONE: niente di nuovo -> noia
         if self.explore:
             self.explore -= 1
         elif (self.food_prev < 0.2 and self.energy > 0.5 * self.max_energy
-              and random.random() < C.EXPLORE_CHANCE * g["curiosity"]):
+              and random.random() < C.EXPLORE_CHANCE * (g["curiosity"] + (0.3 if bored else 0.0))):
             # CURIOSITÀ: parte a esplorare in una direzione a caso
             self.explore = C.EXPLORE_TICKS
             self.explore_dir = random.uniform(0, 2 * math.pi)
             self.log(world.tick, "parte a esplorare in una direzione nuova")
 
         # 1) PENSARE: il cervello decide rotazione e spinta
-        turn, thrust, sprint = decision
+        turn, thrust, sprint, voice = decision
+        # LINGUAGGIO: sotto una certa soglia la voce è silenzio
+        self.voice = voice if abs(voice) > C.VOICE_MIN else 0.0
+        # SAZIETÀ: dopo un buon pasto rallenta e digerisce
+        thrust *= 1.0 - C.SATIETY_SLOW * self.satiety * (1.0 - self.fear)
+        if self.yield_t:
+            thrust = max(thrust, 0.6)     # COLOMBA (o falco sconfitto): se ne va
         if (not self.predator and self.energy < C.EXHAUSTED * self.max_energy
                 and self.threat is None):
             # SFINITO: un vegetariano senza forze si ferma a recuperare;
@@ -361,6 +474,7 @@ class Bacterium:
             speed *= C.CARNIVORE_SPEED_FACTOR
         if self.biofilm:
             speed *= C.BIOFILM_SPEED      # attaccato al biofilm si muove poco
+        speed *= 1.0 + C.FEAR_BOOST * self.fear   # PAURA: adrenalina
         k = 1.0 - C.FRICTION
         self.vx = self.vx * C.FRICTION + math.cos(self.heading) * speed * k
         self.vy = self.vy * C.FRICTION + math.sin(self.heading) * speed * k
@@ -382,10 +496,16 @@ class Bacterium:
         factor = C.CARNIVORE_PLANT_FACTOR if self.predator else 1.0
         if self.is_sentinel:
             factor *= C.SENTINEL_EAT          # la vedetta mangia meno: fa la guardia
-        eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius * factor)
+        if self.yield_t:
+            factor = 0.0                      # ha ceduto il posto: non mangia
+        eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius * factor) if factor else 0.0
         if eaten > 0:
             world.env.add_waste(self.x, self.y, eaten)    # mangiare produce rifiuti
-        self.energy += eaten * C.FOOD_TO_ENERGY * g["efficiency"]
+        gain = eaten * C.FOOD_TO_ENERGY * g["efficiency"]
+        self.energy += gain
+        # SAZIETÀ: sale mangiando, cala piano
+        self.satiety = min(1.0, self.satiety * C.SATIETY_DECAY
+                           + C.SATIETY_GAIN * gain / self.max_energy)
 
         # 4) CONSUMARE energia (metabolismo)
         self.resting = (self.vx * self.vx + self.vy * self.vy) < C.REST_SPEED ** 2
@@ -399,6 +519,9 @@ class Bacterium:
                 self.energy += C.VEG_REST_GAIN * self.max_energy
         else:
             self.energy -= self.metabolism()
+        if (self.predator and self.digest > 0 and self.resting
+                and self.age % C.SLEEP_REPLAY_EVERY == 0):
+            self.dream()      # SONNO: il carnivoro che digerisce ripassa la caccia
 
         # 5) CRESCERE se c'è energia in eccesso
         if (self.energy > C.GROWTH_MIN_ENERGY and self.radius < g["division_size"]
@@ -462,6 +585,26 @@ class Bacterium:
         """Scrive una riga nel diario del batterio."""
         self.diary.append((tick, text))
 
+    def dream(self):
+        """SONNO CHE CONSOLIDA: rivive un ricordo importante e ne rafforza la
+        lezione (premiata se era andata bene, punita se era andata male)."""
+        if self.episodes:
+            adv, trace = random.choice(self.episodes)
+            self.genome.brain.learn(trace, adv * C.SLEEP_GAIN)
+
+    def remember(self, adv, trace):
+        """Tiene i ricordi con la ricompensa (o la punizione) più forte."""
+        if abs(adv) < C.EPISODE_MIN:
+            return
+        eps = list(self.episodes)
+        if len(eps) >= C.EPISODES:
+            k = min(range(len(eps)), key=lambda i: abs(eps[i][0]))
+            if abs(eps[k][0]) >= abs(adv):
+                return
+            eps.pop(k)
+        eps.append((adv, trace.copy()))
+        self.episodes = eps
+
     def wake_up(self):
         """Fine del letargo o germinazione della spora."""
         self.spore = False
@@ -494,6 +637,7 @@ class Bacterium:
         return (self.predator and self.alive and prey.alive and prey is not self
                 and not prey.spore                       # le spore sono troppo dure
                 and not (prey.predator and self.is_kin(prey))   # i parenti non si mangiano
+                and not self.fooled_by(prey)             # crede che sia morto
                 and (not prey.predator or self.cannibal)
                 and not getattr(prey, "corpse", False)
                 and self.digest == 0
@@ -517,6 +661,7 @@ class Bacterium:
 
     def feed(self, energy):
         self.energy = min(self.energy + energy, self.max_energy)
+        self.satiety = min(1.0, self.satiety + C.SATIETY_GAIN * energy / self.max_energy)
 
     # --- MOLTIPLICARSI ------------------------------------------------------
     def can_divide(self):
@@ -544,6 +689,9 @@ class Bacterium:
             d.species = self.species
             d.food_mem = None if d.predator else self.food_mem   # la mappa mentale passa alle figlie
             d.water_mem = self.water_mem
+            d.trust = dict(self.trust) if self.trust else None   # la reputazione degli altri passa alle figlie
+            d.trap = self.trap
+            d.team = self.team
             daughters.append(d)
         self.alive = False
         self.cause = "divisione"

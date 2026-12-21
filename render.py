@@ -29,7 +29,9 @@ VEG_HUE_MIN, VEG_HUE_MAX = 0.16, 0.80
 
 BIOFILM_COLOR = (38, 66, 44)
 WALL_COLOR = (120, 120, 130)
-BRUSHES = ["nessuno", "oasi", "muro", "acqua", "tossine", "gomma"]
+BRUSHES = ["nessuno", "oasi", "muro", "acqua", "tossine", "gomma", "premia", "punisci"]
+# OCCHI: colore dei raggi per tipo visto (cibo, acqua, compagno, muro, nemico)
+EYE_COLORS = [(110, 220, 110), (90, 160, 255), (200, 200, 200), (150, 150, 160), (255, 70, 60)]
 SPORE_COLOR = (165, 130, 75)
 INFECT_COLOR = (200, 90, 240)
 # mappe dell'ambiente (tasto T)
@@ -41,6 +43,8 @@ class Renderer:
         self.screen = screen
         self.font = pygame.font.SysFont("menlo,consolas,dejavusansmono,monospace", 14)
         self.big = pygame.font.SysFont("menlo,consolas,dejavusansmono,monospace", 18, bold=True)
+        self.arena_result = None     # classifica dell'ultima arena (tasto P)
+        self.small = pygame.font.SysFont("menlo,consolas,dejavusansmono,monospace", 11)
         self.show_food = True
         self.show_senses = False
         self._color_cache = {}
@@ -356,6 +360,10 @@ class Renderer:
                     pygame.draw.circle(scr, (225, 200, 140), (int(px), int(py)), rs, 1)
                 continue
             col = self._color(b.genome["hue"], ef, b.predator, b.scavenger)
+            if b.feign:
+                col = CORPSE_COLOR            # FINTA MORTE: sembra un cadavere
+            elif b.lurking:
+                col = (col[0] // 2, col[1] // 2, col[2] // 2)   # APPOSTATO: nell'ombra
             if b.infected:
                 col = (col[0] // 2 + 90, col[1] // 2, col[2] // 2 + 110)   # infettato: violaceo
             camo = b.genome["camo"]
@@ -392,7 +400,27 @@ class Renderer:
             # nucleoide
             pygame.draw.circle(scr, (min(255, col[0] + 50), min(255, col[1] + 50),
                                      min(255, col[2] + 50)), (int(px), int(py)), max(1, int(r * 0.3)))
+            if b.feign:
+                # finta morte: occhi a X come un cadavere
+                e = max(1.5, r * 0.25)
+                ch, sh = math.cos(b.heading), math.sin(b.heading)
+                for side in (-1, 1):
+                    ex = px + ch * r * 0.75 - sh * side * r * 0.42
+                    ey = py + sh * r * 0.75 + ch * side * r * 0.42
+                    pygame.draw.line(scr, (30, 30, 30), (ex - e, ey - e), (ex + e, ey + e), 1)
+                    pygame.draw.line(scr, (30, 30, 30), (ex - e, ey + e), (ex + e, ey - e), 1)
+                continue
             self._eyes(world, b, px, py, r)
+            if b.voice and z >= 0.8:
+                # LINGUAGGIO: due archetti davanti; azzurri voce +, viola voce -
+                vc = (120, 220, 255) if b.voice > 0 else (230, 120, 255)
+                rr = int(r * 2.2)
+                rect = pygame.Rect(int(px) - rr, int(py) - rr, 2 * rr, 2 * rr)
+                a0 = -b.heading - 0.5
+                pygame.draw.arc(scr, vc, rect, a0, a0 + 1.0, 1)
+                if abs(b.voice) > 0.6:
+                    rect.inflate_ip(int(r * 1.2), int(r * 1.2))
+                    pygame.draw.arc(scr, vc, rect, a0, a0 + 1.0, 1)
             if not b.predator and b.alarm >= C.ALARM_MIN:
                 # in allarme: alone giallo che pulsa
                 pulse = 0.5 + 0.5 * math.sin(world.tick * 0.5 + b.id)
@@ -403,11 +431,28 @@ class Renderer:
                                    int(b.genome["sense_radius"] * z), 1)
 
         if selected is not None and selected.alive:
+            # OCCHI del selezionato: 8 raggi colorati secondo quello che vedono
+            b = selected
+            view = math.sqrt(getattr(b, "eye_r2", C.VEG_VIEW ** 2))
+            p0 = S(b.x, b.y)
+            for k in range(C.EYE_RAYS):
+                a = b.heading + k * 2 * math.pi / C.EYE_RAYS
+                kind = b.eye_kind[k]
+                if kind < 0:
+                    end = view
+                    col = (60, 64, 80)
+                else:
+                    end = view * (1.0 - abs(b.eyes[k] / C.EYE_CODE[list(C.EYE_CODE)[kind]]) + 1 / 3)
+                    col = EYE_COLORS[kind]
+                q = S(b.x + math.cos(a) * end, b.y + math.sin(a) * end)
+                pygame.draw.line(scr, col, p0, q, 1)
             # MAPPA MENTALE del selezionato: dove ricorda cibo (verde) e acqua (blu);
-            # per un aggiratore, il punto dove vuole tagliare la strada (rosso)
-            p0 = S(selected.x, selected.y)
+            # per un aggiratore, il punto dove vuole tagliare la strada (rosso);
+            # il PIANO DI VIAGGIO (giallo) e la TRAPPOLA (arancio)
+            trap = selected.trap if selected.is_trapper else None
             for mem, col in ((selected.food_mem, (90, 230, 90)), (selected.water_mem, (90, 160, 255)),
-                             (selected.aim, (255, 90, 90))):
+                             (selected.aim, (255, 90, 90)), (selected.plan, (255, 230, 120)),
+                             (trap, (255, 150, 60))):
                 if mem is not None:
                     q = S(mem[0], mem[1])
                     pygame.draw.line(scr, col, p0, q, 1)
@@ -586,7 +631,7 @@ class Renderer:
         if b is None or b.last_x is None:
             return
         scr = self.screen
-        box = pygame.Rect(20, 60, 560, 380)
+        box = pygame.Rect(20, 30, 600, C.VIEW_H - 90)
         bg = pygame.Surface(box.size, pygame.SRCALPHA)
         bg.fill((8, 10, 16, 230))
         scr.blit(bg, box.topleft)
@@ -599,7 +644,8 @@ class Renderer:
         y_in = [box.y + 40 + (box.h - 60) * (i + 0.5) / n_in for i in range(n_in)]
         hid = [i for i in range(n_h) if br.active[i]]
         y_h = {i: box.y + 40 + (box.h - 60) * (k + 0.5) / max(1, len(hid)) for k, i in enumerate(hid)}
-        y_out = [box.y + 40 + (box.h - 60) * (k + 0.5) / 3 for k in range(3)]
+        n_out = len(genome.OUTPUTS)
+        y_out = [box.y + 40 + (box.h - 60) * (k + 0.5) / n_out for k in range(n_out)]
 
         def col(v):
             v = max(-1.0, min(1.0, float(v)))
@@ -614,17 +660,17 @@ class Renderer:
                 if w != 0:
                     pygame.draw.line(scr, wcol(w), (xs[0], y_in[j]), (xs[1], y_h[i]),
                                      1 + int(min(2, abs(w))))
-            for k in range(3):
+            for k in range(n_out):
                 w = br.e2[k, i]
                 if w != 0:
                     pygame.draw.line(scr, wcol(w), (xs[1], y_h[i]), (xs[2], y_out[k]),
                                      1 + int(min(2, abs(w))))
         for j, name in enumerate(genome.INPUTS):
-            pygame.draw.circle(scr, col(b.last_x[j]), (xs[0], int(y_in[j])), 7)
-            self._text(name, box.x + 10, y_in[j] - 8, DIM)
+            pygame.draw.circle(scr, col(b.last_x[j]), (xs[0], int(y_in[j])), 5)
+            self._text(name, box.x + 10, y_in[j] - 8, DIM, self.small)
         for i in hid:
             pygame.draw.circle(scr, col(b.last_h[i]), (xs[1], int(y_h[i])), 9)
-        outs = (b.last_turn, b.last_thrust, b.last_sprint * 2 - 1)
+        outs = (b.last_turn, b.last_thrust, b.last_sprint * 2 - 1, b.voice)
         for k, name in enumerate(genome.OUTPUTS):
             pygame.draw.circle(scr, col(outs[k]), (xs[2], int(y_out[k])), 10)
             self._text(name, xs[2] + 16, y_out[k] - 8, TEXT)
@@ -729,10 +775,30 @@ class Renderer:
         ("L", "carica (premi ancora: salvataggi più vecchi)"), ("H", "finestra dei grafici storici"),
         ("B", "cervello del batterio selezionato"), ("V", "evento ambientale a caso"),
         ("1-5 / 0", "pennelli: oasi, muro, acqua, tossine, gomma / nessuno"),
+        ("6 / 7", "allevamento: click su un batterio per premiarlo / punirlo"),
+        ("O", "salva il selezionato come campione"), ("P", "arena: i campioni gareggiano"),
         ("X", "divide il campo in 4 regioni isolate"), ("M", "modalità veloce senza disegno"),
         ("J", "esporta i dati in CSV"), ("I", "segui il selezionato e leggi il suo diario"),
         ("U", "suoni accesi / spenti"), ("R", "ricomincia"), ("ESC", "esci"),
     ]
+
+    def draw_arena(self):
+        """Classifica dell'arena: i campioni ordinati per punti."""
+        scr = self.screen
+        res = self.arena_result
+        box = pygame.Rect(80, 60, C.VIEW_W - 160, 70 + 24 * min(len(res), 20))
+        bg = pygame.Surface(box.size, pygame.SRCALPHA)
+        bg.fill((8, 10, 16, 240))
+        scr.blit(bg, box.topleft)
+        pygame.draw.rect(scr, (90, 96, 120), box, 1)
+        self._text(f"ARENA: {C.ARENA_COPIES} copie per campione, {C.ARENA_TICKS} tick  ·  P per chiudere",
+                   box.x + 14, box.y + 10, (255, 230, 140))
+        self._text("campione                              vivi  energia  prede  punti",
+                   box.x + 14, box.y + 36, DIM)
+        for k, r in enumerate(res[:20]):
+            col = (255, 230, 140) if k == 0 else TEXT
+            self._text(f"{k + 1:2d}. {r['nome'][:32]:32s} {r['vivi']:5d} {r['energia']:8.0f}"
+                       f" {r['prede']:6d} {r['punti']:6.0f}", box.x + 14, box.y + 60 + 24 * k, col)
 
     def draw_help(self):
         scr = self.screen
@@ -781,7 +847,9 @@ class Renderer:
         y = self._text(f"Mente: espl {s['esploratori']} ved {s['vedette']}"
                        f" aggir {s['aggiratori']}", x, y, (200, 170, 255))
         y = self._text(f"  cervello {s['neuroni_medi']:.1f}n {s['connessioni_medie']:.0f}c"
-                       f"  falsi allarmi {s['falsi_allarmi']}", x, y, (200, 170, 255))
+                       f"  bugie {s['falsi_allarmi']}", x, y, (200, 170, 255))
+        y = self._text(f"  falchi {s['falchi']} lotte {s['lotte']} agguati {s['catture_agguato']}",
+                       x, y, (200, 170, 255))
         y = self._text(f"Morti fame {s['morti_fame']}  età {s['morti_vecchiaia']}", x, y)
         y = self._text(f"      pred {s['morti_predati']}  sete {s['morti_sete']}", x, y)
         y = self._text(f"      tossine {s['morti_tossine']} rifiuti {s['morti_rifiuti']}"
@@ -815,15 +883,23 @@ class Renderer:
             br = g.brain
             role = ("vedetta" if b.is_sentinel else "aggiratore" if b.is_flanker else
                     "inseguitore" if b.predator else "")
-            mind = [t for t, on in ((role, role), ("esplora", b.explore), ("ricorda cibo", b.food_mem),
-                                    ("bugiardo", b.liar)) if on]
+            role2 = ("falco" if b.is_hawk else "colomba") if not b.predator else (
+                "appostato" if b.lurking else "tende trappole" if b.is_trapper else "")
+            mind = [t for t, on in ((role, role), (role2, role2), ("esplora", b.explore),
+                                    ("ricorda cibo", b.food_mem), ("bugiardo", b.liar),
+                                    ("finge di essere morto", b.feign), ("ha un piano", b.plan),
+                                    ("cede il posto", b.yield_t),
+                                    (f"allevato {b.favored:+d}", b.favored)) if on]
             tags += mind
             y = self._text(f" cervello {int(br.active.sum())}n {br.size}c cur {g['curiosity']:.2f}"
                            f" camo {g['camo']:.2f}", x, y)
             if tags:
                 y = self._text(" " + " · ".join(tags), x, y, (150, 200, 140))
             y = self._text(f" AI rot {b.last_turn:+.1f} spinta {b.last_thrust:.1f}"
-                           f" scatto {b.last_sprint:.1f}", x, y)
+                           f" voce {b.voice:+.1f}", x, y)
+            y = self._text(f" scatto {b.last_sprint:.1f}  sorpresa {b.surprise:.2f}", x, y)
+            y = self._text(f" fame {b.hunger:.1f} paura {b.fear:.1f} sazio {b.satiety:.1f}",
+                           x, y, (255, 200, 150))
             mode = ("SPORA" if b.spore else
                     f"LETARGO {b.dormant}/{C.DORMANCY_TICKS}" if b.dormant else
                     "BEVE" if b.drinking and b.water < 0.99 else

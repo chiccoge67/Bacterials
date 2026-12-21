@@ -122,6 +122,9 @@ GENES = {
     "flank":         (0.0, 1.0, 0.5),    # carnivori: sopra 0.5 taglia la strada alla preda, sotto la insegue
     "camo":          (0.0, 1.0, 0.05),   # mimetismo: più è alto, più da vicino un carnivoro lo vede
     "deceit":        (0.0, 1.0, 0.02),   # vegetariani: tendenza a lanciare falsi allarmi per restare soli sul cibo
+    "aggression":    (0.0, 1.0, 0.4),    # vegetariani: sopra 0.5 è un FALCO (lotta per il cibo), sotto una COLOMBA (cede)
+    "thanatosis":    (0.0, 1.0, 0.2),    # vegetariani: tendenza a fingersi morto quando un carnivoro è addosso
+    "ambush":        (0.0, 1.0, 0.3),    # carnivori: sopra 0.5 tende trappole (aspetta le prede vicino alle pozze)
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -209,6 +212,7 @@ DORMANCY_WAKE_ENERGY = 0.25   # energia al risveglio (frazione dell'energia mass
 # =============================================================================
 # AMBIENTE REALISTICO (le 10 idee): campi a grana grossa su tutto il campo
 # =============================================================================
+# --- Ambiente realistico ---------------------------------------------------
 ENV_CELL = 200            # lato di una cella dei campi ambientali (px): 150×100 celle
 ENV_UPDATE_EVERY = 5      # i campi si aggiornano ogni 5 tick
 
@@ -271,6 +275,7 @@ SPECIES_DISTANCE = 0.22   # distanza genetica dal fondatore oltre cui nasce una 
 # =============================================================================
 # INTELLIGENZA (le 10 idee sull'intelligenza)
 # =============================================================================
+# --- Intelligenza ----------------------------------------------------------
 # 1) MEMORIA A BREVE TERMINE: il cervello rivede due suoi neuroni del tick prima
 #    e sente se il cibo sta aumentando o diminuendo (confronto nel tempo)
 FOOD_TREND_SCALE = 10.0   # amplificazione del senso "cibo_trend"
@@ -330,6 +335,7 @@ EXPLORE_CHANCE = 0.01     # probabilità per tick (× gene) di partire, se il ci
 # =============================================================================
 # STRUMENTI PER OSSERVARE E GIOCARE
 # =============================================================================
+# --- Strumenti -------------------------------------------------------------
 SAVE_DIR = "salvataggi"       # cartella dei salvataggi (tasto K salva, L carica)
 EXPORT_DIR = "esportazioni"   # cartella dei file CSV (tasto J)
 HISTORY_FULL_LEN = 3000       # punti tenuti per la finestra dei grafici (tasto H)
@@ -359,3 +365,91 @@ DIARY_LEN = 40                # righe di diario tenute per ogni batterio
 # Suoni (tasto U accende/spegne)
 SOUND_VOLUME = 0.15
 SOUND_GAP_MS = 180            # pausa minima tra due suoni dello stesso tipo
+
+
+# =============================================================================
+# AI AVANZATA (le 10 nuove idee sull'intelligenza)
+# =============================================================================
+# --- AI avanzata -----------------------------------------------------------
+# 1) OCCHI VERI: 8 raggi intorno al corpo. Ogni raggio dice quanto è vicina la
+#    cosa più vicina in quella direzione e di che tipo è (un numero per tipo)
+EYE_RAYS = 8              # numero di raggi (uno ogni 45°)
+EYES_EVERY = 2            # gli occhi si aggiornano ogni 2 tick (prestazioni)
+EYE_FOOD_MIN = 0.3        # cibo minimo perché un raggio "veda" cibo
+EYE_CODE = {              # valore del tipo visto (moltiplicato per la vicinanza 0..1)
+    "cibo": 1.0,          # per un carnivoro il "cibo" è una preda
+    "acqua": 0.6,
+    "compagno": 0.3,
+    "muro": -0.5,         # anche il bordo del campo
+    "nemico": -1.0,       # un carnivoro (o un cannibale, per un carnivoro)
+}
+
+# 2) LINGUAGGIO CHE EVOLVE: un'uscita "voce" libera, che i vicini sentono.
+#    Il significato non è deciso da noi: lo trova l'evoluzione
+VOICE_RADIUS = 50         # si sentono le voci entro questa distanza (stessa dieta)
+VOICE_COST = 0.004        # costo per tick di parlare (× |voce|)
+VOICE_MIN = 0.15          # sotto questo volume la voce è silenzio
+
+# 3) PREVEDERE IL FUTURO: il cervello prevede i sensi del tick dopo; l'errore
+#    è la SORPRESA, che diventa ricompensa (curiosità intrinseca)
+PREDICT_RATE = 0.05       # velocità con cui impara a prevedere
+SURPRISE_SMOOTH = 0.1     # quanto in fretta cambia il livello di sorpresa
+SURPRISE_REWARD = 0.05    # quanto vale la sorpresa come ricompensa nell'apprendimento
+SURPRISE_SCALE = 4.0      # amplificazione del senso "sorpresa"
+BORED = 0.02              # sotto questa sorpresa, con poco cibo, si annoia e parte a esplorare
+
+# 4) PIANIFICARE IL VIAGGIO: nel deserto sceglie l'oasi pesando cibo,
+#    distanza, energia e acqua per arrivarci, carnivori e affollamento
+PLAN_EVERY = 200          # ogni quanti tick rivede il piano
+PLAN_DIST0 = 500          # distanza di riferimento (un'oasi a 500 px pesa la metà)
+PLAN_DANGER = 0.5         # penalità per ogni carnivoro nell'oasi
+PLAN_CROWD = 25           # penalità per l'affollamento (batteri per metà punteggio)
+PLAN_POND_NEAR = 900      # un'oasi con una pozza entro questa distanza "ha acqua"
+PLAN_SPEED = 0.6          # velocità di crociera stimata (frazione della massima)
+PLAN_MARGIN = 1.2         # vuole arrivare con il 20% di scorta
+
+# 5) ORMONI ED EMOZIONI: livelli lenti che cambiano sensi e comportamento
+HUNGER_RATE = 0.01        # la fame segue (lentamente) la mancanza di energia
+FEAR_DECAY = 0.985        # la paura si spegne piano piano
+FEAR_BOOST = 0.3          # adrenalina: con paura 1 va il 30% più veloce
+SATIETY_GAIN = 0.4        # la sazietà sale mangiando (× cibo mangiato)
+SATIETY_DECAY = 0.99      # e cala piano
+SATIETY_SLOW = 0.5        # sazio: la spinta cala fino al 50% (digerisce)
+HUNGER_BRAVE = 0.6        # affamato: ignora gli allarmi sentiti più deboli di fame × questo
+
+# 6) SONNO CHE CONSOLIDA: in letargo (e i carnivori mentre digeriscono)
+#    rivive i ricordi migliori e peggiori e ne rafforza la lezione
+EPISODES = 6              # ricordi tenuti (i più importanti)
+EPISODE_MIN = 0.02        # importanza minima (|ricompensa|) per ricordare
+SLEEP_REPLAY_EVERY = 25   # ogni quanti tick di sonno rivive un ricordo
+SLEEP_GAIN = 0.5          # forza del ripasso rispetto all'esperienza vera
+
+# 7) FIDUCIA E REPUTAZIONE: chi riceve un allarme controlla se era vero
+TRUST_CHECK = 60          # tick per verificare un allarme ricevuto
+TRUST_UP = 0.1            # allarme confermato: la fiducia sale
+TRUST_DOWN = 0.3          # allarme falso: la fiducia scende
+TRUST_IGNORE = 0.3        # sotto questa fiducia l'allarme di quel compagno non si ascolta
+TRUST_MEMORY = 20         # compagni ricordati
+
+# 8) FALCHI E COLOMBE: il cibo conteso
+CONTEST_FOOD = 0.3        # si litiga solo dove c'è almeno questo cibo
+FIGHT_COST = 2.0          # energia persa da due falchi che lottano
+YIELD_TICKS = 40          # chi cede si allontana e non mangia per questi tick
+CONTEST_EVERY = 10        # la stessa coppia litiga al massimo una volta ogni 10 tick
+
+# 9) FINTA MORTE E TRAPPOLE
+FEIGN_DIST = 25           # si finge morto se un carnivoro è più vicino di così...
+FEIGN_CHANCE = 0.05       # ...con questa probabilità per tick (× gene)
+FEIGN_TICKS = 120         # durata della finta morte
+FEIGN_FOOL = 0.85         # un predatore (non un saprofago) ci casca con questa probabilità
+TRAP_POND_DIST = 250      # una cattura entro questa distanza da una pozza insegna il posto
+TRAP_WAIT = 60            # l'aspettatore si apposta entro questa distanza dalla pozza
+TRAP_HIDE = 0.5           # appostato e fermo, i vegetariani lo vedono solo a metà distanza
+TRAP_FADE = 5000          # dopo tanti tick senza catture la trappola si dimentica
+
+# 10) ALLEVAMENTO E ARENA
+BREED_REWARD = 0.5        # premio (tasto 6 + click): energia = metà del massimo, si divide prima
+BREED_PUNISH = 0.6        # punizione (tasto 7 + click): perde il 60% dell'energia
+CHAMPION_DIR = "campioni" # cartella dei cervelli salvati (tasto O)
+ARENA_COPIES = 8          # copie di ogni campione nell'arena
+ARENA_TICKS = 1500        # durata della gara nell'arena (tasto P)

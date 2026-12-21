@@ -19,6 +19,11 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "AI avanzata (10 idee): occhi veri a 8 raggi, linguaggio che evolve (uscita voce), previsione "
+                   "del futuro con sorpresa e curiosità intrinseca, pianificazione del viaggio verso l'oasi, ormoni "
+                   "ed emozioni (fame, paura, sazietà), sonno che consolida i ricordi, fiducia e reputazione negli "
+                   "allarmi, falchi e colombe per il cibo conteso, finta morte e trappole vicino alle pozze, "
+                   "allevamento con il mouse (6/7) e arena dei campioni (O/P)."),
     ("2026-12-21", "Strumenti: salvataggio e caricamento (K/L), grafici storici (H), cervello del selezionato (B), "
                    "eventi ambientali (V o a caso), pennelli da dio (1-5), regioni isolate (X), modalità veloce "
                    "(M e --veloce), esportazione CSV (J), segui un batterio con diario (I), suoni (U), "
@@ -100,6 +105,9 @@ GENI_DESCR = {
     "flank": ("Aggiramento", "Solo carnivori: sopra 0.5 il carnivoro taglia la strada alla preda invece di inseguirla."),
     "camo": ("Mimetismo", "Più è alto, più da vicino un carnivoro deve arrivare per vederlo. Costa energia."),
     "deceit": ("Inganno", "Solo vegetariani: tendenza a lanciare falsi allarmi per restare soli sul cibo."),
+    "aggression": ("Aggressività", "Solo vegetariani: sopra 0.5 è un FALCO che lotta per il cibo conteso, sotto una COLOMBA che cede."),
+    "thanatosis": ("Finta morte", "Solo vegetariani: tendenza a fingersi morto quando un carnivoro è addosso."),
+    "ambush": ("Agguato", "Solo carnivori: sopra 0.5 tende trappole, aspettando le prede vicino alla pozza dove ha già cacciato."),
     "hue": ("Colore", "Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
 }
 
@@ -117,6 +125,20 @@ SENSI_DESCR = {
     "cibo_trend": "MEMORIA: il cibo qui è aumentato (+) o diminuito (−) rispetto al tick prima. È il modo in cui i batteri veri fanno chemiotassi: confrontano ora con un attimo fa.",
     "memoria_a": "MEMORIA: il valore del neurone nascosto 5 al tick prima (il cervello si ricorda di sé).",
     "memoria_b": "MEMORIA: il valore del neurone nascosto 6 al tick prima.",
+    "occhio_davanti": "OCCHI: raggio dritto davanti. Valore = vicinanza (1 = attaccato, 0.33 = al limite della vista, 0 = niente) × tipo: cibo +1, acqua +0.6, compagno +0.3, muro −0.5, nemico −1.",
+    "occhio_dx45": "OCCHI: raggio 45° a destra.",
+    "occhio_destra": "OCCHI: raggio 90° a destra.",
+    "occhio_dx135": "OCCHI: raggio 135° a destra (dietro a destra).",
+    "occhio_dietro": "OCCHI: raggio dritto dietro.",
+    "occhio_sx135": "OCCHI: raggio 135° a sinistra.",
+    "occhio_sinistra": "OCCHI: raggio 90° a sinistra.",
+    "occhio_sx45": "OCCHI: raggio 45° a sinistra.",
+    "voce_sentita": "LINGUAGGIO: media delle voci dei vicini della stessa dieta (−1..1).",
+    "voce_lato": "LINGUAGGIO: da che parte arriva la voce più forte (+ destra, − sinistra).",
+    "sorpresa": "PREVISIONE: quanto il mondo è diverso da come il cervello lo aveva previsto.",
+    "fame": "ORMONI: fame, che segue lentamente la mancanza di energia.",
+    "paura": "ORMONI: paura, sale di colpo con il pericolo e si spegne piano.",
+    "sazieta": "ORMONI: sazietà, sale mangiando e cala piano.",
 }
 
 
@@ -207,7 +229,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -243,6 +265,9 @@ python main.py</div>
 <tr><td><kbd>B</kbd></td><td>Mostra il cervello del batterio selezionato mentre decide</td></tr>
 <tr><td><kbd>V</kbd></td><td>Scatena un evento ambientale a caso</td></tr>
 <tr><td><kbd>1</kbd>–<kbd>5</kbd>, <kbd>0</kbd></td><td>Pennelli: oasi, muro, acqua, tossine, gomma; 0 = nessun pennello</td></tr>
+<tr><td><kbd>6</kbd> / <kbd>7</kbd></td><td>Allevamento: con il click sinistro premi / punisci il batterio cliccato</td></tr>
+<tr><td><kbd>O</kbd></td><td>Salva il batterio selezionato come campione (geni e cervello)</td></tr>
+<tr><td><kbd>P</kbd></td><td>Arena: i campioni salvati gareggiano; di nuovo P chiude la classifica</td></tr>
 <tr><td><kbd>X</kbd></td><td>Divide il campo in 4 regioni isolate (e le riunisce)</td></tr>
 <tr><td><kbd>M</kbd></td><td>Modalità veloce: il campo non viene disegnato</td></tr>
 <tr><td><kbd>J</kbd></td><td>Esporta statistiche e genomi in CSV</td></tr>
@@ -605,7 +630,7 @@ numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
 
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → da {C.BRAIN_HIDDEN} a
-{C.BRAIN_MAX_HIDDEN} neuroni nascosti (attivazione tanh) → 3 uscite. La forma del cervello cambia con l'evoluzione
+{C.BRAIN_MAX_HIDDEN} neuroni nascosti (attivazione tanh) → {len(genome.OUTPUTS)} uscite. La forma del cervello cambia con l'evoluzione
 e i pesi cambiano anche durante la vita (vedi <a href="#intelligenza">Intelligenza</a>).</p>
 <h3>Ingressi (sensi)</h3>
 {tabella_sensi()}
@@ -613,14 +638,16 @@ e i pesi cambiano anche durante la vita (vedi <a href="#intelligenza">Intelligen
 <table><tr><th>Uscita</th><th>Significato</th></tr>
 <tr><td><code>rotazione</code></td><td>Da −1 a +1, moltiplicata per la rotazione massima ({fmt(C.MAX_TURN)} rad). Negativa = sinistra.</td></tr>
 <tr><td><code>spinta</code></td><td>Da 0 a 1, moltiplicata per la velocità massima (gene). 0 = fermo.</td></tr>
-<tr><td><code>scatto</code></td><td>Da 0 a 1: velocità extra fino al +{fmt(C.SPRINT_BONUS*100)}%, a un costo molto più alto.</td></tr></table>
+<tr><td><code>scatto</code></td><td>Da 0 a 1: velocità extra fino al +{fmt(C.SPRINT_BONUS*100)}%, a un costo molto più alto.</td></tr>
+<tr><td><code>voce</code></td><td>Da −1 a +1: un segnale che sentono i vicini della stessa dieta. Non ha un significato deciso da noi: lo trova l'evoluzione (vedi <a href="#ai">AI avanzata</a>).</td></tr></table>
 <h3>Istinto iniziale</h3>
 <p>I fondatori non partono da un cervello completamente casuale, altrimenti morirebbero tutti subito. Hanno un
 "istinto" minimo, più un po' di rumore casuale:</p>
 <ul><li>gira verso il lato con più cibo (per un carnivoro: verso la preda);</li>
 <li>nuota se qui c'è poco cibo e hai energia; con poca energia rallenta, con pochissima fermati;</li>
 <li>fermati a mangiare dove il cibo abbonda;</li>
-<li>se senti odore di carnivori, scatta e gira dalla parte opposta.</li></ul>
+<li>se senti odore di carnivori, scatta e gira dalla parte opposta;</li>
+<li>con gli occhi: gira verso le cose buone (cibo, acqua, compagni) e lontano da quelle cattive (nemici, muri).</li></ul>
 <p> Da lì l'evoluzione può migliorare, cambiare o perfino stravolgere questo comportamento.</p>
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
@@ -680,6 +707,87 @@ forza {fmt(C.DECEIT_TRUST)}: i rivali scappano e lui resta a mangiare. I parenti
 <p>Con poco cibo intorno e più di metà energia, un batterio parte a esplorare con probabilità
 {fmt(C.EXPLORE_CHANCE)} × gene <i>curiosità</i> per tick: per {C.EXPLORE_TICKS} tick nuota in una direzione nuova a caso,
 finché trova cibo. Esplorare costa, ma premia quando le oasi si seccano e rinascono altrove.</p>
+
+<h2 id="ai">AI avanzata</h2>
+<h3>1. Occhi veri</h3>
+<p>Oltre al "naso" (i sensi <code>cibo_*</code>), ogni batterio ha {C.EYE_RAYS} occhi: raggi ogni 45° intorno al corpo, lunghi
+quanto la sua vista ({C.VEG_VIEW} pixel per i vegetariani, {C.SENTINEL_VIEW} per le vedette, {C.CARN_VIEW} per i carnivori).
+Ogni raggio dice quanto è vicina la cosa più vicina in quella direzione e di che tipo è: cibo (+1; per un carnivoro
+sono le prede), acqua (+0.6), compagno (+0.3), muro o bordo del campo (−0.5), nemico (−1). Il valore è vicinanza ×
+tipo. Gli occhi si aggiornano ogni {C.EYES_EVERY} tick. Un carnivoro appostato è visto solo a metà distanza; una preda
+mimetica o che si finge morta può non essere vista. Selezionando un batterio si vedono i suoi 8 raggi colorati
+(verde cibo, blu acqua, grigio compagni e muri, rosso nemici).</p>
+<h3>2. Linguaggio che evolve</h3>
+<p>Il cervello ha una quarta uscita, la <b>voce</b> (−1..+1). Sotto {fmt(C.VOICE_MIN)} è silenzio. I vicini della stessa
+dieta entro {C.VOICE_RADIUS} pixel la sentono come due sensi: <code>voce_sentita</code> (la media) e
+<code>voce_lato</code> (da che parte arriva). Parlare costa {fmt(C.VOICE_COST)} × |voce| per tick. Nessuno decide che cosa
+vuol dire: all'inizio la voce è casuale, poi l'evoluzione e l'apprendimento possono darle un senso ("pericolo!",
+"qui c'è cibo"). Da vicino i batteri che parlano hanno due archetti davanti (azzurri voce positiva, viola negativa).</p>
+<h3>3. Prevedere il futuro</h3>
+<p>Il cervello ha una piccola parte che, dai neuroni nascosti, prevede tre sensi del tick dopo: cibo qui, pericolo
+e affollamento. Al tick dopo confronta la previsione con la realtà: l'errore è la <b>sorpresa</b>, e serve a
+imparare a prevedere meglio (velocità {fmt(C.PREDICT_RATE)}). La sorpresa:</p>
+<ul><li>è un senso del cervello (<code>sorpresa</code>);</li>
+<li>vale come ricompensa nell'apprendimento ({fmt(C.SURPRISE_REWARD)} × sorpresa): è la <b>curiosità intrinseca</b>,
+il gusto per le cose nuove;</li>
+<li>se resta sotto {fmt(C.BORED)} (niente di nuovo) e il cibo è scarso, il batterio si annoia ed è più facile che parta
+a esplorare.</li></ul>
+<h3>4. Pianificare il viaggio</h3>
+<p>Nel deserto, se non ricorda un posto con cibo, il batterio sceglie l'oasi verso cui andare (e rivede il piano ogni
+{C.PLAN_EVERY} tick). Per ogni oasi calcola un punteggio:</p>
+<div class=formula>punteggio = cibo dell'oasi / (distanza + {C.PLAN_DIST0}) / (1 + {fmt(C.PLAN_DANGER)} × carnivori nell'oasi) / (1 + batteri / {C.PLAN_CROWD})</div>
+<ul><li>stima quanti tick servono (a {fmt(C.PLAN_SPEED*100)}% della velocità massima) e quanta energia costa il viaggio:
+se non gli basta (con il {fmt(round((C.PLAN_MARGIN-1)*100))}% di scorta) l'oasi vale un decimo;</li>
+<li>se l'acqua non basta per il viaggio, valgono solo le oasi con una pozza entro {C.PLAN_POND_NEAR} pixel;</li>
+<li>un carnivoro invece cerca le oasi con più vegetariani e meno carnivori concorrenti.</li></ul>
+<p>Arrivato nel cibo il viaggio è finito. Selezionando un batterio, una linea gialla mostra l'oasi scelta.</p>
+<h3>5. Ormoni ed emozioni</h3>
+<p>Tre livelli interni lenti, che il cervello sente come ingressi e che cambiano il comportamento:</p>
+<ul><li><b>Fame</b>: segue piano la mancanza di energia. Un affamato è coraggioso: ignora gli allarmi sentiti più deboli di
+fame × {fmt(C.HUNGER_BRAVE)}.</li>
+<li><b>Paura</b>: sale di colpo con il pericolo e si spegne piano (×{fmt(C.FEAR_DECAY)} per tick). Dà l'adrenalina:
+con paura 1 si nuota il {fmt(round(C.FEAR_BOOST*100))}% più veloce (e si consuma di più).</li>
+<li><b>Sazietà</b>: sale mangiando e cala piano. Un batterio sazio rallenta fino al {fmt(round(C.SATIETY_SLOW*100))}% e digerisce
+(ma la paura vince sulla sazietà).</li></ul>
+<h3>6. Sonno che consolida</h3>
+<p>Ogni batterio tiene i {C.EPISODES} momenti più importanti della sua vita (quelli con la ricompensa o la punizione più
+forte). Quando dorme li rivive: in <b>letargo</b>, e per i carnivori mentre digeriscono fermi, ogni
+{C.SLEEP_REPLAY_EVERY} tick ripassa un ricordo e ne rafforza la lezione (a metà forza, {fmt(C.SLEEP_GAIN)}).</p>
+<h3>7. Fiducia e reputazione</h3>
+<p>Chi riceve un allarme si segna chi lo ha lanciato per primo e controlla per {C.TRUST_CHECK} tick se il pericolo era
+vero (se vede o sente davvero un carnivoro). Se sì, la fiducia in quel compagno sale di {fmt(C.TRUST_UP)}; se no,
+scende di {fmt(C.TRUST_DOWN)}. Gli allarmi arrivano con forza × fiducia, e sotto {fmt(C.TRUST_IGNORE)} non si ascoltano più:
+i bugiardi vengono smascherati. Ogni batterio ricorda {C.TRUST_MEMORY} compagni e le figlie ereditano la reputazione
+che la madre dava agli altri.</p>
+<h3>8. Falchi e colombe</h3>
+<p>Il gene <i>aggressività</i> divide i vegetariani in <b>falchi</b> (sopra 0.5) e <b>colombe</b>. Quando due vegetariani
+non parenti si toccano dove c'è cibo (almeno {fmt(C.CONTEST_FOOD)}):</p>
+<ul><li>falco contro colomba: la colomba cede, si allontana e non mangia per {C.YIELD_TICKS} tick;</li>
+<li>due falchi: lottano, entrambi perdono {fmt(C.FIGHT_COST)} di energia e il più debole (energia × taglia, con un po' di
+caso) se ne va;</li>
+<li>due colombe: si dividono il cibo.</li></ul>
+<p>La stessa coppia litiga al massimo ogni {C.CONTEST_EVERY} tick. Se ci sono troppi falchi le lotte costano troppo e
+conviene essere colombe; con tante colombe conviene essere falchi: l'evoluzione trova da sola l'equilibrio.</p>
+<h3>9. Finta morte e trappole</h3>
+<ul><li><b>Finta morte</b>: un vegetariano con un carnivoro a meno di {C.FEIGN_DIST} pixel può fingersi morto (probabilità
+{fmt(C.FEIGN_CHANCE)} × gene <i>finta morte</i> per tick) per {C.FEIGN_TICKS} tick: diventa grigio con gli occhi a X, fermo e
+muto. Un predatore ci casca nell'{fmt(round(C.FEIGN_FOOL*100))}% dei casi e lo ignora; ma un <b>saprofago</b>, che mangia proprio i
+cadaveri, non si fa ingannare.</li>
+<li><b>Trappole</b>: quando un carnivoro cattura una preda entro {C.TRAP_POND_DIST} pixel da una pozza, impara il posto. Se ha
+il gene <i>agguato</i> sopra 0.5 e non vede prede, torna lì e si apposta fermo sulla riva (più scuro): i vegetariani
+che vengono a bere lo vedono solo a metà distanza. Il posto si dimentica dopo {C.TRAP_FADE} tick senza catture e
+passa alle figlie. Selezionando il carnivoro, una linea arancione mostra la trappola.</li></ul>
+<h3>10. Allevamento e arena</h3>
+<ul><li><b>Allevamento</b> (selezione artificiale): con il tasto <kbd>6</kbd> ogni click su un batterio lo <b>premia</b>
+(energia +{fmt(round(C.BREED_REWARD*100))}% del massimo e taglia da divisione: farà figli subito); con il tasto <kbd>7</kbd> lo
+<b>punisce</b> (perde il {fmt(round(C.BREED_PUNISH*100))}% dell'energia). Premiando sempre i batteri che fanno quello che piace a te,
+la colonia evolve in quella direzione. La scheda mostra quante volte è stato premiato o punito.</li>
+<li><b>Campioni</b>: <kbd>O</kbd> salva geni e cervello del selezionato nella cartella
+<code>{C.SAVE_DIR}/{C.CHAMPION_DIR}/</code>.</li>
+<li><b>Arena</b>: <kbd>P</kbd> fa gareggiare tutti i campioni salvati in un mondo nuovo (sempre lo stesso, per
+essere giusti): {C.ARENA_COPIES} copie di ogni campione più {C.ARENA_COPIES*2} vegetariani comuni (prede per i campioni
+carnivori), per {C.ARENA_TICKS} tick. Vince chi ha più discendenti vivi (10 punti l'uno), poi energia e prede. La gara non
+cambia la colonia in corso.</li></ul>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
@@ -752,11 +860,11 @@ un cinguettio per un allarme, una nota che scende per una morte (al massimo uno 
 <ul><li>Velocità del tempo e di movimento.</li>
 <li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete; biofilm, quorum, spore,
 infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi; esploratori, vedette, aggiratori,
-dimensione media del cervello e falsi allarmi.</li>
+dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e catture con agguato.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
-<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: specie, geni chimici e ambientali, se è nel biofilm, sente il quorum o è infetto, riserva d'acqua, le tre uscite del cervello, se è fermo, beve, è in letargo o in scatto, e quanta energia consuma per tick.</li></ul>
+<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: specie, geni chimici e ambientali, se è nel biofilm, sente il quorum o è infetto, riserva d'acqua, le quattro uscite del cervello (con la voce), fame, paura, sazietà e sorpresa, se è falco o colomba, se ha un piano di viaggio, se si finge morto o è appostato, se è fermo, beve, è in letargo o in scatto, e quanta energia consuma per tick.</li></ul>
 
 <h2 id="parametri">Tutti i parametri</h2>
 <p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>

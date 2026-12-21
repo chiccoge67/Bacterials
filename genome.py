@@ -21,10 +21,25 @@ INPUTS = [
     "cibo_trend",      # MEMORIA: il cibo qui è aumentato (+) o diminuito (-) dal tick prima
     "memoria_a",       # MEMORIA: il neurone nascosto 5 al tick prima
     "memoria_b",       # MEMORIA: il neurone nascosto 6 al tick prima
+    # OCCHI VERI: 8 raggi (davanti, poi in senso orario). Valore = vicinanza
+    # (0..1) × codice del tipo: cibo +1, acqua +0.6, compagno +0.3, muro -0.5,
+    # nemico -1
+    "occhio_davanti", "occhio_dx45", "occhio_destra", "occhio_dx135",
+    "occhio_dietro", "occhio_sx135", "occhio_sinistra", "occhio_sx45",
+    "voce_sentita",    # LINGUAGGIO: voce media dei vicini della stessa dieta
+    "voce_lato",       # LINGUAGGIO: da che parte arriva la voce più forte (+ destra)
+    "sorpresa",        # PREVISIONE: quanto il mondo lo sta sorprendendo
+    "fame",            # ORMONI: fame (lenta)
+    "paura",           # ORMONI: paura (lenta)
+    "sazieta",         # ORMONI: sazietà (lenta)
 ]
+N_BASE_IN = 13         # ingressi delle versioni precedenti (per i vecchi salvataggi)
+EYE0 = 13              # indice del primo occhio
 # Nota: per un predatore i sensi "cibo_*" misurano l'odore delle PREDE invece dei
 # nutrienti. Così lo stesso istinto "vai verso il cibo" diventa "insegui le prede".
-OUTPUTS = ["rotazione", "spinta", "scatto"]
+OUTPUTS = ["rotazione", "spinta", "scatto", "voce"]
+# PREVISIONE: i sensi che il cervello prova a prevedere al tick dopo
+PREDICT = [0, 7, 5]    # cibo_qui, pericolo_qui, affollamento
 N_IN, N_HID, N_OUT = len(INPUTS), C.BRAIN_MAX_HIDDEN, len(OUTPUTS)
 MEM_NEURONS = (4, 5)     # neuroni nascosti che il cervello "ricorda" al tick dopo
 PROTECTED = 4            # i neuroni 0-3 (istinto) non vengono mai tolti
@@ -40,12 +55,15 @@ class Brain:
     ingresso->nascosto può esistere o no (maschera). Le mutazioni cambiano
     pesi, connessioni e numero di neuroni (stile NEAT)."""
 
-    def __init__(self, w1=None, w2=None, active=None, conn=None):
+    def __init__(self, w1=None, w2=None, active=None, conn=None, w3=None):
         if w1 is None:
             w1, w2 = self._instinct()
             active = np.zeros(N_HID, dtype=bool)
             active[:C.BRAIN_HIDDEN] = True
             conn = np.ones((N_HID, N_IN), dtype=bool)
+            # i sensi nuovi partono collegati solo in parte: l'evoluzione
+            # aggiunge le connessioni utili
+            conn[:, N_BASE_IN:] = np.random.rand(N_HID, N_IN - N_BASE_IN) < 0.3
             # i neuroni dell'istinto usano solo i loro ingressi
             w1a = np.asarray(w1)
             conn[:PROTECTED] = w1a[:PROTECTED] != 0
@@ -53,6 +71,22 @@ class Brain:
         self.w2 = np.asarray(w2, dtype=np.float64)  # N_OUT x N_HID
         self.active = np.asarray(active, dtype=bool)
         self.conn = np.asarray(conn, dtype=bool)
+        # PREVISIONE: pesi che dai neuroni nascosti prevedono i sensi futuri
+        self.w3 = np.zeros((len(PREDICT), N_HID)) if w3 is None else np.asarray(w3, dtype=np.float64)
+        self.refresh()
+
+    def __setstate__(self, state):
+        """Carica anche i cervelli dei salvataggi vecchi (meno sensi e uscite):
+        i sensi nuovi partono scollegati."""
+        self.__dict__.update(state)
+        n_in = self.w1.shape[1]
+        if n_in < N_IN:
+            self.w1 = np.hstack([self.w1, np.zeros((N_HID, N_IN - n_in))])
+            self.conn = np.hstack([self.conn, np.zeros((N_HID, N_IN - n_in), dtype=bool)])
+        if self.w2.shape[0] < N_OUT:
+            self.w2 = np.vstack([self.w2, np.zeros((N_OUT - self.w2.shape[0], N_HID))])
+        if "w3" not in state:
+            self.w3 = np.zeros((len(PREDICT), N_HID))
         self.refresh()
 
     def refresh(self):
@@ -101,6 +135,12 @@ class Brain:
         # neurone 3: pericolo a destra -> gira a sinistra (fuga)
         w1[3] = [0.0] * N_IN
         w1[3][i["pericolo_lato"]] = -5.0
+        # OCCHI: ciò che è buono a destra fa girare a destra, ciò che è
+        # cattivo (nemico, muro) a destra fa girare a sinistra
+        for name in ("occhio_dx45", "occhio_destra", "occhio_dx135"):
+            w1[3][i[name]] = 1.5
+        for name in ("occhio_sx45", "occhio_sinistra", "occhio_sx135"):
+            w1[3][i[name]] = -1.5
         w2[0] = [0.0] * N_HID
         w2[0][0] = 2.0
         w2[0][3] = 1.5
@@ -110,6 +150,8 @@ class Brain:
         w2[2] = [0.0] * N_HID
         w2[2][2] = 3.0
         w2[2][5] = random.gauss(0, 0.3)
+        # la VOCE parte casuale: il suo significato lo trova l'evoluzione
+        w2[3] = [random.gauss(0, 0.5) for _ in range(N_HID)]
         return w1, w2
 
     def think(self, x):
@@ -146,12 +188,12 @@ class Brain:
             free = [i for i in on if i >= PROTECTED]
             if free:
                 active[random.choice(free)] = False
-        return Brain(w1, w2, active, conn)
+        return Brain(w1, w2, active, conn, self.w3.copy())
 
 
 def think_all(brains, X, noise=None, with_hidden=False):
     """Fa "pensare" tutti i batteri insieme (molto più veloce con numpy).
-    X: matrice (N, ingressi). Restituisce (N, 3): rotazione, spinta, scatto.
+    X: matrice (N, ingressi). Restituisce (N, 4): rotazione, spinta, scatto, voce.
     noise: variazioni di prova sulle uscite (apprendimento)."""
     W1 = np.stack([b.e1 for b in brains])
     W2 = np.stack([b.e2 for b in brains])
@@ -162,7 +204,8 @@ def think_all(brains, X, noise=None, with_hidden=False):
     turn = np.tanh(o[:, 0])                       # -1..1
     thrust = np.maximum(0.0, np.tanh(o[:, 1]))    # 0..1  (0 = fermo)
     sprint = 1.0 / (1.0 + np.exp(-o[:, 2]))       # 0..1  (scatto)
-    out = np.stack([turn, thrust, sprint], axis=1)
+    voice = np.tanh(o[:, 3])                      # -1..1 (voce)
+    out = np.stack([turn, thrust, sprint, voice], axis=1)
     return (out, h) if with_hidden else out
 
 
@@ -177,6 +220,12 @@ class Genome:
                 genes[name] = _clamp(random.gauss(mean, spread), lo, hi)
         self.genes = genes
         self.brain = brain or Brain()
+
+    def __setstate__(self, state):
+        """Salvataggi vecchi: i geni nati dopo partono dal valore medio."""
+        self.__dict__.update(state)
+        for name, (lo, hi, mean) in C.GENES.items():
+            self.genes.setdefault(name, mean)
 
     def __getitem__(self, name):
         return self.genes[name]
