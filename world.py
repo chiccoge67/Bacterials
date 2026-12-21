@@ -680,6 +680,7 @@ class World:
                         if (a.colony != b.colony and not a.predator and not b.predator
                                 and a.mate is None and not a.spore and not b.spore
                                 and random.random() < C.CONJ_RATE * a.genome["pilus"] * b.genome["pilus"]
+                                * (1.0 - C.CAPSULE_PILUS * max(a.genome["capsule"], b.genome["capsule"]))
                                 * (C.CONJ_ALLY if self.colonies.allied(a.colony, b.colony) else 1.0)):
                             self.colonies.conjugate(a, b)
                         # URTO: niente sovrapposizioni. Ognuno si sposta di metà
@@ -1177,6 +1178,9 @@ class World:
             self.ponds = [(x, y, r * C.RAIN_PONDS) for x, y, r in self.ponds_base]
             self._set_pond_arr()
             self.event["ticks"] = C.RAIN_TICKS
+            for o in self.oases:
+                o.grow(C.RAIN_PULSE)                   # la pioggia fa fiorire le oasi
+            self.food_dirty = True
         elif name == "ondata di calore":
             self.event["ticks"] = C.HEATWAVE_TICKS     # (la temperatura la alza biology.py)
         elif name == "fioritura":
@@ -1575,6 +1579,10 @@ class World:
         # riciclo: quel che resta del corpo torna nutriente nelle celle intorno
         b = c
         nutrient = C.DEATH_RECYCLE * b.radius * b.radius / 20.0 * (c.energy / c.energy0)
+        # RICICLO: anche azoto e ferro tornano al terreno
+        ei, ej = self.env.cell(b.x, b.y)
+        self.natura.nitrogen[ei, ej] = min(1.0, self.natura.nitrogen[ei, ej] + C.CORPSE_N)
+        self.bio.iron[ei, ej] = min(1.0, self.bio.iron[ei, ej] + C.CORPSE_IRON)
         ci, cj = self._cell(b.x, b.y)
         i0, i1 = max(ci - 1, 0), min(ci + 2, self.gw)
         j0, j1 = max(cj - 1, 0), min(cj + 2, self.gh)

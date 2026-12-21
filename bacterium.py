@@ -86,6 +86,8 @@ class Bacterium:
     prophage = False               # porta un profago (lisogeno)
     bdello = 0                     # tick prima che il Bdellovibrio dentro lo faccia esplodere
     fruit = False                  # spora di un corpo fruttifero
+    res_k = 1.0                    # resistenza regolata (costa meno senza minacce)
+    germ_k = 1.0                   # soglia personale di germinazione della spora
     heat_shock = False
     uv = False
     exo = (0.0, 0.0)               # esoenzimi dei vicini (proteasi, lipasi)
@@ -193,7 +195,7 @@ class Bacterium:
                      + C.EFFICIENCY_TRAIT_COST * g["efficiency"]
                      # geni "chimici" (tossine, resistenze), biofilm e ambiente
                      + C.TOXIN_COST * g["toxin"]
-                     + C.RESISTANCE_COST * g["resistance"]
+                     + C.RESISTANCE_COST * g["resistance"] * self.res_k
                      + C.PHAGE_RES_COST * g["phage_res"]
                      + (C.BIOFILM_COST if self.biofilm else 0.0)
                      + C.CAMO_COST * g["camo"]
@@ -271,7 +273,8 @@ class Bacterium:
         cost += C.HUNTER_COST * g["hunter"]          # armi contro i protozoi
         # NATURA: parete spessa, capsula, siringa, nitrogenasi, osmoprotettori
         cost += (C.GRAM_COST * g["gram"] + C.CAPSULE_COST * g["capsule"] + C.T6SS_COST * g["t6ss"]
-                 + C.NFIX_COST * g["nfix"] + C.OSMO_COST * g["osmo"])
+                 + C.NFIX_COST * g["nfix"] + C.OSMO_COST * g["osmo"]
+                 + C.SULFUR_COST * g["sulfur"] + C.QUENCH_COST * g["quench"])
         if not self.predator:            # COLONIE: produrre batteriocine costa
             cost += C.BACTERIOCIN_COST * g["bacteriocin"]
         return cost
@@ -825,6 +828,7 @@ class Bacterium:
                     self.spore_age = 0
                     self.infected = 0
                     self.fruit = self.neighbors >= C.FRUIT_MIN    # CORPO FRUTTIFERO
+                    self.germ_k = random.uniform(1 - C.GERM_SPREAD, 1 + C.GERM_SPREAD)
                     self.log(world.tick, "senza cibo né energia diventa spora")
                 else:
                     self.log(world.tick, "senza energia, va in letargo")
@@ -867,6 +871,10 @@ class Bacterium:
                     self.venture = min(self.venture, C.RIVER_VENTURE_AFTER)   # arrivato: si guarda intorno
                     self.river_skill = min(1.0, self.river_skill + C.RIVER_SKILL_GAIN)
                     world.river_crossings += 1
+                    nat = world.natura
+                    if self.colony not in nat.crossed_cols and self.colony < len(world.colonies.list):
+                        nat.crossed_cols.add(self.colony)
+                        nat.note(f"{world.colonies.list[self.colony].name} attraversa un fiume per la prima volta!")
                     self.log(world.tick, "attraversa il fiume!")
                 self.river_in = None
             self.drowning = 0.0
@@ -1039,12 +1047,16 @@ class Bacterium:
             if sign > 0:
                 d.pole_age = self.pole_age + 1
             # CELLULE PERSISTENTI: scommessa sul futuro
-            if random.random() < C.PERSISTER_RATE and not d.predator:
+            if (random.random() < C.PERSISTER_RATE * (1 + C.STRESS_PERSIST * (self.stressed > 0))
+                    and not d.predator):
                 d.persister = C.PERSISTER_TICKS
             # MEMORIA EPIGENETICA
             d.fear = self.fear * C.EPIGENETIC
             d.hunger = self.hunger * C.EPIGENETIC
             d.crispr = self.crispr                     # la memoria CRISPR è nel DNA
+            if random.random() < C.PHASE_VAR:
+                # VARIAZIONE DI FASE: la capsula si accende o si spegne
+                d.genome.genes["capsule"] = 0.8 if d.genome["capsule"] < 0.5 else 0.05
             d.prophage = self.prophage                 # il profago è nel DNA
             d.hybrid_far = self.hybrid_far
             # MUTAZIONI LETALI: con tante mutazioni a volte la figlia non è vitale

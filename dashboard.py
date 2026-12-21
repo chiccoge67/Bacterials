@@ -333,24 +333,24 @@ class Dashboard:
                 groups.append((grp, []))
             groups[-1][1].append(title)
         lh = self.r.small.get_linesize()
-        total = sum(len(t) + 2 for _, t in groups)
-        ncol = max(3, -(-total * lh // max(1, r.h - 3 * lh)))
-        colw = r.w // ncol
-        per = (total + ncol - 1) // ncol
-        maxch = max(8, colw // max(1, self.r.small.size("m")[0]) - 1)
-        col, row, num = 0, 0, 1
+        # righe: titolo del gruppo + voci numerate, divise in colonne alte quanto la scheda
+        lines, num = [], 1
         for grp, titles in groups:
-            if row + len(titles) + 1 > per and row > 0 and col < ncol - 1:
-                col, row = col + 1, 0
-            x = r.x + col * colw
-            self._t(grp, x, r.y + row * lh, ACCENT, self.r.small)
-            row += 1
+            if lines:
+                lines.append(("", DIM))
+            lines.append((grp, ACCENT))
             for t in titles:
-                txt = f"{num:3d}. {t}"
-                self._t(txt if len(txt) <= maxch else txt[:maxch - 1] + "…", x, r.y + row * lh, TXT, self.r.small)
-                row += 1
+                lines.append((f"{num:3d}. {t}", TXT))
                 num += 1
-            row += 1
+        per = max(1, (r.h - lh) // lh)
+        ncol = max(3, -(-len(lines) // per))
+        colw = r.w // ncol
+        maxch = max(8, colw // max(1, self.r.small.size("m")[0]) - 1)
+        for n, (txt, colr) in enumerate(lines):
+            x = r.x + (n // per) * colw
+            y = r.y + (n % per) * lh
+            if txt:
+                self._t(txt if len(txt) <= maxch else txt[:maxch - 1] + "…", x, y, colr, self.r.small)
         r2 = self._card(a.right - side, a.y, side, a.h, "Adesso nella colonia")
         y = r2.y
         nat = world.natura
@@ -365,7 +365,13 @@ class Dashboard:
                      f"  DNA dai morti {nat.counts.get('trasformazioni', 0)}",
                      f"spore nel vento {nat.counts.get('spore nel vento', 0)}"
                      f"  cannibalismo SKF {nat.counts.get('cannibalismo prima della spora', 0)}",
-                     recs[:60],
+                     recs[:44],
+                     "rete alimentare (chi ha mangiato chi):",
+                     f" carnivori→batteri {world.deaths.get('predato', 0)}"
+                     f"  cannibali→carnivori {world.cannibalized}",
+                     f" protozoi→batteri {world.protozoa.bacteria_eaten}"
+                     f"  cacciatori→protozoi {world.protozoa.killed_by_hunters}",
+                     f" Bdellovibrio→batteri {nat.counts.get('uccisi dal Bdellovibrio', 0)}",
                      f"ossigeno medio {s['ossigeno']:.2f}",
                      f"acetato totale {s['acetato']:.0f}",
                      f"respirano {s['aerobi']}  fermentano {s['popolazione'] - s['aerobi']}",

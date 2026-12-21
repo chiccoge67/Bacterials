@@ -175,13 +175,15 @@ class Biology:
         w = self.world
         env = w.env
         day, self.season = self.phase()
-        self.light = max(0.0, -math.cos(2 * math.pi * day))      # 0 di notte, 1 a mezzogiorno
+        # 0 di notte, 1 a mezzogiorno; d'estate il giorno è più lungo
+        self.light = min(1.0, max(0.0, -math.cos(2 * math.pi * day) + C.DAY_LEN_SEASON * self.season))
         self.dawn = abs(day - 0.25) < k / C.DAY_LENGTH
         self.noon = abs(day - 0.5) < 0.06
         # STAGIONI: temperatura e fiumi più freschi
         ev = w.event["nome"] if w.event else None
         shift = (-C.ICE_AGE_COLD if ev == "glaciazione" else C.HEATWAVE_HOT if ev == "ondata di calore" else 0.0)
         env.temp = np.clip(env.temp_base + C.SEASON_TEMP * self.season + shift
+                           - C.NIGHT_COLD * (1.0 - self.light)          # NOTTI FREDDE
                            - C.RIVER_COOL * self.river_cells, 0.0, 1.0)
         self.frozen = self.season < -0.8
         w.regrow_season = 1.0 + C.SEASON_REGROW * self.season
@@ -383,3 +385,8 @@ class Biology:
 # secondo blocco (natura.py): numerato di seguito a questo
 from natura import MIGLIORIE_NATURA  # noqa: E402
 MIGLIORIE += MIGLIORIE_NATURA
+# stessi gruppi vicini (l'ordine dentro ogni gruppo resta quello di scrittura)
+_first = {}
+for _g, _t, _d in MIGLIORIE:
+    _first.setdefault(_g, len(_first))
+MIGLIORIE.sort(key=lambda m: _first[m[0]])

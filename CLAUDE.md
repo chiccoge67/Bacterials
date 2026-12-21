@@ -225,6 +225,11 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     `world.py`. Nuovi geni gram, capsule, t6ss, nfix, osmo. Fagi temperati in
     `environment.py` (`b.prophage`). Mappe T: azoto, umidità, sale. F12 foto.
     Notizie in diretta in `draw_hud` (log delle colonie + `natura.news`).
+    Terzo blocco (sempre in `natura.py`): geni sulfur e quench, zolfo della
+    sorgente, riciclo di azoto/ferro, uccidi il vincitore (`natura.sp_frac`),
+    beta-lattamasi, spegnitori di quorum (`quench_max`/`quench_col`), notti
+    fredde e giorni lunghi (biology.py), vento di stagione. L'elenco
+    `biology.MIGLIORIE` ha 200 voci, ordinate per gruppo (titoli tutti diversi).
 
 ## Prossimi lavori
 
@@ -243,7 +248,11 @@ Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
   seme 5 344 vegetariani e carnivori estinti a 8000 tick.
   Con colonie, fiumi, protozoi e biologia (notte del 22/12, 8000 tick): seme 2
   1037 vegetariani e 238 carnivori, 24 traversate, 31 protozoi uccisi; seme 5
-  1101 e 175, 30 traversate, 26 protozoi uccisi.
+  1101 e 175, 30 traversate, 26 protozoi uccisi. Con tutte le 200 migliorie
+  (8000 tick): seme 2 1021 vegetariani e 229 carnivori, 5 colonie vive, 11
+  traversate, 566 uccisi dal Bdellovibrio, Gram-positivi saliti a 263 (il
+  Bdellovibrio li seleziona); seme 5 1010 e 265, 18 traversate. Un tick con
+  ~1275 batteri costa circa 130–150 ms.
 - Indice di intelligenza: la base (100) è la prima misura, presa quando la
   colonia è piccola e il cibo abbonda, quindi poi il QI sta sotto 100
   (55–78 nelle prove). Muri costruiti e difensori del biofilm per ora

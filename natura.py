@@ -81,6 +81,35 @@ MIGLIORIE_NATURA = [
     ("Genetica", "DNA dei morti", "Il DNA preso dai cadaveri vicini porta un gene del morto (trasformazione naturale)."),
     ("Protozoi", "Protozoi che evolvono la velocità", "Alla divisione la velocità dei protozoi muta; essere veloci costa (corsa agli armamenti)."),
     ("Protozoi", "Protozoi che evolvono i gusti", "Alla divisione cambia anche quanto il protozoo preferisce le prede piccole."),
+    ("Zolfo e riciclo", "Zolfo della sorgente", "Attorno alla sorgente calda c'è zolfo."),
+    ("Zolfo e riciclo", "Chemiolitotrofi", "Il gene zolfo ricava energia dallo zolfo, senza cibo (come i batteri delle sorgenti calde)."),
+    ("Zolfo e riciclo", "Costo degli enzimi dello zolfo", "Il gene zolfo costa energia anche dove lo zolfo non c'è."),
+    ("Zolfo e riciclo", "I cadaveri restituiscono azoto e ferro", "Un cadavere che si decompone arricchisce il terreno."),
+    ("Zolfo e riciclo", "I protozoi concimano", "A ogni boccone un protozoo espelle azoto (anello microbico)."),
+    ("Fagi temperati", "Uccidi il vincitore", "I fagi colpiscono di più le specie più comuni: nessuna specie domina a lungo."),
+    ("Fagi temperati", "Raggi UV contro i fagi", "A mezzogiorno gli UV distruggono una parte dei fagi liberi."),
+    ("Fagi temperati", "Vescicole esca", "I Gram-negativi in gruppo liberano vescicole che fanno da esca ai fagi."),
+    ("Difese", "Beta-lattamasi (bene pubblico)", "I resistenti distruggono le tossine della loro zona: proteggono anche i vicini."),
+    ("Difese", "Resistenza regolata", "Senza tossine né fagi intorno la resistenza si spegne in parte e costa meno."),
+    ("Difese", "Persistenti da stress", "Le figlie di una madre stressata nascono più spesso persistenti."),
+    ("Difese", "Variazione di fase", "Raramente una figlia accende o spegne la capsula di colpo (scommessa sul futuro)."),
+    ("Difese", "Capsula contro il pilo", "La capsula ostacola il pilo: meno incroci e scambi di geni."),
+    ("Segnali", "Spegnitori di quorum", "Il gene spegnitore distrugge i segnali delle altre colonie: lì non formano biofilm."),
+    ("Segnali", "Costo dello spegnitore", "Produrre la lattonasi costa energia."),
+    ("Segnali", "Onde di potassio", "Nel biofilm senza cibo le cellule rallentano insieme il metabolismo per resistere."),
+    ("Segnali", "Antibiotici in fase stazionaria", "Le cellule in fase stazionaria producono più batteriocine (metabolismo secondario)."),
+    ("Tassie", "Verso l'azoto", "Chi è limitato dall'azoto vira verso dove ce n'è di più."),
+    ("Tassie", "Lontano dal sale", "Chi non ha osmoprotettori vira lontano dal sale."),
+    ("Tassie", "Verso l'umido", "Chi ha sete vira verso il terreno umido."),
+    ("Spore", "Germinazione scaglionata", "Ogni spora germina a una soglia di cibo un po' diversa (non tutte insieme)."),
+    ("Spore", "Vento di stagione", "Il vento ha una direzione prevalente che cambia con le stagioni."),
+    ("Tempo", "Notti fredde", "Di notte la temperatura scende."),
+    ("Tempo", "Giorni lunghi d'estate", "D'estate c'è luce più a lungo, d'inverno meno."),
+    ("Tempo", "Pioggia che fa fiorire", "Dopo la pioggia le oasi ricrescono di colpo."),
+    ("Protozoi", "Prede velenose", "I protozoi evitano i batteri che producono tossine."),
+    ("Protozoi", "Cisti col freddo", "Al freddo i protozoi si chiudono in cisti."),
+    ("Osservazione", "Rete alimentare", "La scheda Biologia mostra chi ha mangiato chi (carnivori, protozoi, Bdellovibrio, cacciatori)."),
+    ("Osservazione", "Prima traversata", "Quando una colonia attraversa un fiume per la prima volta compare una notizia."),
     ("Osservazione", "Notizie in diretta", "In alto a sinistra scorrono gli ultimi fatti importanti (alleanze, guerre, arrivi, record)."),
     ("Osservazione", "Record", "La dashboard tiene i record: batterio più vecchio, più fiumi attraversati, generazione più lontana."),
     ("Osservazione", "Indice di diversità", "Indice di Shannon delle specie, con il suo grafico."),
@@ -90,6 +119,9 @@ MIGLIORIE_NATURA = [
 
 
 class Natura:
+    sp_frac = {}            # frazione di ogni specie (uccidi il vincitore)
+    quench_max = None       # spegnitori di quorum per cella
+    quench_col = None
     def __init__(self, world):
         self.world = world
         env = world.env
@@ -120,6 +152,10 @@ class Natura:
         env.temp = env.temp_base.copy()
         self.spring = (hi, hj)
         self.spring_bump = bump
+        self.sulfur = C.SULFUR_MAX * bump              # ZOLFO della sorgente
+        self.wind_dir = random.uniform(0, 2 * math.pi)
+        self.wind_season = 0
+        self.crossed_cols = set()
         if hasattr(world, "bio"):
             world.bio.iron = np.clip(world.bio.iron + C.HOT_SPRING_IRON * bump, 0.0, 1.0)
         self._moisture()
@@ -184,10 +220,32 @@ class Natura:
             self.count("azoto fissato", float(fix.sum()))
         self.nitrogen = np.clip(self.nitrogen - use + fix + C.N_REGEN * (C.N_BASE - self.nitrogen) * k
                                 + (C.N_RAIN if ev == "pioggia" else 0.0), 0.0, 1.0)
+        # RAGGI UV contro i fagi
+        if bio.noon:
+            w.env.phage *= 1.0 - C.UV_PHAGE
+        # BETA-LATTAMASI: i resistenti distruggono le tossine della zona
+        if n:
+            res = np.fromiter((b.genome.genes["resistance"] for b in bac), float, n) * act
+            deg = np.zeros((self.ew, self.eh))
+            np.add.at(deg, (ci, cj), res * C.TOXIN_DEGRADE * k)
+            w.env.toxin = np.maximum(0.0, w.env.toxin - deg)
+            # SPEGNITORI DI QUORUM: per ogni cella la colonia che spegne di più
+            nc = max(1, len(w.colonies.list))
+            qu = np.fromiter((b.genome.genes.get("quench", 0.0) for b in bac), float, n) * act
+            col = np.fromiter((min(b.colony, nc - 1) for b in bac), int, n)
+            q = np.zeros((nc, self.ew, self.eh))
+            np.add.at(q, (col, ci, cj), qu)
+            self.quench_max = q.max(axis=0)
+            self.quench_col = q.argmax(axis=0)
+        # VENTO DI STAGIONE: cambia direzione a ogni stagione
+        season = int((w.tick % C.SEASON_LENGTH) / C.SEASON_LENGTH * 4)
+        if season != self.wind_season:
+            self.wind_season = season
+            self.wind_dir += random.gauss(C.WIND_SEASON_TURN, 0.5)
         # VENTO: solleva qualche spora e la porta lontano
         for b in bac:
             if b.spore and random.random() < C.WIND_CHANCE * k:
-                a = random.uniform(0, 2 * math.pi)
+                a = self.wind_dir + random.gauss(0, 0.5)
                 d = random.uniform(C.WIND_MIN, C.WIND_MAX)
                 b.x = min(max(b.x + math.cos(a) * d, 5), C.WORLD_W - 5)
                 b.y = min(max(b.y + math.sin(a) * d, 5), C.WORLD_H - 5)
@@ -213,6 +271,29 @@ class Natura:
                    * (1 - C.MOIST_SAVE * moist))
         # CAPSULA: rallenta
         b.bio_speed *= 1 - C.CAPSULE_SLOW * g["capsule"]
+        # CHEMIOLITOTROFI: energia dallo zolfo
+        if g["sulfur"] > 0.1 and self.sulfur[i, j] > 0.05:
+            b.energy = min(b.max_energy, b.energy + C.SULFUR_GAIN * g["sulfur"] * self.sulfur[i, j] * k)
+        # RESISTENZA REGOLATA: senza minacce si spegne in parte
+        b.res_k = 1.0 if (w.env.toxin[i, j] > 0.05 or w.env.phage[i, j] > 0.5) else C.INDUCIBLE_SAVE
+        # ONDE DI POTASSIO nel biofilm affamato
+        if b.biofilm and w.env.chemo[i, j] < C.BIOFILM_FOOD * 2:
+            b.bio_metab *= C.K_WAVE_SAVE
+        # TASSIE: azoto (se è l'azoto a mancare), sale, umido (se ha sete)
+        i0, i1 = max(i - 1, 0), min(i + 1, self.ew - 1)
+        j0, j1 = max(j - 1, 0), min(j + 1, self.eh - 1)
+        bx, by = b.bio_bias or (0.0, 0.0)
+        if nfac < iron:
+            bx += C.N_TAXIS * (self.nitrogen[i1, j] - self.nitrogen[i0, j])
+            by += C.N_TAXIS * (self.nitrogen[i, j1] - self.nitrogen[i, j0])
+        if self.salt[i, j] > 0.05 and g["osmo"] < 0.5:
+            bx -= C.SALT_TAXIS * (self.salt[i1, j] - self.salt[i0, j])
+            by -= C.SALT_TAXIS * (self.salt[i, j1] - self.salt[i, j0])
+        if b.water < 0.5:
+            bx += C.MOIST_TAXIS * (self.moist_now[i1, j] - self.moist_now[i0, j])
+            by += C.MOIST_TAXIS * (self.moist_now[i, j1] - self.moist_now[i, j0])
+        if bx or by:
+            b.bio_bias = (bx, by)
         # SALE
         s = self.salt[i, j]
         if s > g["osmo"] and not b.predator:
@@ -381,4 +462,5 @@ class Natura:
         for b in bs:
             cnt[b.species] = cnt.get(b.species, 0) + 1
         n = len(bs)
+        self.sp_frac = {sp: c / n for sp, c in cnt.items()}      # per "uccidi il vincitore"
         self.shannon = -sum(c / n * math.log(c / n) for c in cnt.values())

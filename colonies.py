@@ -233,7 +233,8 @@ class Colonies:
             return np.zeros(len(bac))
         col = np.fromiter((b.colony for b in bac), int, len(bac))
         prod = np.fromiter((0.0 if (b.predator or b.dormant or b.spore) else
-                            b.genome["bacteriocin"] * b.radius * b.radius for b in bac),
+                            b.genome["bacteriocin"] * b.radius * b.radius
+                            * (1.0 + C.RPOS_BACT * b.rpos) for b in bac),       # fase stazionaria
                            float, len(bac))
         # in guerra se ne produce di più
         at_war = np.zeros(nc, bool)

@@ -150,6 +150,8 @@ GENES = {
     "t6ss":          (0.0, 1.0, 0.1),    # NATURA: siringa molecolare contro le colonie nemiche
     "nfix":          (0.0, 1.0, 0.1),    # NATURA: azotofissatore
     "osmo":          (0.0, 1.0, 0.2),    # NATURA: osmoprotettori contro il sale
+    "sulfur":        (0.0, 1.0, 0.05),   # NATURA: chemiolitotrofo (mangia lo zolfo della sorgente calda)
+    "quench":        (0.0, 1.0, 0.05),   # NATURA: spegne i segnali di quorum delle altre colonie
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -904,3 +906,32 @@ PROTO_MUT = 0.08          # mutazione della velocità e dei gusti alla divisione
 # osservazione
 NEWS_KEEP = 6             # notizie in diretta mostrate
 NEWS_TICKS = 1500         # per quanti tick resta una notizia
+# terzo blocco
+SULFUR_MAX = 1.0          # zolfo al centro della sorgente calda
+SULFUR_GAIN = 0.06        # energia per tick dallo zolfo (× gene × zolfo)
+SULFUR_COST = 0.01        # costo degli enzimi dello zolfo (× gene)
+CORPSE_N = 0.05           # azoto che torna al terreno da un cadavere decomposto
+CORPSE_IRON = 0.02        # ferro che torna al terreno da un cadavere decomposto
+PROTO_N = 0.01            # azoto espulso da un protozoo a ogni boccone
+KILL_WINNER = 2.0         # i fagi colpiscono di più le specie comuni (× frazione della specie)
+TOXIN_DEGRADE = 0.0005    # tossine distrutte per tick per unità di resistenza nella cella (beta-lattamasi)
+N_TAXIS = 0.5             # forza della virata verso l'azoto (se è l'azoto a mancare)
+SALT_TAXIS = 0.5          # forza della virata lontano dal sale
+MOIST_TAXIS = 0.5         # forza della virata verso l'umido (se ha sete)
+CAPSULE_PILUS = 0.6       # la capsula ostacola il pilo: incroci e scambi di geni in meno (× gene)
+UV_PHAGE = 0.2            # a mezzogiorno gli UV distruggono questa frazione dei fagi liberi
+PROTO_TOXIC = 2.0         # i protozoi evitano le prede velenose (punteggio × (1 + questo × gene tossine))
+PROTO_COLD_CYST = 0.2     # sotto questa temperatura i protozoi si chiudono in cisti
+QUENCH_MIN = 2.0          # spegnitori nella cella oltre i quali le altre colonie perdono il quorum
+QUENCH_COST = 0.006       # costo della lattonasi (× gene)
+INDUCIBLE_SAVE = 0.4      # senza tossine né fagi intorno la resistenza costa solo il 40% (gene regolato)
+NIGHT_COLD = 0.08         # di notte fa più freddo di tanto
+DAY_LEN_SEASON = 0.3      # d'estate il giorno è più lungo (luce + questo × stagione)
+WIND_SEASON_TURN = 1.2    # a ogni stagione il vento cambia direzione di circa tanto (radianti)
+K_WAVE_SAVE = 0.85        # onde di potassio: nel biofilm senza cibo il metabolismo scende all'85%
+STRESS_PERSIST = 3.0      # con lo stress nascono più persistenti (× 1 + questo)
+GERM_SPREAD = 0.5         # le spore germinano a soglie diverse (± questo)
+OMV_DECOY = 0.4           # vescicole esca dei Gram-negativi in gruppo: fagi in meno
+PHASE_VAR = 0.003         # variazione di fase: una figlia su ~300 accende o spegne la capsula
+RAIN_PULSE = 60           # dopo la pioggia le oasi ricrescono di colpo (unità di cibo per oasi)
+RPOS_BACT = 1.0           # in fase stazionaria si producono più batteriocine (× 1 + questo)

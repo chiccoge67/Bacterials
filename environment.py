@@ -156,7 +156,7 @@ class Environment:
             if b.spore:
                 # 4) SPORA: germina quando torna il cibo, muore se resta troppo a lungo
                 b.spore_age += k * (C.FRUIT_AGE if b.fruit else 1.0)
-                if chemo[i, j] > C.SPORE_WAKE_FOOD:
+                if chemo[i, j] > C.SPORE_WAKE_FOOD * b.germ_k:       # (germinazione scaglionata)
                     b.wake_up()
                     b.log(w.tick, "la spora germina: è tornato il cibo")
                 elif b.spore_age > C.SPORE_LIFE:
@@ -168,6 +168,10 @@ class Environment:
             b.env_stress = C.ENV_STRESS_COST * (dt * dt + dp * dp)
             # 2-3) QUORUM e BIOFILM (solo vegetariani)
             b.quorum = (not b.predator) and signal[i, j] > C.QUORUM_THRESHOLD
+            qm = w.natura.quench_max
+            if b.quorum and qm is not None and qm.shape == signal.shape and qm[i, j] > C.QUENCH_MIN \
+                    and w.natura.quench_col[i, j] != b.colony:
+                b.quorum = False            # SPEGNITORI: il segnale è stato distrutto
             slow = b.vx * b.vx + b.vy * b.vy < 0.25
             # il biofilm si forma solo dove c'è nutrimento; quando il cibo
             # finisce si dissolve e i batteri si disperdono (come in natura)
@@ -235,7 +239,9 @@ class Environment:
                     continue
             elif phage[i, j] > 0.5 and not b.prophage:      # (IMMUNITÀ DA SUPERINFEZIONE)
                 p = (C.PHAGE_INFECT * phage[i, j] * (1.0 - g["phage_res"]) * shield
-                     * (1.0 - C.CAPSULE_PHAGE * g["capsule"]))
+                     * (1.0 - C.CAPSULE_PHAGE * g["capsule"])
+                     * (1.0 + C.KILL_WINNER * w.natura.sp_frac.get(b.species, 0.0))     # UCCIDI IL VINCITORE
+                     * (1.0 - C.OMV_DECOY * (1.0 - g["gram"]) * min(1.0, b.neighbors / 5)))  # VESCICOLE ESCA
                 if b.crispr:
                     p *= C.CRISPR_PROTECT          # MEMORIA CRISPR
                 if random.random() < p:

@@ -164,18 +164,21 @@ class Protozoa:
                         self._bite(p, b, hunter)
                 elif not (hunter and p.infected):
                     # PASCOLO SELETTIVO: preferisce le prede piccole
-                    score = d2 * (b.radius / C.GRAZE_SMALL) ** p.small_k
+                    score = (d2 * (b.radius / C.GRAZE_SMALL) ** p.small_k
+                             * (1.0 + C.PROTO_TOXIC * b.genome["toxin"]))       # prede velenose
                     if score < best_d:
                         best, best_d = b, score
             # CISTI: affamato si chiude e aspetta; si riapre se sente prede
+            ti, tj = w.env.cell(p.x, p.y)
+            cold = w.env.temp[ti, tj] < C.PROTO_COLD_CYST           # cisti anche col freddo
             if p.cyst:
                 p.energy -= C.PROTO_METABOLISM * C.CYST_METAB
-                if best is not None:
+                if best is not None and not cold:
                     p.cyst = False
                 elif p.energy <= 0:
                     self._die(p)
                 continue
-            if p.energy < C.CYST_ENERGY and best is None and p.age > 200:
+            if (p.energy < C.CYST_ENERGY and best is None and p.age > 200) or cold:
                 p.cyst = True
                 continue
             # movimento: verso la preda più vicina, altrimenti a zonzo
@@ -252,6 +255,8 @@ class Protozoa:
             return
         p.energy += (max(b.energy, 0) + C.PREY_BIOMASS * b.radius ** 2) * C.PROTO_GAIN
         p.eaten += 1
+        ni, nj = w.env.cell(p.x, p.y)                       # i protozoi concimano (azoto)
+        w.natura.nitrogen[ni, nj] = min(1.0, w.natura.nitrogen[ni, nj] + C.PROTO_N)
         self.bacteria_eaten += 1
         w.add_food(p.x, p.y, C.EGESTION, radius=1)    # ANELLO MICROBICO
         b.die("protozoo")

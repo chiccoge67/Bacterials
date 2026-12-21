@@ -22,6 +22,9 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Terzo blocco: l'elenco delle migliorie arriva a 200 (zolfo e chemiolitotrofi, riciclo di azoto e ferro, "
+                   "uccidi il vincitore, spegnitori di quorum, beta-lattamasi, notti fredde, vento di stagione, rete "
+                   "alimentare...). Le migliorie sono raggruppate per argomento."),
     ("2026-12-22", f"Natura: altre {len(natura.MIGLIORIE_NATURA)} migliorie (Bdellovibrio, fagi temperati, siringa T6SS, parete "
                    "di Gram e capsula, azoto e azotofissatori, umidità, sale, sorgente calda, acclimatazione, fase "
                    "stazionaria, corpi fruttiferi, vento sulle spore, protozoi che evolvono, notizie in diretta, "
@@ -122,6 +125,8 @@ CRONOLOGIA = [
 ]
 
 GENI_DESCR = {
+    "sulfur": ("Zolfo (chemiolitotrofo)", "Ricava energia dallo zolfo della sorgente calda, senza cibo. Costa anche dove lo zolfo non c'è."),
+    "quench": ("Spegnitore di quorum", "Distrugge i segnali di quorum delle altre colonie: dove ce ne sono tanti, gli altri non formano biofilm. Costa."),
     "gram": ("Parete di Gram", "0 = Gram-negativo (membrana esterna: resiste agli antibiotici), 1 = Gram-positivo (parete spessa: perde meno acqua, immune al Bdellovibrio, meno colpito dalle batteriocine). La parete spessa costa."),
     "capsule": ("Capsula", "Strato viscido attorno alla cellula: protegge da protozoi, fagi, secchezza e Bdellovibrio, ma rallenta e costa."),
     "t6ss": ("Siringa T6SS", "A contatto con un batterio di una colonia nemica (non alleata) gli inietta una tossina. Costa tenerla carica."),
@@ -1045,7 +1050,7 @@ vista; l'orologio e la stagione sono in alto.</p>
 {fmt(round(C.RIVER_VENTURE_ENERGY*100))}%) guarda entro {C.RIVER_LOOK} pixel e, con probabilità {fmt(C.RIVER_VENTURE)}, si avventura verso
 il fiume per {C.RIVER_VENTURE_TICKS} tick per colonizzare l'altra riva.</p>
 <h3>Secondo blocco: la natura intorno (natura.py)</h3>
-<p>Dalla voce {len(biology.MIGLIORIE) - len(natura.MIGLIORIE_NATURA) + 1} in poi le migliorie vengono da <code>natura.py</code>:</p>
+<p>Le {len(natura.MIGLIORIE_NATURA)} migliorie di <code>natura.py</code> sono mescolate nell'elenco sotto, nel loro gruppo:</p>
 <ul><li><b>Bdellovibrio</b> (puntini gialli con la coda): dal tick {C.BDELLO_FIRST} arrivano {C.BDELLO_ARRIVE} piccoli batteri predatori,
 velocissimi (velocità {fmt(C.BDELLO_SPEED)}), che sentono le prede entro {C.BDELLO_VIEW} px. Entrano nella preda (che diventa un
 <b>bdelloplasto</b>: rotondo, fermo, con un puntino giallo dentro) e dopo {C.BDELLO_TICKS} tick la fanno esplodere uscendone in
@@ -1070,7 +1075,15 @@ metà velocità. Il <b>vento</b> porta le spore da {C.WIND_MIN} a {C.WIND_MAX} p
 <li><b>Genetica</b>: dipendenza dal plasmide (tossina-antitossina), competenza in carestia e trasformazione con il DNA dei cadaveri.</li>
 <li><b>Protozoi che evolvono</b>: alla divisione mutano velocità (correre costa) e preferenza per le prede piccole.</li>
 <li><b>Osservazione</b>: notizie in diretta sotto l'orologio, record e indice di diversità di Shannon nella scheda Biologia,
-<kbd>F12</kbd> per salvare una foto.</li></ul>
+<kbd>F12</kbd> per salvare una foto.</li>
+<li><b>Terzo blocco</b>: zolfo attorno alla sorgente calda e <b>chemiolitotrofi</b> (gene <i>zolfo</i>, fino a {fmt(C.SULFUR_GAIN)} di energia
+per tick senza cibo); cadaveri e protozoi che restituiscono azoto e ferro; fagi che colpiscono di più le specie comuni
+(<b>uccidi il vincitore</b>), distrutti dagli UV a mezzogiorno e ingannati dalle vescicole esca dei Gram-negativi; beta-lattamasi
+come bene pubblico; resistenza regolata (senza minacce costa il {fmt(round(C.INDUCIBLE_SAVE*100))}%); <b>spegnitori di quorum</b> (gene
+<i>spegnitore</i>): dove una colonia ne ha tanti, le altre non formano biofilm; onde di potassio nel biofilm; più batteriocine in
+fase stazionaria; tassie verso l'azoto, lontano dal sale e verso l'umido; germinazione scaglionata; vento di stagione; notti fredde
+(−{fmt(C.NIGHT_COLD)}) e giorni lunghi d'estate; la pioggia fa fiorire le oasi; i protozoi evitano le prede velenose e vanno in cisti col
+freddo; rete alimentare nella scheda Biologia; notizia della prima traversata di ogni colonia.</li></ul>
 {elenco_migliorie()}
 
 <h2 id="interazioni">Interazioni tra batteri</h2>

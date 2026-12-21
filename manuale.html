@@ -284,6 +284,8 @@ Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle int
 <tr><td><b>Siringa T6SS</b><br><code>t6ss</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.1</td><td>A contatto con un batterio di una colonia nemica (non alleata) gli inietta una tossina. Costa tenerla carica.</td></tr>
 <tr><td><b>Azotofissatore</b><br><code>nfix</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.1</td><td>Cattura l&#x27;azoto dall&#x27;aria e lo rilascia nel terreno; funziona solo con poco ossigeno o nel biofilm. Costa.</td></tr>
 <tr><td><b>Osmoprotettori</b><br><code>osmo</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.2</td><td>Soluti compatibili che proteggono dal sale (salina, rive salmastre d&#x27;estate). Costano.</td></tr>
+<tr><td><b>Zolfo (chemiolitotrofo)</b><br><code>sulfur</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Ricava energia dallo zolfo della sorgente calda, senza cibo. Costa anche dove lo zolfo non c&#x27;è.</td></tr>
+<tr><td><b>Spegnitore di quorum</b><br><code>quench</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Distrugge i segnali di quorum delle altre colonie: dove ce ne sono tanti, gli altri non formano biofilm. Costa.</td></tr>
 </table>
 
 <h2 id="mutazioni">Mutazioni ed evoluzione</h2>
@@ -829,7 +831,7 @@ lineetta indica il valore iniziale; "Ripristina valori iniziali" torna a quelli 
 scritti in <code>config.py</code>.</li></ul>
 
 <h2 id="biologia">Biologia reale: le migliorie numerate</h2>
-<p>Oltre alle grandi novità qui sopra, i file <code>biology.py</code> e <code>natura.py</code> aggiungono 171 regole prese da quello che
+<p>Oltre alle grandi novità qui sopra, i file <code>biology.py</code> e <code>natura.py</code> aggiungono 200 regole prese da quello che
 succede davvero ai batteri. Sono calcolate su griglie a grana grossa ogni 5 tick (ossigeno, acetato, ferro,
 siderofori, esoenzimi, segnali di morte, luce e stagioni) e poi applicate a ogni batterio come fattori su metabolismo,
 crescita, velocità e resa del cibo. Nuove mappe con il tasto <kbd>T</kbd>: ossigeno, acetato, ferro, segnali di morte, azoto, umidità, sale.
@@ -840,7 +842,7 @@ vista; l'orologio e la stagione sono in alto.</p>
 80%) guarda entro 220 pixel e, con probabilità 0.3, si avventura verso
 il fiume per 350 tick per colonizzare l'altra riva.</p>
 <h3>Secondo blocco: la natura intorno (natura.py)</h3>
-<p>Dalla voce 112 in poi le migliorie vengono da <code>natura.py</code>:</p>
+<p>Le 89 migliorie di <code>natura.py</code> sono mescolate nell'elenco sotto, nel loro gruppo:</p>
 <ul><li><b>Bdellovibrio</b> (puntini gialli con la coda): dal tick 2000 arrivano 8 piccoli batteri predatori,
 velocissimi (velocità 2.6), che sentono le prede entro 120 px. Entrano nella preda (che diventa un
 <b>bdelloplasto</b>: rotondo, fermo, con un puntino giallo dentro) e dopo 180 tick la fanno esplodere uscendone in
@@ -865,7 +867,15 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Genetica</b>: dipendenza dal plasmide (tossina-antitossina), competenza in carestia e trasformazione con il DNA dei cadaveri.</li>
 <li><b>Protozoi che evolvono</b>: alla divisione mutano velocità (correre costa) e preferenza per le prede piccole.</li>
 <li><b>Osservazione</b>: notizie in diretta sotto l'orologio, record e indice di diversità di Shannon nella scheda Biologia,
-<kbd>F12</kbd> per salvare una foto.</li></ul>
+<kbd>F12</kbd> per salvare una foto.</li>
+<li><b>Terzo blocco</b>: zolfo attorno alla sorgente calda e <b>chemiolitotrofi</b> (gene <i>zolfo</i>, fino a 0.06 di energia
+per tick senza cibo); cadaveri e protozoi che restituiscono azoto e ferro; fagi che colpiscono di più le specie comuni
+(<b>uccidi il vincitore</b>), distrutti dagli UV a mezzogiorno e ingannati dalle vescicole esca dei Gram-negativi; beta-lattamasi
+come bene pubblico; resistenza regolata (senza minacce costa il 40%); <b>spegnitori di quorum</b> (gene
+<i>spegnitore</i>): dove una colonia ne ha tanti, le altre non formano biofilm; onde di potassio nel biofilm; più batteriocine in
+fase stazionaria; tassie verso l'azoto, lontano dal sale e verso l'umido; germinazione scaglionata; vento di stagione; notti fredde
+(−0.08) e giorni lunghi d'estate; la pioggia fa fiorire le oasi; i protozoi evitano le prede velenose e vanno in cisti col
+freddo; rete alimentare nella scheda Biologia; notizia della prima traversata di ogni colonia.</li></ul>
 <h3>Ciclo cellulare</h3><ol start='1'>
 <li><b>Fase di latenza</b>: Le figlie appena nate crescono più piano per un po&#x27; (devono preparare gli enzimi).</li>
 <li><b>Divisione asimmetrica</b>: Le due figlie non ricevono esattamente la stessa energia.</li>
@@ -940,8 +950,12 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <h3>Segnali</h3><ol start='64'>
 <li><b>Segnali di morte</b>: I batteri morti liberano un odore di pericolo; i vegetariani evitano quelle zone.</li>
 <li><b>Allarme chimico</b>: Chi sente molto odore di morte si mette in allarme.</li>
+<li><b>Spegnitori di quorum</b>: Il gene spegnitore distrugge i segnali delle altre colonie: lì non formano biofilm.</li>
+<li><b>Costo dello spegnitore</b>: Produrre la lattonasi costa energia.</li>
+<li><b>Onde di potassio</b>: Nel biofilm senza cibo le cellule rallentano insieme il metabolismo per resistere.</li>
+<li><b>Antibiotici in fase stazionaria</b>: Le cellule in fase stazionaria producono più batteriocine (metabolismo secondario).</li>
 </ol>
-<h3>Genetica</h3><ol start='66'>
+<h3>Genetica</h3><ol start='70'>
 <li><b>Ceppi mutatori</b>: Il gene mutatore fa nascere figli più diversi (utile quando l&#x27;ambiente cambia).</li>
 <li><b>Mutazioni da stress</b>: Le figlie di madri danneggiate mutano di più.</li>
 <li><b>Mutazioni letali</b>: Con tante mutazioni una figlia può non essere vitale.</li>
@@ -949,8 +963,13 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Memoria CRISPR</b>: Chi sopravvive a un fago se lo ricorda: si infetta molto meno, e anche le figlie.</li>
 <li><b>Trasduzione</b>: I fagi portano geni dall&#x27;ospite morto ai nuovi infetti.</li>
 <li><b>Incompatibilità degli ibridi</b>: Gli ibridi tra genitori molto diversi hanno un metabolismo meno efficiente.</li>
+<li><b>Trasposoni</b>: Raramente un gene salta e si spegne in una figlia.</li>
+<li><b>Duplicazione genica</b>: Raramente un gene si duplica e diventa più forte.</li>
+<li><b>Dipendenza dal plasmide</b>: Chi perde del tutto il plasmide delle batteriocine può morire (sistema tossina-antitossina).</li>
+<li><b>Competenza in carestia</b>: Un batterio affamato diventa competente: può prendere DNA dall&#x27;ambiente.</li>
+<li><b>DNA dei morti</b>: Il DNA preso dai cadaveri vicini porta un gene del morto (trasformazione naturale).</li>
 </ol>
-<h3>Stress</h3><ol start='73'>
+<h3>Stress</h3><ol start='82'>
 <li><b>Shock termico</b>: Lontano dalla temperatura preferita si producono proteine dello shock: costano, ma proteggono.</li>
 <li><b>Spore per la siccità</b>: Senz&#x27;acqua si diventa spora più facilmente.</li>
 <li><b>Spore per la fame</b>: Con tanta fame si diventa spora più facilmente.</li>
@@ -958,14 +977,14 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Persistenti protette</b>: Le persistenti non sentono tossine né batteriocine.</li>
 <li><b>Pozze gelate</b>: In pieno inverno le pozze gelano e si beve molto meno.</li>
 </ol>
-<h3>Vita di gruppo</h3><ol start='79'>
+<h3>Vita di gruppo</h3><ol start='88'>
 <li><b>Effetto Allee</b>: Le colonie piccolissime crescono più piano.</li>
 <li><b>Canali d&#x27;acqua nel biofilm</b>: Nel biofilm l&#x27;acqua si perde la metà.</li>
 <li><b>Biofilm più fitto, più forte</b>: Più vicini ci sono nel biofilm, più protegge.</li>
 <li><b>Suicidio altruista</b>: Chi produce tante batteriocine, morendo, le libera tutte contro i rivali (come le colicine).</li>
 <li><b>Orologio circadiano</b>: Di notte i fotosintetici riposano.</li>
 </ol>
-<h3>Protozoi</h3><ol start='84'>
+<h3>Protozoi</h3><ol start='93'>
 <li><b>Pascolo selettivo</b>: I protozoi preferiscono le prede piccole.</li>
 <li><b>Filamenti indigeribili</b>: Un batterio allungato in filamento è troppo grande da inghiottire.</li>
 <li><b>Microcolonie</b>: In gruppo fitto il morso del protozoo fallisce più spesso.</li>
@@ -975,19 +994,19 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Fiuto dei cacciatori</b>: I cacciatori sentono l&#x27;odore dei protozoi da lontano e vanno a cercarli.</li>
 <li><b>Inseguimento</b>: Il cacciatore che vede un protozoo lo insegue a tutta forza.</li>
 <li><b>Arrivi sparsi</b>: I protozoi arrivano vicino a colonie diverse, non tutti nello stesso posto.</li>
+<li><b>Protozoi che evolvono la velocità</b>: Alla divisione la velocità dei protozoi muta; essere veloci costa (corsa agli armamenti).</li>
+<li><b>Protozoi che evolvono i gusti</b>: Alla divisione cambia anche quanto il protozoo preferisce le prede piccole.</li>
+<li><b>Prede velenose</b>: I protozoi evitano i batteri che producono tossine.</li>
+<li><b>Cisti col freddo</b>: Al freddo i protozoi si chiudono in cisti.</li>
 </ol>
-<h3>Eventi</h3><ol start='93'>
+<h3>Eventi</h3><ol start='106'>
 <li><b>Pioggia</b>: Tutti bevono e le pozze si allargano.</li>
 <li><b>Ondata di calore</b>: La temperatura sale per un po&#x27;.</li>
 <li><b>Fioritura</b>: Alcune oasi si riempiono di colpo.</li>
 <li><b>Metalli pesanti</b>: Una zona fertile viene inquinata da metalli tossici.</li>
 <li><b>Glaciazione con le stagioni</b>: La glaciazione ora si somma alle stagioni (prima le stagioni l&#x27;avrebbero cancellata).</li>
 </ol>
-<h3>Genetica</h3><ol start='98'>
-<li><b>Trasposoni</b>: Raramente un gene salta e si spegne in una figlia.</li>
-<li><b>Duplicazione genica</b>: Raramente un gene si duplica e diventa più forte.</li>
-</ol>
-<h3>Osservazione</h3><ol start='100'>
+<h3>Osservazione</h3><ol start='111'>
 <li><b>Orologio e stagione</b>: In alto a destra: giorno, ora e stagione.</li>
 <li><b>Mappa dell&#x27;ossigeno</b>: Tasto T: dove c&#x27;è ossigeno.</li>
 <li><b>Mappa dell&#x27;acetato</b>: Tasto T: dove si accumula l&#x27;acetato.</li>
@@ -1000,8 +1019,15 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Scheda Biologia</b>: La dashboard elenca tutte queste regole e i loro numeri in diretta.</li>
 <li><b>Ibridi nell&#x27;albero</b>: Nell&#x27;albero delle specie le specie ibride sono segnate con ×.</li>
 <li><b>Colonie sulla minimappa</b>: I vegetariani sulla minimappa hanno il colore della loro colonia.</li>
+<li><b>Rete alimentare</b>: La scheda Biologia mostra chi ha mangiato chi (carnivori, protozoi, Bdellovibrio, cacciatori).</li>
+<li><b>Prima traversata</b>: Quando una colonia attraversa un fiume per la prima volta compare una notizia.</li>
+<li><b>Notizie in diretta</b>: In alto a sinistra scorrono gli ultimi fatti importanti (alleanze, guerre, arrivi, record).</li>
+<li><b>Record</b>: La dashboard tiene i record: batterio più vecchio, più fiumi attraversati, generazione più lontana.</li>
+<li><b>Indice di diversità</b>: Indice di Shannon delle specie, con il suo grafico.</li>
+<li><b>Foto del campo</b>: F12 salva una foto della finestra in esportazioni/.</li>
+<li><b>Contatori della natura</b>: La scheda Biologia conta Bdellovibrio, profagi, colpi di siringa, azoto fissato e altro.</li>
 </ol>
-<h3>Bdellovibrio</h3><ol start='112'>
+<h3>Bdellovibrio</h3><ol start='130'>
 <li><b>Arrivano i Bdellovibrio</b>: Piccolissimi batteri predatori arrivano dall&#x27;esterno e cercano prede.</li>
 <li><b>Nuotatori velocissimi</b>: Il Bdellovibrio nuota molto più veloce dei batteri normali e punta la preda più vicina.</li>
 <li><b>Bdelloplasto</b>: Entrato nella preda, la gonfia e la ferma: la preda non si muove, non mangia e non si divide più.</li>
@@ -1009,7 +1035,7 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Fame del Bdellovibrio</b>: Senza una preda per troppo tempo il Bdellovibrio libero muore.</li>
 <li><b>Solo prede Gram-negative</b>: I batteri Gram-positivi (parete spessa) sono immuni al Bdellovibrio.</li>
 </ol>
-<h3>Parete e capsula</h3><ol start='118'>
+<h3>Parete e capsula</h3><ol start='136'>
 <li><b>Gram-positivi resistono alla secchezza</b>: La parete spessa fa perdere meno acqua.</li>
 <li><b>Gram-negativi resistono agli antibiotici</b>: La membrana esterna protegge dalla pioggia di antibiotici; i Gram-positivi soffrono di più.</li>
 <li><b>Colicine contro i Gram-negativi</b>: Le batteriocine colpiscono meno i Gram-positivi.</li>
@@ -1020,12 +1046,12 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Capsula contro il Bdellovibrio</b>: Il Bdellovibrio a volte non riesce a bucare la capsula.</li>
 <li><b>Capsula pesante</b>: La capsula costa energia e rallenta il nuoto.</li>
 </ol>
-<h3>Guerra a contatto</h3><ol start='127'>
+<h3>Guerra a contatto</h3><ol start='145'>
 <li><b>Siringa molecolare (T6SS)</b>: A contatto con un batterio di una colonia nemica gli inietta una tossina.</li>
 <li><b>Immunità del T6SS</b>: La siringa non colpisce i compagni di colonia né gli alleati.</li>
 <li><b>Costo del T6SS</b>: Tenere carica la siringa costa energia.</li>
 </ol>
-<h3>Fagi temperati</h3><ol start='130'>
+<h3>Fagi temperati</h3><ol start='148'>
 <li><b>Lisogenia</b>: Un fago a volte non uccide l&#x27;ospite: si nasconde nel suo DNA come profago.</li>
 <li><b>Immunità da superinfezione</b>: Chi porta un profago non può essere infettato da altri fagi.</li>
 <li><b>Induzione da stress</b>: Con la risposta SOS (danni, raggi UV) il profago si risveglia, uccide l&#x27;ospite e libera fagi.</li>
@@ -1034,8 +1060,11 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Profago ereditato</b>: Le figlie ereditano il profago.</li>
 <li><b>Suicidio altruista (Abi)</b>: Una cellula resistente appena infettata si uccide prima che il fago si moltiplichi: salva le vicine.</li>
 <li><b>La lisi nutre</b>: Quando un fago fa esplodere una cellula, il suo contenuto diventa cibo.</li>
+<li><b>Uccidi il vincitore</b>: I fagi colpiscono di più le specie più comuni: nessuna specie domina a lungo.</li>
+<li><b>Raggi UV contro i fagi</b>: A mezzogiorno gli UV distruggono una parte dei fagi liberi.</li>
+<li><b>Vescicole esca</b>: I Gram-negativi in gruppo liberano vescicole che fanno da esca ai fagi.</li>
 </ol>
-<h3>Azoto</h3><ol start='138'>
+<h3>Azoto</h3><ol start='159'>
 <li><b>Azoto nel terreno</b>: Ogni zona ha una sua quantità di azoto, che serve per crescere.</li>
 <li><b>Consumo di azoto</b>: Dove vivono tanti batteri l&#x27;azoto si consuma.</li>
 <li><b>Azotofissatori</b>: Il gene azotofissatore cattura l&#x27;azoto dall&#x27;aria e lo rilascia nel terreno, per sé e per i vicini.</li>
@@ -1043,7 +1072,7 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Legge del minimo</b>: La crescita dipende dal nutriente più scarso tra ferro e azoto, non dalla somma.</li>
 <li><b>Fulmini e pioggia</b>: La pioggia (con i suoi fulmini) porta azoto nel terreno.</li>
 </ol>
-<h3>Acqua e sale</h3><ol start='144'>
+<h3>Acqua e sale</h3><ol start='165'>
 <li><b>Umidità del terreno</b>: Vicino a pozze e fiumi il terreno è umido; nel deserto è secco.</li>
 <li><b>Nuotare nel secco</b>: Senza un velo d&#x27;acqua si nuota più piano.</li>
 <li><b>Evaporazione</b>: Con il caldo si perde più acqua.</li>
@@ -1051,39 +1080,49 @@ metà velocità. Il <b>vento</b> porta le spore da 300 a 2500 px, anche oltre i 
 <li><b>Pozze salmastre d&#x27;estate</b>: D&#x27;estate le pozze evaporano e la riva diventa salata.</li>
 <li><b>Osmoprotettori</b>: Il gene osmoprotettore protegge dal sale (soluti compatibili), ma costa.</li>
 </ol>
-<h3>Temperatura</h3><ol start='150'>
+<h3>Temperatura</h3><ol start='171'>
 <li><b>Sorgente calda</b>: In un punto del campo sgorga acqua calda: ci vivono bene i termofili.</li>
 <li><b>Minerali della sorgente</b>: Vicino alla sorgente calda il terreno è ricco di ferro.</li>
 <li><b>Ombra</b>: In mezzo alla folla arriva meno luce: i fotosintetici rendono meno.</li>
 <li><b>Acclimatazione</b>: Restando a lungo a una temperatura la membrana si adatta: lo stress termico cala.</li>
 <li><b>Shock da freddo</b>: Un calo improvviso di temperatura rallenta il batterio per un po&#x27;.</li>
 </ol>
-<h3>Fame</h3><ol start='155'>
+<h3>Fame</h3><ol start='176'>
 <li><b>Fase stazionaria (RpoS)</b>: Dopo una lunga fame il batterio si irrobustisce: subisce meno danni.</li>
 <li><b>Metabolismo da fase stazionaria</b>: In fase stazionaria consuma meno e cresce più piano.</li>
 <li><b>Cannibalismo prima della spora</b>: Invece di diventare spora, un batterio affamato uccide una sorella della sua colonia e ne usa l&#x27;energia (come Bacillus subtilis).</li>
 <li><b>Flagelli persi nel biofilm</b>: Nel biofilm i flagelli non servono: la velocità costa meno.</li>
 </ol>
-<h3>Spore</h3><ol start='159'>
+<h3>Spore</h3><ol start='180'>
 <li><b>Corpi fruttiferi</b>: Con la fame, in quorum, i batteri si radunano verso il centro della colonia (come i mixobatteri).</li>
 <li><b>Spore del corpo fruttifero</b>: Le spore nate in gruppo invecchiano più lentamente.</li>
 <li><b>Vento sulle spore</b>: Il vento solleva le spore e le porta lontano, anche oltre i fiumi.</li>
+<li><b>Germinazione scaglionata</b>: Ogni spora germina a una soglia di cibo un po&#x27; diversa (non tutte insieme).</li>
+<li><b>Vento di stagione</b>: Il vento ha una direzione prevalente che cambia con le stagioni.</li>
 </ol>
-<h3>Genetica</h3><ol start='162'>
-<li><b>Dipendenza dal plasmide</b>: Chi perde del tutto il plasmide delle batteriocine può morire (sistema tossina-antitossina).</li>
-<li><b>Competenza in carestia</b>: Un batterio affamato diventa competente: può prendere DNA dall&#x27;ambiente.</li>
-<li><b>DNA dei morti</b>: Il DNA preso dai cadaveri vicini porta un gene del morto (trasformazione naturale).</li>
+<h3>Zolfo e riciclo</h3><ol start='185'>
+<li><b>Zolfo della sorgente</b>: Attorno alla sorgente calda c&#x27;è zolfo.</li>
+<li><b>Chemiolitotrofi</b>: Il gene zolfo ricava energia dallo zolfo, senza cibo (come i batteri delle sorgenti calde).</li>
+<li><b>Costo degli enzimi dello zolfo</b>: Il gene zolfo costa energia anche dove lo zolfo non c&#x27;è.</li>
+<li><b>I cadaveri restituiscono azoto e ferro</b>: Un cadavere che si decompone arricchisce il terreno.</li>
+<li><b>I protozoi concimano</b>: A ogni boccone un protozoo espelle azoto (anello microbico).</li>
 </ol>
-<h3>Protozoi</h3><ol start='165'>
-<li><b>Protozoi che evolvono la velocità</b>: Alla divisione la velocità dei protozoi muta; essere veloci costa (corsa agli armamenti).</li>
-<li><b>Protozoi che evolvono i gusti</b>: Alla divisione cambia anche quanto il protozoo preferisce le prede piccole.</li>
+<h3>Difese</h3><ol start='190'>
+<li><b>Beta-lattamasi (bene pubblico)</b>: I resistenti distruggono le tossine della loro zona: proteggono anche i vicini.</li>
+<li><b>Resistenza regolata</b>: Senza tossine né fagi intorno la resistenza si spegne in parte e costa meno.</li>
+<li><b>Persistenti da stress</b>: Le figlie di una madre stressata nascono più spesso persistenti.</li>
+<li><b>Variazione di fase</b>: Raramente una figlia accende o spegne la capsula di colpo (scommessa sul futuro).</li>
+<li><b>Capsula contro il pilo</b>: La capsula ostacola il pilo: meno incroci e scambi di geni.</li>
 </ol>
-<h3>Osservazione</h3><ol start='167'>
-<li><b>Notizie in diretta</b>: In alto a sinistra scorrono gli ultimi fatti importanti (alleanze, guerre, arrivi, record).</li>
-<li><b>Record</b>: La dashboard tiene i record: batterio più vecchio, più fiumi attraversati, generazione più lontana.</li>
-<li><b>Indice di diversità</b>: Indice di Shannon delle specie, con il suo grafico.</li>
-<li><b>Foto del campo</b>: F12 salva una foto della finestra in esportazioni/.</li>
-<li><b>Contatori della natura</b>: La scheda Biologia conta Bdellovibrio, profagi, colpi di siringa, azoto fissato e altro.</li>
+<h3>Tassie</h3><ol start='195'>
+<li><b>Verso l&#x27;azoto</b>: Chi è limitato dall&#x27;azoto vira verso dove ce n&#x27;è di più.</li>
+<li><b>Lontano dal sale</b>: Chi non ha osmoprotettori vira lontano dal sale.</li>
+<li><b>Verso l&#x27;umido</b>: Chi ha sete vira verso il terreno umido.</li>
+</ol>
+<h3>Tempo</h3><ol start='198'>
+<li><b>Notti fredde</b>: Di notte la temperatura scende.</li>
+<li><b>Giorni lunghi d&#x27;estate</b>: D&#x27;estate c&#x27;è luce più a lungo, d&#x27;inverno meno.</li>
+<li><b>Pioggia che fa fiorire</b>: Dopo la pioggia le oasi ricrescono di colpo.</li>
 </ol>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
@@ -1252,7 +1291,7 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PUSH_STRENGTH</code></td><td class=num>1</td><td>1 = gli urti separano del tutto i batteri (niente sovrapposizioni)</td></tr>
 </table>
 <h3>Genetica (MUTAZIONI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5), &#x27;protease&#x27;: (0.0, 1.0, 0.25), &#x27;lipase&#x27;: (0.0, 1.0, 0.1), &#x27;bacteriocin&#x27;: (0.0, 1.0, 0.15), &#x27;pilus&#x27;: (0.0, 1.0, 0.3), &#x27;swim&#x27;: (0.0, 1.0, 0.05), &#x27;hunter&#x27;: (0.0, 1.0, 0.05), &#x27;aerobic&#x27;: (0.0, 1.0, 0.5), &#x27;photo&#x27;: (0.0, 1.0, 0.03), &#x27;siderophore&#x27;: (0.0, 1.0, 0.3), &#x27;mutator&#x27;: (0.0, 1.0, 0.05), &#x27;pigment&#x27;: (0.0, 1.0, 0.1), &#x27;magneto&#x27;: (0.0, 1.0, 0.05), &#x27;gram&#x27;: (0.0, 1.0, 0.3), &#x27;capsule&#x27;: (0.0, 1.0, 0.15), &#x27;t6ss&#x27;: (0.0, 1.0, 0.1), &#x27;nfix&#x27;: (0.0, 1.0, 0.1), &#x27;osmo&#x27;: (0.0, 1.0, 0.2)}</td><td></td></tr>
+<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5), &#x27;protease&#x27;: (0.0, 1.0, 0.25), &#x27;lipase&#x27;: (0.0, 1.0, 0.1), &#x27;bacteriocin&#x27;: (0.0, 1.0, 0.15), &#x27;pilus&#x27;: (0.0, 1.0, 0.3), &#x27;swim&#x27;: (0.0, 1.0, 0.05), &#x27;hunter&#x27;: (0.0, 1.0, 0.05), &#x27;aerobic&#x27;: (0.0, 1.0, 0.5), &#x27;photo&#x27;: (0.0, 1.0, 0.03), &#x27;siderophore&#x27;: (0.0, 1.0, 0.3), &#x27;mutator&#x27;: (0.0, 1.0, 0.05), &#x27;pigment&#x27;: (0.0, 1.0, 0.1), &#x27;magneto&#x27;: (0.0, 1.0, 0.05), &#x27;gram&#x27;: (0.0, 1.0, 0.3), &#x27;capsule&#x27;: (0.0, 1.0, 0.15), &#x27;t6ss&#x27;: (0.0, 1.0, 0.1), &#x27;nfix&#x27;: (0.0, 1.0, 0.1), &#x27;osmo&#x27;: (0.0, 1.0, 0.2), &#x27;sulfur&#x27;: (0.0, 1.0, 0.05), &#x27;quench&#x27;: (0.0, 1.0, 0.05)}</td><td></td></tr>
 <tr><td><code>MUTATION_RATE</code></td><td class=num>0.15</td><td>probabilità che ciascun gene muti alla nascita</td></tr>
 <tr><td><code>MUTATION_STRENGTH</code></td><td class=num>0.08</td><td>ampiezza della mutazione (frazione dell&#x27;intervallo del gene)</td></tr>
 <tr><td><code>BRAIN_MUTATION_RATE</code></td><td class=num>0.1</td><td></td></tr>
@@ -1808,11 +1847,40 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PROTO_MUT</code></td><td class=num>0.08</td><td>mutazione della velocità e dei gusti alla divisione</td></tr>
 <tr><td><code>NEWS_KEEP</code></td><td class=num>6</td><td>notizie in diretta mostrate</td></tr>
 <tr><td><code>NEWS_TICKS</code></td><td class=num>1500</td><td>per quanti tick resta una notizia</td></tr>
+<tr><td><code>SULFUR_MAX</code></td><td class=num>1</td><td>zolfo al centro della sorgente calda</td></tr>
+<tr><td><code>SULFUR_GAIN</code></td><td class=num>0.06</td><td>energia per tick dallo zolfo (× gene × zolfo)</td></tr>
+<tr><td><code>SULFUR_COST</code></td><td class=num>0.01</td><td>costo degli enzimi dello zolfo (× gene)</td></tr>
+<tr><td><code>CORPSE_N</code></td><td class=num>0.05</td><td>azoto che torna al terreno da un cadavere decomposto</td></tr>
+<tr><td><code>CORPSE_IRON</code></td><td class=num>0.02</td><td>ferro che torna al terreno da un cadavere decomposto</td></tr>
+<tr><td><code>PROTO_N</code></td><td class=num>0.01</td><td>azoto espulso da un protozoo a ogni boccone</td></tr>
+<tr><td><code>KILL_WINNER</code></td><td class=num>2</td><td>i fagi colpiscono di più le specie comuni (× frazione della specie)</td></tr>
+<tr><td><code>TOXIN_DEGRADE</code></td><td class=num>0.0005</td><td>tossine distrutte per tick per unità di resistenza nella cella (beta-lattamasi)</td></tr>
+<tr><td><code>N_TAXIS</code></td><td class=num>0.5</td><td>forza della virata verso l&#x27;azoto (se è l&#x27;azoto a mancare)</td></tr>
+<tr><td><code>SALT_TAXIS</code></td><td class=num>0.5</td><td>forza della virata lontano dal sale</td></tr>
+<tr><td><code>MOIST_TAXIS</code></td><td class=num>0.5</td><td>forza della virata verso l&#x27;umido (se ha sete)</td></tr>
+<tr><td><code>CAPSULE_PILUS</code></td><td class=num>0.6</td><td>la capsula ostacola il pilo: incroci e scambi di geni in meno (× gene)</td></tr>
+<tr><td><code>UV_PHAGE</code></td><td class=num>0.2</td><td>a mezzogiorno gli UV distruggono questa frazione dei fagi liberi</td></tr>
+<tr><td><code>PROTO_TOXIC</code></td><td class=num>2</td><td>i protozoi evitano le prede velenose (punteggio × (1 + questo × gene tossine))</td></tr>
+<tr><td><code>PROTO_COLD_CYST</code></td><td class=num>0.2</td><td>sotto questa temperatura i protozoi si chiudono in cisti</td></tr>
+<tr><td><code>QUENCH_MIN</code></td><td class=num>2</td><td>spegnitori nella cella oltre i quali le altre colonie perdono il quorum</td></tr>
+<tr><td><code>QUENCH_COST</code></td><td class=num>0.006</td><td>costo della lattonasi (× gene)</td></tr>
+<tr><td><code>INDUCIBLE_SAVE</code></td><td class=num>0.4</td><td>senza tossine né fagi intorno la resistenza costa solo il 40% (gene regolato)</td></tr>
+<tr><td><code>NIGHT_COLD</code></td><td class=num>0.08</td><td>di notte fa più freddo di tanto</td></tr>
+<tr><td><code>DAY_LEN_SEASON</code></td><td class=num>0.3</td><td>d&#x27;estate il giorno è più lungo (luce + questo × stagione)</td></tr>
+<tr><td><code>WIND_SEASON_TURN</code></td><td class=num>1.2</td><td>a ogni stagione il vento cambia direzione di circa tanto (radianti)</td></tr>
+<tr><td><code>K_WAVE_SAVE</code></td><td class=num>0.85</td><td>onde di potassio: nel biofilm senza cibo il metabolismo scende all&#x27;85%</td></tr>
+<tr><td><code>STRESS_PERSIST</code></td><td class=num>3</td><td>con lo stress nascono più persistenti (× 1 + questo)</td></tr>
+<tr><td><code>GERM_SPREAD</code></td><td class=num>0.5</td><td>le spore germinano a soglie diverse (± questo)</td></tr>
+<tr><td><code>OMV_DECOY</code></td><td class=num>0.4</td><td>vescicole esca dei Gram-negativi in gruppo: fagi in meno</td></tr>
+<tr><td><code>PHASE_VAR</code></td><td class=num>0.003</td><td>variazione di fase: una figlia su ~300 accende o spegne la capsula</td></tr>
+<tr><td><code>RAIN_PULSE</code></td><td class=num>60</td><td>dopo la pioggia le oasi ricrescono di colpo (unità di cibo per oasi)</td></tr>
+<tr><td><code>RPOS_BACT</code></td><td class=num>1</td><td>in fase stazionaria si producono più batteriocine (× 1 + questo)</td></tr>
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Natura: altre 60 migliorie (Bdellovibrio, fagi temperati, siringa T6SS, parete di Gram e capsula, azoto e azotofissatori, umidità, sale, sorgente calda, acclimatazione, fase stazionaria, corpi fruttiferi, vento sulle spore, protozoi che evolvono, notizie in diretta, record, indice di diversità, foto con F12).</td></tr>
-<tr><td class=num>2026-12-22</td><td>Biologia reale: 171 regole numerate prese dai batteri veri (ossigeno, luce, stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, fermentazione, diauxia, ...). Sesta scheda della dashboard, nuove mappe ed eventi; i nuotatori esplorano i fiumi per colonizzare l&#x27;altra riva; cacciatori di protozoi più velenosi.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Terzo blocco: l&#x27;elenco delle migliorie arriva a 200 (zolfo e chemiolitotrofi, riciclo di azoto e ferro, uccidi il vincitore, spegnitori di quorum, beta-lattamasi, notti fredde, vento di stagione, rete alimentare...). Le migliorie sono raggruppate per argomento.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Natura: altre 89 migliorie (Bdellovibrio, fagi temperati, siringa T6SS, parete di Gram e capsula, azoto e azotofissatori, umidità, sale, sorgente calda, acclimatazione, fase stazionaria, corpi fruttiferi, vento sulle spore, protozoi che evolvono, notizie in diretta, record, indice di diversità, foto con F12).</td></tr>
+<tr><td class=num>2026-12-22</td><td>Biologia reale: 200 regole numerate prese dai batteri veri (ossigeno, luce, stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, fermentazione, diauxia, ...). Sesta scheda della dashboard, nuove mappe ed eventi; i nuotatori esplorano i fiumi per colonizzare l&#x27;altra riva; cacciatori di protozoi più velenosi.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Dashboard (tasto TAB) con 5 schede e parametri modificabili in tempo reale.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Predatori esterni: protozoi (amebe) che arrivano dall&#x27;esterno e inghiottono i batteri; batteri cacciatori di protozoi (gene cacciatore) che li avvelenano e li uccidono da dentro.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Fiumi che attraversano il campo e separano le colonie: corrente, annegamento, gene del nuoto e abilità di nuoto imparata attraversando (passa alle figlie).</td></tr>
