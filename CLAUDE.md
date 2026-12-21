@@ -138,6 +138,18 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     Ora il cervello ha 27 ingressi e 4 uscite. I salvataggi vecchi si caricano
     ancora (`__setstate__` in Brain, Genome e World completa i campi nuovi).
 
+20. AI di gruppo e cultura (altre 10 idee, tutte richieste da Chicco): 2
+    celle di memoria con porta (`Brain.wc`/`wf`, sensi `cella_a`/`cella_b`,
+    `attention_and_cells` in genome.py); attenzione sugli occhi (`Brain.att`
+    + salienza, softmax); modello degli altri (gene `foresight`, `lead()`);
+    cultura = `w2 − w2_born` (passa all'80% alle figlie, insegnata ai giovani,
+    tradizione dei posti tra parenti); ruoli nel biofilm (gene `caste`:
+    raccoglitore/riproduttore/difensore); costruzione (gene `builder`: muri
+    temporanei in `World.built`, orti in `World.farms`); scambio e alleati
+    (`allies`); sensi evolutivi (geni `eyesight`, `hearing`, `smell`, assenti
+    sotto 0.1); gioco dei giovani vicino ad adulti parenti; indice di
+    intelligenza (`World._measure_iq`, 100 = prima misura). Ora 29 ingressi.
+
 ## Prossimi lavori
 
 Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
@@ -149,7 +161,12 @@ Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
   e nel seme 5 calano anche i vegetariani (colonia lontana dalle oasi piene,
   molti in letargo o spore). Chicco ha deciso di NON tarare: "lasciamo che
   le cose evolvano naturalmente". Non correggere l'equilibrio a mano se non
-  lo chiede lui.
+  lo chiede lui. Con l'AI di gruppo (prova del 21/12): seme 2 a 8000 tick
+  788 vegetariani e 272 carnivori; seme 5 498 vegetariani e solo 2 carnivori.
+- Indice di intelligenza: la base (100) è la prima misura, presa quando la
+  colonia è piccola e il cibo abbonda, quindi poi il QI sta sotto 100
+  (55–78 nelle prove). Muri costruiti e difensori del biofilm per ora
+  compaiono raramente (gene `builder` medio 0.2, biofilm raro).
 
 ## Note tecniche
 

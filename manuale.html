@@ -21,7 +21,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -252,6 +252,12 @@ Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle int
 <tr><td><b>Aggressività</b><br><code>aggression</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.4</td><td>Solo vegetariani: sopra 0.5 è un FALCO che lotta per il cibo conteso, sotto una COLOMBA che cede.</td></tr>
 <tr><td><b>Finta morte</b><br><code>thanatosis</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.2</td><td>Solo vegetariani: tendenza a fingersi morto quando un carnivoro è addosso.</td></tr>
 <tr><td><b>Agguato</b><br><code>ambush</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Solo carnivori: sopra 0.5 tende trappole, aspettando le prede vicino alla pozza dove ha già cacciato.</td></tr>
+<tr><td><b>Previdenza</b><br><code>foresight</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Modello degli altri: quanto anticipa dove andranno la preda (carnivori) o il carnivoro (vegetariani).</td></tr>
+<tr><td><b>Casta</b><br><code>caste</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Nel biofilm: vicino a 0 preferisce raccogliere cibo, vicino a 0.5 riprodursi, vicino a 1 difendere.</td></tr>
+<tr><td><b>Costruttore</b><br><code>builder</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.2</td><td>Sopra 0.5 costruisce muri di matrice contro i carnivori e semina orti vicino alle oasi.</td></tr>
+<tr><td><b>Vista</b><br><code>eyesight</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Portata degli occhi (0.5 = normale). Sotto 0.1 il batterio è cieco ma risparmia energia.</td></tr>
+<tr><td><b>Udito</b><br><code>hearing</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Portata a cui sente le voci (0.5 = normale). Sotto 0.1 è sordo.</td></tr>
+<tr><td><b>Olfatto fine</b><br><code>smell</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Forza della chemiotassi (0.5 = normale). Sotto 0.1 sente solo il profumo lontano delle oasi.</td></tr>
 </table>
 
 <h2 id="mutazioni">Mutazioni ed evoluzione</h2>
@@ -443,7 +449,7 @@ a oggi o all'estinzione; le linee verticali la legano alla specie madre. Le spec
 numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
 
 <h2 id="cervello">Il cervello (AI)</h2>
-<p>Ogni batterio ha una piccola rete neurale: 27 ingressi → da 6 a
+<p>Ogni batterio ha una piccola rete neurale: 29 ingressi → da 6 a
 10 neuroni nascosti (attivazione tanh) → 4 uscite. La forma del cervello cambia con l'evoluzione
 e i pesi cambiano anche durante la vita (vedi <a href="#intelligenza">Intelligenza</a>).</p>
 <h3>Ingressi (sensi)</h3>
@@ -475,6 +481,8 @@ e i pesi cambiano anche durante la vita (vedi <a href="#intelligenza">Intelligen
 <tr><td class=num>25</td><td><code>fame</code></td><td>ORMONI: fame, che segue lentamente la mancanza di energia.</td></tr>
 <tr><td class=num>26</td><td><code>paura</code></td><td>ORMONI: paura, sale di colpo con il pericolo e si spegne piano.</td></tr>
 <tr><td class=num>27</td><td><code>sazieta</code></td><td>ORMONI: sazietà, sale mangiando e cala piano.</td></tr>
+<tr><td class=num>28</td><td><code>cella_a</code></td><td>CERVELLO RICORRENTE: prima cella di memoria a lungo termine (−1..1).</td></tr>
+<tr><td class=num>29</td><td><code>cella_b</code></td><td>CERVELLO RICORRENTE: seconda cella di memoria a lungo termine.</td></tr>
 </table>
 <h3>Uscite</h3>
 <table><tr><th>Uscita</th><th>Significato</th></tr>
@@ -631,6 +639,69 @@ essere giusti): 8 copie di ogni campione più 16 vegetariani comuni (prede per i
 carnivori), per 1500 tick. Vince chi ha più discendenti vivi (10 punti l'uno), poi energia e prede. La gara non
 cambia la colonia in corso.</li></ul>
 
+<h2 id="gruppo">AI di gruppo e cultura</h2>
+<h3>1. Cervello ricorrente</h3>
+<p>Oltre alla memoria di un tick, il cervello ha 2 <b>celle di memoria</b> come quelle delle reti LSTM. A ogni
+tick una "porta" (calcolata dai sensi) decide quanto della cella tenere e quanto riscrivere con un valore nuovo:</p>
+<div class=formula>cella = porta × cella di prima + (1 − porta) × nuovo valore</div>
+<p>All'inizio la porta è quasi chiusa (ricordano a lungo); l'evoluzione decide cosa scriverci. Le celle sono due sensi
+del cervello (<code>cella_a</code>, <code>cella_b</code>) e passano alle figlie. Così un batterio può ricordare sequenze,
+per esempio "poco fa c'era un carnivoro da quella parte".</p>
+<h3>2. Attenzione</h3>
+<p>Gli 8 occhi non pesano tutti uguale: il cervello ha 8 pesi di attenzione (che evolvono) e in più l'attenzione va da
+sola sulle cose vicine o importanti (×2). I pesi sono normalizzati (in media 1), così concentrarsi
+su un raggio vuol dire ignorare un po' gli altri; un raggio ignorato tiene almeno il 25% del
+segnale. Il raggio su cui è concentrato il batterio selezionato è disegnato più spesso.</p>
+<h3>3. Modello degli altri</h3>
+<p>Il gene <i>previdenza</i> fa prevedere dove andrà l'altro. Un carnivoro inseguitore mira dove la preda sarà quando la
+raggiunge (anticipo = gene × 1.5 × tempo per arrivarci, al massimo 60 tick); un vegetariano
+che vede un carnivoro scappa dal punto dove il carnivoro sta andando, non da dove è adesso.</p>
+<h3>4. Cultura</h3>
+<p>Quello che un batterio impara in vita (la differenza tra i pesi attuali e quelli con cui è nato) è la sua
+<b>cultura</b>. È separata dai geni:</p>
+<ul><li>alle figlie la parte genetica arriva con le mutazioni, la cultura arriva così com'è all'80%;</li>
+<li>un adulto (età sopra 600) in forma ogni tanto <b>insegna</b> a un giovane vicino: il giovane prende il
+30% della differenza tra il sapere del maestro e il suo;</li>
+<li><b>tradizione dei posti</b>: chi sa dove c'è cibo lo racconta ai parenti affamati.</li></ul>
+<h3>5. Specializzazione nel biofilm</h3>
+<p>Nel biofilm ognuno sceglie un mestiere, secondo il bisogno e il gene <i>casta</i> (un puntino colorato sul dorso):</p>
+<ul><li><b>raccoglitore</b> (verde): mangia il 30% in più e dona 1.5 di energia per tick al
+riproduttore che tocca; più è affamato più tende a questo ruolo;</li>
+<li><b>riproduttore</b> (rosa): mangia all'80% ma è pronto a dividersi 2 volte più in fretta;</li>
+<li><b>difensore</b> (arancio): costa 0.02 per tick; ogni difensore vicino alza del 12% la
+protezione del biofilm dai carnivori (fino all'80%). Si sceglie soprattutto quando c'è paura.</li></ul>
+<h3>6. Costruzione</h3>
+<p>I vegetariani con il gene <i>costruttore</i> sopra 0.5 (probabilità 0.05 ogni 5 tick):</p>
+<ul><li><b>muri</b>: se vedono un carnivoro mettono un pezzo di muro di matrice a 25 pixel, tra sé e lui
+(costo 3 di energia). I muri fermano tutti e si sgretolano dopo 600 tick;</li>
+<li><b>orti</b>: con più del 70% di energia, vicino a un'oasi ma dove il cibo è quasi finito, seminano
+un orto (costo 4): per 2000 tick quella cella fa ricrescere il nutriente fino a 0.6.
+Al massimo 400 orti nel campo. Gli orti sono i quadratini verde oliva.</li></ul>
+<h3>7. Scambio e alleanze</h3>
+<p>Un vegetariano affamato (fame sopra 0.5) che non sa dove andare chiede a un vicino che ha in mente un
+posto con cibo. Se il vicino non è un parente, gli paga 4 di energia per l'informazione e i due diventano
+<b>alleati</b> (ognuno ne ricorda 8). Tra alleati gli allarmi arrivano più forti (+20%) e i
+falchi non litigano per il cibo.</p>
+<h3>8. Evoluzione dei sensi</h3>
+<p>Tre geni regolano i sensi, ognuno con un costo per tick proporzionale al gene: <i>vista</i> (portata degli occhi =
+vista normale × (0.5 + gene), costo 0.02), <i>udito</i> (portata a cui si sentono le voci, costo
+0.01) e <i>olfatto fine</i> (forza della chemiotassi, costo 0.01). Sotto 0.1 il senso
+sparisce e non costa niente: l'evoluzione può far nascere, affinare o perdere un senso, come i pesci delle grotte che
+perdono gli occhi. La vista per gli allarmi (30 e 100 pixel) resta quella decisa.</p>
+<h3>9. Gioco e allenamento</h3>
+<p>Un giovane (età sotto 400) con un adulto parente entro 40 pixel <b>gioca</b>: prova variazioni del
+comportamento 2.5 volte più grandi (impara di più) e consuma la metà (×0.5), perché è al sicuro vicino
+ai genitori. Da solo torna a comportarsi con prudenza.</p>
+<h3>10. Indice di intelligenza</h3>
+<p>Ogni 500 tick la colonia viene "misurata" con quattro prove:</p>
+<ul><li><b>cibo</b>: energia ricavata dal cibo per vegetariano per tick;</li>
+<li><b>fuga</b>: carnivori avvistati per ogni vegetariano mangiato;</li>
+<li><b>caccia</b>: prede per carnivoro ogni 1000 tick;</li>
+<li><b>previsione</b>: 1 − sorpresa media.</li></ul>
+<p>La prima misura (con un po' di caccia) vale 100; il <b>QI della colonia</b> è la media delle quattro prove rispetto a
+quella prima misura (ognuna al massimo ×3). Sopra 100 la colonia è diventata più "furba". È nel pannello e nella finestra
+dei grafici (<kbd>H</kbd>).</p>
+
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
@@ -655,7 +726,7 @@ Si può anche partire da un salvataggio: <code>python main.py --carica salvatagg
 aggiratori (o, con le regioni isolate, la popolazione di ogni regione); geni medi su scala 0–1; cibo totale e
 dimensione media del cervello. Le linee arancioni segnano gli eventi ambientali.</p>
 <h3>3. Il cervello in diretta</h3>
-<p>Con un batterio selezionato, <kbd>B</kbd> mostra la sua rete neurale: a sinistra i 27 sensi, in
+<p>Con un batterio selezionato, <kbd>B</kbd> mostra la sua rete neurale: a sinistra i 29 sensi, in
 mezzo i neuroni nascosti accesi, a destra le 3 uscite. I nodi si colorano con il loro valore (giallo positivo,
 blu negativo), le connessioni con il peso (verde positivo, rosso negativo, più spesse se più forti).</p>
 <h3>4. Eventi ambientali</h3>
@@ -704,7 +775,7 @@ un cinguettio per un allarme, una nota che scende per una morte (al massimo uno 
 infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi; esploratori, vedette, aggiratori,
 dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e catture con agguato.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
-<li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
+<li>Indice di intelligenza della colonia (QI), scambi di informazioni e orti coltivati.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
 <li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: specie, geni chimici e ambientali, se è nel biofilm, sente il quorum o è infetto, riserva d'acqua, le quattro uscite del cervello (con la voce), fame, paura, sazietà e sorpresa, se è falco o colomba, se ha un piano di viaggio, se si finge morto o è appostato, se è fermo, beve, è in letargo o in scatto, e quanta energia consuma per tick.</li></ul>
 
@@ -795,7 +866,7 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PUSH_STRENGTH</code></td><td class=num>1</td><td>1 = gli urti separano del tutto i batteri (niente sovrapposizioni)</td></tr>
 </table>
 <h3>Genetica (MUTAZIONI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3)}</td><td></td></tr>
+<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5)}</td><td></td></tr>
 <tr><td><code>MUTATION_RATE</code></td><td class=num>0.15</td><td>probabilità che ciascun gene muti alla nascita</td></tr>
 <tr><td><code>MUTATION_STRENGTH</code></td><td class=num>0.08</td><td>ampiezza della mutazione (frazione dell&#x27;intervallo del gene)</td></tr>
 <tr><td><code>BRAIN_MUTATION_RATE</code></td><td class=num>0.1</td><td></td></tr>
@@ -1012,9 +1083,54 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>ARENA_COPIES</code></td><td class=num>8</td><td>copie di ogni campione nell&#x27;arena</td></tr>
 <tr><td><code>ARENA_TICKS</code></td><td class=num>1500</td><td>durata della gara nell&#x27;arena (tasto P)</td></tr>
 </table>
+<h3>AI di gruppo e cultura</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>MEM_CELLS</code></td><td class=num>2</td><td>celle di memoria a lungo termine</td></tr>
+<tr><td><code>ATTENTION_SALIENCE</code></td><td class=num>2</td><td>quanto attira l&#x27;attenzione una cosa vicina o importante</td></tr>
+<tr><td><code>ATTENTION_MIN</code></td><td class=num>0.25</td><td>anche un raggio ignorato conserva il 25% del segnale</td></tr>
+<tr><td><code>FORESIGHT_MAX</code></td><td class=num>1.5</td><td>con gene 1 anticipa del 150% del tempo per raggiungerlo</td></tr>
+<tr><td><code>FORESIGHT_TICKS</code></td><td class=num>60</td><td>anticipo massimo (tick)</td></tr>
+<tr><td><code>CULTURE_KEEP</code></td><td class=num>0.8</td><td>le figlie ricevono l&#x27;80% di quello che la madre ha imparato</td></tr>
+<tr><td><code>TEACH_CHANCE</code></td><td class=num>0.1</td><td>probabilità (per aggiornamento) che un adulto insegni a un giovane vicino</td></tr>
+<tr><td><code>TEACH_RATE</code></td><td class=num>0.3</td><td>quanto del sapere del maestro passa all&#x27;allievo</td></tr>
+<tr><td><code>TEACH_AGE</code></td><td class=num>600</td><td>sopra questa età si può insegnare</td></tr>
+<tr><td><code>PLACE_SHARE</code></td><td class=num>0.2</td><td>probabilità di raccontare a un vicino dove c&#x27;è cibo (tradizione dei posti)</td></tr>
+<tr><td><code>FORAGER_EAT</code></td><td class=num>1.3</td><td>il raccoglitore mangia il 30% in più...</td></tr>
+<tr><td><code>FORAGER_GIVE</code></td><td class=num>1.5</td><td>...e dona questa energia per tick al riproduttore che tocca</td></tr>
+<tr><td><code>BREEDER_EAT</code></td><td class=num>0.8</td><td>il riproduttore mangia meno...</td></tr>
+<tr><td><code>BREEDER_COOLDOWN</code></td><td class=num>2</td><td>...ma il tempo tra due divisioni passa al doppio della velocità</td></tr>
+<tr><td><code>DEFENDER_SHIELD</code></td><td class=num>0.12</td><td>ogni difensore vicino aumenta la protezione del biofilm di tanto</td></tr>
+<tr><td><code>DEFENDER_COST</code></td><td class=num>0.02</td><td>costo per tick del difensore</td></tr>
+<tr><td><code>DEFENDER_MAX</code></td><td class=num>0.8</td><td>protezione massima</td></tr>
+<tr><td><code>BUILD_WALL_TICKS</code></td><td class=num>600</td><td>durata di un muro di matrice</td></tr>
+<tr><td><code>BUILD_COST</code></td><td class=num>3</td><td>energia per costruire un pezzo di muro</td></tr>
+<tr><td><code>BUILD_DIST</code></td><td class=num>25</td><td>il muro si mette a questa distanza, verso il carnivoro</td></tr>
+<tr><td><code>FARM_COST</code></td><td class=num>4</td><td>energia per seminare un orto</td></tr>
+<tr><td><code>FARM_TICKS</code></td><td class=num>2000</td><td>durata di un orto</td></tr>
+<tr><td><code>FARM_GROW</code></td><td class=num>0.004</td><td>nutriente che l&#x27;orto fa crescere per tick nella sua cella</td></tr>
+<tr><td><code>FARM_MAX</code></td><td class=num>0.6</td><td>fino a questo livello</td></tr>
+<tr><td><code>FARM_ENERGY</code></td><td class=num>0.7</td><td>semina solo chi ha più del 70% di energia</td></tr>
+<tr><td><code>FARM_FOOD</code></td><td class=num>0.1</td><td>e solo dove il cibo è sotto questo livello (ma vicino a un&#x27;oasi)</td></tr>
+<tr><td><code>FARM_LIMIT</code></td><td class=num>400</td><td>orti al massimo nel campo</td></tr>
+<tr><td><code>FARM_NEAR</code></td><td class=num>0.05</td><td>semina solo dove arriva un po&#x27; di nutriente diffuso (vicino a un&#x27;oasi)</td></tr>
+<tr><td><code>BUILD_CHANCE</code></td><td class=num>0.05</td><td>probabilità per aggiornamento che un costruttore costruisca</td></tr>
+<tr><td><code>TRADE_PRICE</code></td><td class=num>4</td><td>energia pagata per sapere dove c&#x27;è cibo</td></tr>
+<tr><td><code>TRADE_HUNGER</code></td><td class=num>0.5</td><td>compra solo chi ha almeno questa fame</td></tr>
+<tr><td><code>ALLY_MAX</code></td><td class=num>8</td><td>alleati ricordati</td></tr>
+<tr><td><code>ALLY_ALARM_BONUS</code></td><td class=num>0.2</td><td>l&#x27;allarme di un alleato arriva più forte</td></tr>
+<tr><td><code>SENSE_MIN</code></td><td class=num>0.1</td><td>sotto questo valore del gene il senso non esiste (e non costa)</td></tr>
+<tr><td><code>EYESIGHT_COST</code></td><td class=num>0.02</td><td>costo per tick degli occhi (× gene)</td></tr>
+<tr><td><code>HEARING_COST</code></td><td class=num>0.01</td><td>costo per tick dell&#x27;udito (× gene)</td></tr>
+<tr><td><code>SMELL_COST</code></td><td class=num>0.01</td><td>costo per tick dell&#x27;olfatto fine (× gene)</td></tr>
+<tr><td><code>PLAY_AGE</code></td><td class=num>400</td><td>fino a questa età un giovane gioca, se un adulto parente è vicino</td></tr>
+<tr><td><code>PLAY_NOISE</code></td><td class=num>2.5</td><td>giocando prova variazioni 2.5 volte più grandi</td></tr>
+<tr><td><code>PLAY_COST</code></td><td class=num>0.5</td><td>giocando consuma la metà (è al sicuro vicino ai genitori)</td></tr>
+<tr><td><code>PLAY_RADIUS</code></td><td class=num>40</td><td>distanza massima dall&#x27;adulto parente (i vicini dopo un urto)</td></tr>
+<tr><td><code>IQ_EVERY</code></td><td class=num>500</td><td>ogni quanti tick si misura l&#x27;intelligenza della colonia</td></tr>
+</table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>AI avanzata (10 idee): occhi veri a 8 raggi, linguaggio che evolve (uscita voce), previsione del futuro con sorpresa e curiosità intrinseca, pianificazione del viaggio verso l&#x27;oasi, ormoni ed emozioni (fame, paura, sazietà), sonno che consolida i ricordi, fiducia e reputazione negli allarmi, falchi e colombe per il cibo conteso, finta morte e trappole vicino alle pozze, allevamento con il mouse (6/7) e arena dei campioni (O/P).</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Altre 10 idee di intelligenza: cervello ricorrente con 2 celle di memoria, attenzione sui raggi degli occhi, modello degli altri (si mira dove l&#x27;altro sta andando), cultura (il sapere imparato passa a figlie e giovani senza i geni), specializzazione nel biofilm (raccoglitori, riproduttori, difensori), costruzione di muri e orti, scambio di informazioni e alleanze, evoluzione dei sensi (occhi, udito, olfatto), gioco dei giovani, indice di intelligenza (QI) nel pannello.</td></tr>
+<tr><td class=num>2026-12-21</td><td>AI avanzata (10 idee): occhi veri a 8 raggi, linguaggio che evolve (uscita voce), previsione del futuro con sorpresa e curiosità intrinseca, pianificazione del viaggio verso l&#x27;oasi, ormoni ed emozioni (fame, paura, sazietà), sonno che consolida i ricordi, fiducia e reputazione negli allarmi, falchi e colombe per il cibo conteso, finta morte e trappole vicino alle pozze, allevamento con il mouse (6/7) e arena dei campioni (O/P).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Strumenti: salvataggio e caricamento (K/L), grafici storici (H), cervello del selezionato (B), eventi ambientali (V o a caso), pennelli da dio (1-5), regioni isolate (X), modalità veloce (M e --veloce), esportazione CSV (J), segui un batterio con diario (I), suoni (U), elenco comandi (F1 o ?).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Intelligenza (10 idee): memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma (neuroni e connessioni), imitazione dei vicini in forma, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità ed esplorazione.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Ambiente realistico (10 idee): chemiotassi sui nutrienti che si diffondono, quorum sensing e biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni di tolleranza, rifiuti metabolici, batteriofagi, albero genealogico con riconoscimento delle specie. Tasto T per le mappe dell&#x27;ambiente, G per l&#x27;albero delle specie. Correzioni: si beve anche dalla riva e fino a riserva piena; una parte dei posti è riservata ai carnivori.</td></tr>

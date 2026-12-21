@@ -31,6 +31,9 @@ BIOFILM_COLOR = (38, 66, 44)
 WALL_COLOR = (120, 120, 130)
 BRUSHES = ["nessuno", "oasi", "muro", "acqua", "tossine", "gomma", "premia", "punisci"]
 # OCCHI: colore dei raggi per tipo visto (cibo, acqua, compagno, muro, nemico)
+ROLE_COLORS = {"raccoglitore": (120, 230, 110), "riproduttore": (255, 140, 200),
+               "difensore": (255, 160, 50)}
+FARM_COLOR = (90, 120, 40)
 EYE_COLORS = [(110, 220, 110), (90, 160, 255), (200, 200, 200), (150, 150, 160), (255, 70, 60)]
 SPORE_COLOR = (165, 130, 75)
 INFECT_COLOR = (200, 90, 240)
@@ -298,6 +301,14 @@ class Renderer:
         # MURI (pennello o regioni isolate)
         if world.has_walls:
             self._draw_walls(world)
+        # ORTI: quadratini verde oliva con un bordo
+        if world.farms and z >= 0.15:
+            n = C.FOOD_CELL
+            for (i, j) in world.farms:
+                fx, fy = i * n, j * n
+                if x0 < fx < x1 and y0 < fy < y1:
+                    sx_, sy_ = S(fx, fy)
+                    pygame.draw.rect(scr, FARM_COLOR, (int(sx_), int(sy_), max(2, int(n * z)), max(2, int(n * z))), 1)
 
         # BIOFILM: la matrice gelatinosa sotto i batteri che l'hanno formata
         for b in world.bacteria:
@@ -383,6 +394,12 @@ class Renderer:
                 pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
             if b.is_sentinel:  # VEDETTA: bordo bianco
                 pygame.draw.polygon(scr, (240, 240, 240), pts, 1)
+            if b.role is not None and r >= 2.5:
+                # SPECIALIZZAZIONE: un puntino sul dorso (verde raccoglitore,
+                # rosa riproduttore, arancio difensore)
+                rc = ROLE_COLORS[b.role]
+                bx_, by_ = px - math.cos(b.heading) * r * 0.8, py - math.sin(b.heading) * r * 0.8
+                pygame.draw.circle(scr, rc, (int(bx_), int(by_)), max(1, int(r * 0.25)))
             if b.infected:     # infettato da un fago: bordo viola
                 pygame.draw.polygon(scr, INFECT_COLOR, pts, max(1, int(z)))
             if r < 3.5:
@@ -445,7 +462,8 @@ class Renderer:
                     end = view * (1.0 - abs(b.eyes[k] / C.EYE_CODE[list(C.EYE_CODE)[kind]]) + 1 / 3)
                     col = EYE_COLORS[kind]
                 q = S(b.x + math.cos(a) * end, b.y + math.sin(a) * end)
-                pygame.draw.line(scr, col, p0, q, 1)
+                # ATTENZIONE: il raggio su cui è concentrato è più spesso
+                pygame.draw.line(scr, col, p0, q, 3 if k == b.focus else 1)
             # MAPPA MENTALE del selezionato: dove ricorda cibo (verde) e acqua (blu);
             # per un aggiratore, il punto dove vuole tagliare la strada (rosso);
             # il PIANO DI VIAGGIO (giallo) e la TRAPPOLA (arancio)
@@ -703,7 +721,8 @@ class Renderer:
             ("Geni medi (scala 0-1)", [("gene_max_speed", (110, 200, 255)), ("gene_toxin", (255, 0, 180)),
                                        ("gene_resistance", (255, 160, 80)), ("gene_curiosity", (150, 255, 150)),
                                        ("gene_sentinel", (240, 240, 240)), ("gene_camo", (140, 140, 160))], "genes"),
-            ("Cibo totale e cervello medio", [("cibo", FOOD_COLOR), ("neuroni_medi", (200, 170, 255))], "each"),
+            ("Cibo, cervello medio e indice di intelligenza",
+             [("cibo", FOOD_COLOR), ("neuroni_medi", (200, 170, 255)), ("qi", (255, 200, 120))], "each"),
         ]
         for (x, y), (title, series, mode) in zip(cells, plots):
             pygame.draw.rect(scr, (14, 15, 22), (x, y, gw, gh))
@@ -850,15 +869,14 @@ class Renderer:
                        f"  bugie {s['falsi_allarmi']}", x, y, (200, 170, 255))
         y = self._text(f"  falchi {s['falchi']} lotte {s['lotte']} agguati {s['catture_agguato']}",
                        x, y, (200, 170, 255))
+        qi = "in misura" if s["qi"] is None else f"{s['qi']:.0f}"
+        y = self._text(f"QI colonia {qi}  scambi {s['scambi']} orti {s['orti']}", x, y, (255, 200, 120))
         y = self._text(f"Morti fame {s['morti_fame']}  età {s['morti_vecchiaia']}", x, y)
         y = self._text(f"      pred {s['morti_predati']}  sete {s['morti_sete']}", x, y)
         y = self._text(f"      tossine {s['morti_tossine']} rifiuti {s['morti_rifiuti']}"
                        f" fagi {s['morti_fagi']}", x, y)
         y = self._text(f"Cadaveri:      {s['cadaveri']} (mangiati {s['cadaveri_mangiati']})",
                        x, y, CORPSE_COLOR)
-        if s["popolazione"]:
-            y = self._text(f"Geni: vel {s['max_speed']:.2f} perc {s['sense_radius']:.0f}"
-                           f" tox {s['toxin']:.2f}", x, y, DIM)
         y += 8
         y = self._graph(world, x, y, C.PANEL_W - 28, 36)
         y += 8
@@ -888,16 +906,27 @@ class Renderer:
             mind = [t for t, on in ((role, role), (role2, role2), ("esplora", b.explore),
                                     ("ricorda cibo", b.food_mem), ("bugiardo", b.liar),
                                     ("finge di essere morto", b.feign), ("ha un piano", b.plan),
-                                    ("cede il posto", b.yield_t),
+                                    ("cede il posto", b.yield_t), (b.role, b.role),
+                                    ("gioca", b.playing),
+                                    (f"{len(b.allies or [])} alleati", b.allies),
                                     (f"allevato {b.favored:+d}", b.favored)) if on]
             tags += mind
             y = self._text(f" cervello {int(br.active.sum())}n {br.size}c cur {g['curiosity']:.2f}"
                            f" camo {g['camo']:.2f}", x, y)
-            if tags:
-                y = self._text(" " + " · ".join(tags), x, y, (150, 200, 140))
+            line = ""
+            for t in tags:                       # va a capo se la riga è troppo lunga
+                nxt = (line + " · " + t) if line else t
+                if len(nxt) > 33 and line:
+                    y = self._text(" " + line, x, y, (150, 200, 140))
+                    nxt = t
+                line = nxt
+            if line:
+                y = self._text(" " + line, x, y, (150, 200, 140))
             y = self._text(f" AI rot {b.last_turn:+.1f} spinta {b.last_thrust:.1f}"
                            f" voce {b.voice:+.1f}", x, y)
             y = self._text(f" scatto {b.last_sprint:.1f}  sorpresa {b.surprise:.2f}", x, y)
+            y = self._text(f" occhi {g['eyesight']:.1f} udito {g['hearing']:.1f} olfatto {g['smell']:.1f}",
+                           x, y, (170, 200, 230))
             y = self._text(f" fame {b.hunger:.1f} paura {b.fear:.1f} sazio {b.satiety:.1f}",
                            x, y, (255, 200, 150))
             mode = ("SPORA" if b.spore else
@@ -920,6 +949,9 @@ class Renderer:
             "SPAZIO pausa · +/- tempo · R reset",
             "K salva · L carica · H grafici",
         ]
+        top = C.VIEW_H - len(help_lines) * 17 - 8
+        if y > top:
+            help_lines = help_lines[(y - top + 16) // 17:]   # poco spazio: meno righe d'aiuto
         y = C.VIEW_H - len(help_lines) * 17 - 8
         for line in help_lines:
             y = self._text(line, x, y, DIM)

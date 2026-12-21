@@ -125,6 +125,12 @@ GENES = {
     "aggression":    (0.0, 1.0, 0.4),    # vegetariani: sopra 0.5 è un FALCO (lotta per il cibo), sotto una COLOMBA (cede)
     "thanatosis":    (0.0, 1.0, 0.2),    # vegetariani: tendenza a fingersi morto quando un carnivoro è addosso
     "ambush":        (0.0, 1.0, 0.3),    # carnivori: sopra 0.5 tende trappole (aspetta le prede vicino alle pozze)
+    "foresight":     (0.0, 1.0, 0.3),    # MODELLO DEGLI ALTRI: quanto anticipa dove andrà la preda o il predatore
+    "caste":         (0.0, 1.0, 0.5),    # SPECIALIZZAZIONE nel biofilm: 0 = raccoglitore, 0.5 = riproduttore, 1 = difensore
+    "builder":       (0.0, 1.0, 0.2),    # COSTRUZIONE: sopra 0.5 costruisce muri di difesa e coltiva orti
+    "eyesight":      (0.0, 1.0, 0.5),    # SENSI: portata degli occhi (sotto 0.1 è cieco)
+    "hearing":       (0.0, 1.0, 0.3),    # SENSI: udito, portata della voce sentita (sotto 0.1 è sordo)
+    "smell":         (0.0, 1.0, 0.5),    # SENSI: olfatto fine (chemiotassi); sotto 0.1 sente solo il profumo lontano
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -453,3 +459,71 @@ BREED_PUNISH = 0.6        # punizione (tasto 7 + click): perde il 60% dell'energ
 CHAMPION_DIR = "campioni" # cartella dei cervelli salvati (tasto O)
 ARENA_COPIES = 8          # copie di ogni campione nell'arena
 ARENA_TICKS = 1500        # durata della gara nell'arena (tasto P)
+
+
+# =============================================================================
+# AI ANCORA PIÙ INTELLIGENTE (le altre 10 idee)
+# =============================================================================
+# --- AI di gruppo e cultura --------------------------------------------------
+# 1) CERVELLO RICORRENTE: 2 celle di memoria con una "porta" (come le LSTM):
+#    la porta decide quanto tenere del passato e quanto scrivere di nuovo
+MEM_CELLS = 2             # celle di memoria a lungo termine
+
+# 2) ATTENZIONE sugli 8 occhi: pesi evoluti + quello che spicca di più
+ATTENTION_SALIENCE = 2.0  # quanto attira l'attenzione una cosa vicina o importante
+ATTENTION_MIN = 0.25      # anche un raggio ignorato conserva il 25% del segnale
+
+# 3) MODELLO DEGLI ALTRI: si prevede dove sarà l'altro e si mira lì
+FORESIGHT_MAX = 1.5       # con gene 1 anticipa del 150% del tempo per raggiungerlo
+FORESIGHT_TICKS = 60      # anticipo massimo (tick)
+
+# 4) CULTURA: quello che si impara in vita (non i geni) passa a figli e vicini
+CULTURE_KEEP = 0.8        # le figlie ricevono l'80% di quello che la madre ha imparato
+TEACH_CHANCE = 0.1        # probabilità (per aggiornamento) che un adulto insegni a un giovane vicino
+TEACH_RATE = 0.3          # quanto del sapere del maestro passa all'allievo
+TEACH_AGE = 600           # sopra questa età si può insegnare
+PLACE_SHARE = 0.2         # probabilità di raccontare a un vicino dove c'è cibo (tradizione dei posti)
+
+# 5) SPECIALIZZAZIONE NEL BIOFILM
+FORAGER_EAT = 1.3         # il raccoglitore mangia il 30% in più...
+FORAGER_GIVE = 1.5        # ...e dona questa energia per tick al riproduttore che tocca
+BREEDER_EAT = 0.8         # il riproduttore mangia meno...
+BREEDER_COOLDOWN = 2      # ...ma il tempo tra due divisioni passa al doppio della velocità
+DEFENDER_SHIELD = 0.12    # ogni difensore vicino aumenta la protezione del biofilm di tanto
+DEFENDER_COST = 0.02      # costo per tick del difensore
+DEFENDER_MAX = 0.8        # protezione massima
+
+# 6) COSTRUZIONE
+BUILD_WALL_TICKS = 600    # durata di un muro di matrice
+BUILD_COST = 3.0          # energia per costruire un pezzo di muro
+BUILD_DIST = 25           # il muro si mette a questa distanza, verso il carnivoro
+FARM_COST = 4.0           # energia per seminare un orto
+FARM_TICKS = 2000         # durata di un orto
+FARM_GROW = 0.004         # nutriente che l'orto fa crescere per tick nella sua cella
+FARM_MAX = 0.6            # fino a questo livello
+FARM_ENERGY = 0.7         # semina solo chi ha più del 70% di energia
+FARM_FOOD = 0.1           # e solo dove il cibo è sotto questo livello (ma vicino a un'oasi)
+FARM_LIMIT = 400          # orti al massimo nel campo
+FARM_NEAR = 0.05          # semina solo dove arriva un po' di nutriente diffuso (vicino a un'oasi)
+BUILD_CHANCE = 0.05       # probabilità per aggiornamento che un costruttore costruisca
+
+# 7) SCAMBIO E ALLEANZE
+TRADE_PRICE = 4.0         # energia pagata per sapere dove c'è cibo
+TRADE_HUNGER = 0.5        # compra solo chi ha almeno questa fame
+ALLY_MAX = 8              # alleati ricordati
+ALLY_ALARM_BONUS = 0.2    # l'allarme di un alleato arriva più forte
+
+# 8) EVOLUZIONE DEI SENSI
+SENSE_MIN = 0.1           # sotto questo valore del gene il senso non esiste (e non costa)
+EYESIGHT_COST = 0.02      # costo per tick degli occhi (× gene)
+HEARING_COST = 0.01       # costo per tick dell'udito (× gene)
+SMELL_COST = 0.01         # costo per tick dell'olfatto fine (× gene)
+
+# 9) GIOCO E ALLENAMENTO
+PLAY_AGE = 400            # fino a questa età un giovane gioca, se un adulto parente è vicino
+PLAY_NOISE = 2.5          # giocando prova variazioni 2.5 volte più grandi
+PLAY_COST = 0.5           # giocando consuma la metà (è al sicuro vicino ai genitori)
+PLAY_RADIUS = 40          # distanza massima dall'adulto parente (i vicini dopo un urto)
+
+# 10) INDICE DI INTELLIGENZA
+IQ_EVERY = 500            # ogni quanti tick si misura l'intelligenza della colonia

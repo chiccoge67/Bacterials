@@ -42,6 +42,11 @@ class Bacterium:
     plan_tick = -9999
     team = None                    # ARENA: squadra (campione) di appartenenza
     favored = 0                    # ALLEVAMENTO: premi (+) e punizioni (-) ricevuti
+    cells = (0.0,) * C.MEM_CELLS   # CERVELLO RICORRENTE: celle di memoria
+    focus = -1                     # ATTENZIONE: raggio su cui è concentrato
+    role = None                    # SPECIALIZZAZIONE nel biofilm
+    allies = None                  # SCAMBIO: alleati (id)
+    playing = False                # GIOCO: giovane che si allena vicino a un adulto parente
 
     def __init__(self, x, y, genome=None, energy=C.START_ENERGY,
                  radius=C.MIN_RADIUS, generation=0, heading=None):
@@ -145,7 +150,9 @@ class Bacterium:
                      + C.CAMO_COST * g["camo"]
                      + C.BRAIN_CONN_COST * g.brain.size   # un cervello grande costa
                      + C.VOICE_COST * abs(self.voice)     # parlare costa
-                     + self.env_stress))
+                     + self.sense_cost()                  # SENSI evoluti
+                     + (C.DEFENDER_COST if self.role == "difensore" else 0.0)
+                     + self.env_stress)) * (C.PLAY_COST if self.playing else 1.0)
 
     # --- sensi --------------------------------------------------------------
     def _steer(self, dx, dy, strength, side_gain=1.0):
@@ -170,6 +177,25 @@ class Bacterium:
     @property
     def is_flanker(self):
         return self.predator and self.genome["flank"] > 0.5
+
+    def sense_cost(self):
+        """EVOLUZIONE DEI SENSI: ogni senso costa in proporzione al gene,
+        e sotto SENSE_MIN il senso non c'è e non costa niente."""
+        g = self.genome
+        cost = 0.0
+        for name, k in (("eyesight", C.EYESIGHT_COST), ("hearing", C.HEARING_COST),
+                        ("smell", C.SMELL_COST)):
+            if g[name] >= C.SENSE_MIN:
+                cost += k * g[name]
+        return cost
+
+    def lead(self, t, own_speed):
+        """MODELLO DEGLI ALTRI: dove sarà `t` quando lo raggiungo? Mira davanti
+        a lui, tanto più quanto è alto il gene foresight."""
+        dx, dy = t.x - self.x, t.y - self.y
+        ticks = math.hypot(dx, dy) / max(own_speed, 0.1)
+        k = min(C.FORESIGHT_TICKS, self.genome["foresight"] * C.FORESIGHT_MAX * ticks)
+        return t.x + getattr(t, "vx", 0.0) * k, t.y + getattr(t, "vy", 0.0) * k
 
     @property
     def is_hawk(self):
@@ -251,7 +277,8 @@ class Bacterium:
                     # senza piano segue il "profumo" lontano delle oasi
                     sx, sy = world.smell_dir(self.x, self.y)
                     ahead, left, right = self._steer(sx, sy, 0.3)
-        if not self.predator:
+        smell_k = 2.0 * g["smell"] if g["smell"] >= C.SENSE_MIN else 0.0   # OLFATTO evoluto
+        if not self.predator and smell_k:
             # CHEMIOTASSI: i nutrienti si diffondono dalle oasi e creano un
             # gradiente; il batterio confronta la concentrazione davanti e ai
             # lati con quella dove si trova e risale verso il più concentrato
@@ -263,9 +290,9 @@ class Bacterium:
                 a = self.heading + angle
                 c = env.chemo_at(self.x + math.cos(a) * d, self.y + math.sin(a) * d)
                 return max(0.0, min(1.0, (c - c0) / C.CHEMO_SCALE))
-            ahead += C.CHEMO_WEIGHT * grad(0.0)
-            left += C.CHEMO_WEIGHT * grad(-math.pi / 4)
-            right += C.CHEMO_WEIGHT * grad(math.pi / 4)
+            ahead += C.CHEMO_WEIGHT * smell_k * grad(0.0)
+            left += C.CHEMO_WEIGHT * smell_k * grad(-math.pi / 4)
+            right += C.CHEMO_WEIGHT * smell_k * grad(math.pi / 4)
         if self.predator:
             # Un carnivoro punta la preda che vede lui; se non ne vede, quella
             # che gli ha segnalato un compagno via radio (COMM_RADIUS).
@@ -288,6 +315,11 @@ class Bacterium:
                     ax = t.x + t.vx * C.FLANK_LEAD - t.vy / sp * C.FLANK_OFFSET * side
                     ay = t.y + t.vy * C.FLANK_LEAD + t.vx / sp * C.FLANK_OFFSET * side
                     self.aim = (ax, ay)
+                    dx, dy = ax - self.x, ay - self.y
+                elif not getattr(t, "corpse", False) and self.genome["foresight"] > 0.05:
+                    # MODELLO DEGLI ALTRI: l'inseguitore mira dove la preda sta andando
+                    sp = self.genome["max_speed"] * world.move_scale * C.CARNIVORE_SPEED_FACTOR
+                    ax, ay = self.lead(t, sp)
                     dx, dy = ax - self.x, ay - self.y
                 rel = math.atan2(dy, dx) - self.heading
                 rel = (rel + math.pi) % (2 * math.pi) - math.pi
@@ -376,6 +408,7 @@ class Bacterium:
             self.hunger,
             self.fear,
             self.satiety,
+            *self.cells,
         ]
 
     # --- un passo di vita ---------------------------------------------------
@@ -384,7 +417,9 @@ class Bacterium:
         g = self.genome
         self.age += 1
         if self.cooldown > 0:
-            self.cooldown -= 1
+            # il riproduttore del biofilm è pronto a dividersi prima
+            self.cooldown -= C.BREEDER_COOLDOWN if self.role == "riproduttore" else 1
+            self.cooldown = max(self.cooldown, 0)
         if self.digest > 0:
             self.digest -= 1
 
@@ -496,6 +531,10 @@ class Bacterium:
         factor = C.CARNIVORE_PLANT_FACTOR if self.predator else 1.0
         if self.is_sentinel:
             factor *= C.SENTINEL_EAT          # la vedetta mangia meno: fa la guardia
+        if self.role == "raccoglitore":
+            factor *= C.FORAGER_EAT           # SPECIALIZZAZIONE: chi raccoglie mangia di più
+        elif self.role == "riproduttore":
+            factor *= C.BREEDER_EAT
         if self.yield_t:
             factor = 0.0                      # ha ceduto il posto: non mangia
         eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius * factor) if factor else 0.0
@@ -503,6 +542,8 @@ class Bacterium:
             world.env.add_waste(self.x, self.y, eaten)    # mangiare produce rifiuti
         gain = eaten * C.FOOD_TO_ENERGY * g["efficiency"]
         self.energy += gain
+        if not self.predator:
+            world.iq_food += gain             # per l'indice di intelligenza
         # SAZIETÀ: sale mangiando, cala piano
         self.satiety = min(1.0, self.satiety * C.SATIETY_DECAY
                            + C.SATIETY_GAIN * gain / self.max_energy)
@@ -692,6 +733,7 @@ class Bacterium:
             d.trust = dict(self.trust) if self.trust else None   # la reputazione degli altri passa alle figlie
             d.trap = self.trap
             d.team = self.team
+            d.cells = self.cells                  # la memoria lunga passa alle figlie
             daughters.append(d)
         self.alive = False
         self.cause = "divisione"

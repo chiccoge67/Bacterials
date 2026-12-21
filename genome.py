@@ -32,9 +32,12 @@ INPUTS = [
     "fame",            # ORMONI: fame (lenta)
     "paura",           # ORMONI: paura (lenta)
     "sazieta",         # ORMONI: sazietà (lenta)
+    "cella_a",         # CERVELLO RICORRENTE: cella di memoria a lungo termine 1
+    "cella_b",         # CERVELLO RICORRENTE: cella di memoria a lungo termine 2
 ]
 N_BASE_IN = 13         # ingressi delle versioni precedenti (per i vecchi salvataggi)
 EYE0 = 13              # indice del primo occhio
+CELL0 = 27             # indice della prima cella di memoria
 # Nota: per un predatore i sensi "cibo_*" misurano l'odore delle PREDE invece dei
 # nutrienti. Così lo stesso istinto "vai verso il cibo" diventa "insegui le prede".
 OUTPUTS = ["rotazione", "spinta", "scatto", "voce"]
@@ -73,7 +76,31 @@ class Brain:
         self.conn = np.asarray(conn, dtype=bool)
         # PREVISIONE: pesi che dai neuroni nascosti prevedono i sensi futuri
         self.w3 = np.zeros((len(PREDICT), N_HID)) if w3 is None else np.asarray(w3, dtype=np.float64)
+        self._new_parts()
         self.refresh()
+
+    def _new_parts(self):
+        """Parti nate dopo: celle di memoria, attenzione, parte genetica
+        (per distinguerla da quella imparata = CULTURA)."""
+        if not hasattr(self, "wc"):
+            # CELLE DI MEMORIA: candidato (wc) e porta dell'oblio (wf)
+            self.wc = np.random.normal(0, 0.3, (C.MEM_CELLS, N_IN))
+            self.wf = np.random.normal(0, 0.3, (C.MEM_CELLS, N_IN))
+            self.wf[:, INPUTS.index("bias")] = 2.0       # all'inizio ricordano a lungo
+        if not hasattr(self, "att"):
+            self.att = np.zeros(C.EYE_RAYS)               # ATTENZIONE: preferenze per i raggi
+        if not hasattr(self, "w2_born"):
+            self.w2_born = self.w2.copy()                 # i pesi con cui è nato
+
+    def learned(self):
+        """CULTURA: quello che ha imparato in vita (pesi attuali − pesi di nascita)."""
+        return self.w2 - self.w2_born
+
+    def learn_from(self, other, rate):
+        """CULTURA: un allievo prende parte del sapere di un maestro."""
+        self.w2 += rate * (other.learned() - self.learned())
+        np.clip(self.w2, -8, 8, out=self.w2)
+        self.e2 = self.w2 * self.active[None, :]
 
     def __setstate__(self, state):
         """Carica anche i cervelli dei salvataggi vecchi (meno sensi e uscite):
@@ -87,6 +114,11 @@ class Brain:
             self.w2 = np.vstack([self.w2, np.zeros((N_OUT - self.w2.shape[0], N_HID))])
         if "w3" not in state:
             self.w3 = np.zeros((len(PREDICT), N_HID))
+        self._new_parts()
+        for name in ("wc", "wf"):
+            m = getattr(self, name)
+            if m.shape[1] < N_IN:
+                setattr(self, name, np.hstack([m, np.zeros((m.shape[0], N_IN - m.shape[1]))]))
         self.refresh()
 
     def refresh(self):
@@ -163,7 +195,9 @@ class Brain:
         def mut(m):
             mask = np.random.rand(*m.shape) < C.BRAIN_MUTATION_RATE
             return m + mask * np.random.normal(0, C.BRAIN_MUTATION_STRENGTH, m.shape)
-        w1, w2 = mut(self.w1), mut(self.w2)
+        # CULTURA: la parte genetica muta; quella imparata passa (in parte) così com'è
+        w1, born = mut(self.w1), mut(self.w2_born)
+        w2 = born + C.CULTURE_KEEP * self.learned()
         active, conn = self.active.copy(), self.conn.copy()
         # MUTAZIONI DI FORMA
         on = np.flatnonzero(active)
@@ -183,12 +217,34 @@ class Brain:
             active[i] = True
             conn[i] = np.random.rand(N_IN) < 0.3
             w1[i] = np.random.normal(0, 1.0, N_IN)
-            w2[:, i] = np.random.normal(0, 0.5, N_OUT)
+            w2[:, i] = born[:, i] = np.random.normal(0, 0.5, N_OUT)
         if random.random() < C.DEL_NEURON_RATE:
             free = [i for i in on if i >= PROTECTED]
             if free:
                 active[random.choice(free)] = False
-        return Brain(w1, w2, active, conn, self.w3.copy())
+        child = Brain(w1, w2, active, conn, self.w3.copy())
+        child.w2_born = born
+        child.wc, child.wf, child.att = mut(self.wc), mut(self.wf), mut(self.att)
+        return child
+
+
+def attention_and_cells(brains, X):
+    """ATTENZIONE e CELLE DI MEMORIA, per tutti insieme. Modifica X (gli occhi
+    pesati dall'attenzione) e restituisce (celle nuove, pesi dell'attenzione)."""
+    R = C.EYE_RAYS
+    eyes = X[:, EYE0:EYE0 + R]
+    A = np.stack([b.att for b in brains]) + C.ATTENTION_SALIENCE * np.abs(eyes)
+    A = np.exp(A - A.max(axis=1, keepdims=True))
+    A = A / A.sum(axis=1, keepdims=True) * R                  # media 1
+    A = C.ATTENTION_MIN + (1 - C.ATTENTION_MIN) * A
+    X[:, EYE0:EYE0 + R] = eyes * A
+    Wc = np.stack([b.wc for b in brains])
+    Wf = np.stack([b.wf for b in brains])
+    cand = np.tanh(np.einsum("nij,nj->ni", Wc, X))
+    keep = 1.0 / (1.0 + np.exp(-np.einsum("nij,nj->ni", Wf, X)))
+    prev = X[:, CELL0:CELL0 + C.MEM_CELLS]
+    cells = keep * prev + (1.0 - keep) * cand
+    return cells, A
 
 
 def think_all(brains, X, noise=None, with_hidden=False):

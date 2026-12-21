@@ -93,7 +93,10 @@ class World:
         """Salvataggi vecchi: aggiunge i contatori nati dopo."""
         self.__dict__.update(state)
         for k, v in (("_oasis_info", None), ("fights", 0), ("yields", 0), ("unmasked", 0),
-                     ("feigns", 0), ("traps", 0), ("arena", False)):
+                     ("feigns", 0), ("traps", 0), ("arena", False), ("built", {}), ("farms", {}),
+                     ("trades", 0), ("teachings", 0), ("walls_built", 0), ("farms_sown", 0),
+                     ("iq", None), ("iq_parts", None), ("iq_base", None), ("iq_food", 0.0),
+                     ("iq_mark", None)):
             if not hasattr(self, k):
                 setattr(self, k, v)
 
@@ -178,6 +181,17 @@ class World:
         self.feigns = 0
         self.traps = 0             # catture fatte da appostati
         self.arena = False         # mondo usato per l'arena (niente eventi a caso)
+        self.built = {}            # COSTRUZIONE: celle di muro costruite -> tick di scadenza
+        self.farms = {}            # COSTRUZIONE: orti -> tick di scadenza
+        self.walls_built = 0
+        self.farms_sown = 0
+        self.trades = 0            # SCAMBI di informazioni pagate
+        self.teachings = 0         # CULTURA: lezioni da adulti a giovani
+        self.iq = None             # INDICE DI INTELLIGENZA (100 = come all'inizio)
+        self.iq_parts = None
+        self.iq_base = None
+        self.iq_food = 0.0
+        self.iq_mark = None
         self.false_alarms = 0
         self.imitations = 0
         self.predators_born = 0
@@ -388,7 +402,12 @@ class World:
             b.crowd = []
             # OCCHI: cosa vede intorno (dx, dy, d², tipo); LINGUAGGIO: voci sentite
             b.seen = []
-            b.eye_r2 = (C.CARN_VIEW if b.predator else view) ** 2
+            g = b.genome
+            # EVOLUZIONE DEI SENSI: portata degli occhi e dell'udito dai geni
+            eye_k = 0.5 + g["eyesight"] if g["eyesight"] >= C.SENSE_MIN else 0.0
+            b.eye_r2 = ((C.CARN_VIEW if b.predator else view) * eye_k) ** 2
+            hear_k = 0.5 + g["hearing"] if g["hearing"] >= C.SENSE_MIN else 0.0
+            b.hear_r2 = (C.VOICE_RADIUS * hear_k) ** 2
             b.heard_sum = b.heard_side_sum = 0.0
             b.heard_n = 0
         self._corpse_grid = defaultdict(list)
@@ -434,7 +453,7 @@ class World:
                         a.neighbors += 1
                     if d2 < C.AVOID_RADIUS ** 2:
                         a.crowd.append(b)
-                    if d2 < VOICE_R2 and a.predator == b.predator and b.voice:
+                    if d2 < a.hear_r2 and a.predator == b.predator and b.voice:
                         # LINGUAGGIO: sente la voce del vicino e da che parte arriva
                         d = math.sqrt(d2) + 1e-6
                         a.heard_sum += b.voice
@@ -452,7 +471,7 @@ class World:
                     # raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
                     min_d = (a.radius + b.radius) * C.BODY_SCALE
                     if d2 < min_d * min_d and a.can_eat(b):
-                        if b.biofilm and random.random() < C.BIOFILM_PROTECTION:
+                        if b.biofilm and random.random() < self._biofilm_shield(b):
                             a.digest = C.CARNIVORE_DIGEST // 4   # la matrice del biofilm lo respinge
                         else:
                             if a.lurking:
@@ -467,6 +486,11 @@ class World:
                         if (a.id < b.id and not a.predator and not b.predator
                                 and not a.feign and not b.feign):
                             self._contest(a, b)   # FALCHI E COLOMBE
+                        # SPECIALIZZAZIONE: il raccoglitore nutre il riproduttore
+                        if (a.role == "raccoglitore" and b.role == "riproduttore"
+                                and a.energy > 0.5 * a.max_energy):
+                            a.energy -= C.FORAGER_GIVE
+                            b.energy = min(b.max_energy, b.energy + C.FORAGER_GIVE)
                         # COOPERAZIONE TRA PARENTI: chi sta bene dona energia
                         # al parente sfinito che tocca
                         if (not a.predator and not b.predator
@@ -525,8 +549,8 @@ class World:
         if (a.yield_t or b.yield_t or t - a.contest_t < C.CONTEST_EVERY
                 or t - b.contest_t < C.CONTEST_EVERY or a.dormant or b.dormant
                 or a.spore or b.spore or self.food_at(a.x, a.y) < C.CONTEST_FOOD
-                or a.is_kin(b)):
-            return
+                or a.is_kin(b) or (a.allies and b.id in a.allies)):
+            return                                   # parenti e alleati non litigano
         a.contest_t = b.contest_t = t
         ha, hb = a.is_hawk, b.is_hawk
         if not ha and not hb:
@@ -800,7 +824,11 @@ class World:
                 if v.alarm < 0.5:
                     v.log(self.tick, f"vede il carnivoro #{v.threat.id} e dà l'allarme")
                     self.sound_events["allarme"] += 1
-                v.alarm, v.alarm_x, v.alarm_y, v.alarm_hops = 1.0, v.threat.x, v.threat.y, 0
+                # MODELLO DEGLI ALTRI: il pericolo è dove il carnivoro STA ANDANDO
+                k = v.genome["foresight"] * C.FORESIGHT_TICKS * 0.5
+                v.alarm, v.alarm_hops = 1.0, 0
+                v.alarm_x = v.threat.x + v.threat.vx * k
+                v.alarm_y = v.threat.y + v.threat.vy * k
                 v.alarm_origin = v.id
             elif v.liar:
                 # FALSO ALLARME: "c'è un carnivoro qui dietro!" (non è vero)
@@ -820,13 +848,15 @@ class World:
                         if s is v or s.alarm_hops >= C.ALARM_HOPS + 1:
                             continue
                         # (prima i controlli veloci: forza massima e distanza)
-                        if (min(1.0, s.alarm * (C.ALARM_RELAY + C.KIN_ALARM_BONUS)) <= v.alarm
+                        if (min(1.0, s.alarm * (C.ALARM_RELAY + C.KIN_ALARM_BONUS + C.ALLY_ALARM_BONUS)) <= v.alarm
                                 or (s.x - v.x) ** 2 + (s.y - v.y) ** 2 >= r2):
                             continue
                         kin = s.is_kin(v)
                         if s.liar and kin:
                             continue        # i parenti non si lasciano ingannare
-                        heard = min(1.0, s.alarm * (C.ALARM_RELAY + (C.KIN_ALARM_BONUS if kin else 0.0)))
+                        bonus = (C.KIN_ALARM_BONUS if kin else 0.0) + (
+                            C.ALLY_ALARM_BONUS if v.allies and s.id in v.allies else 0.0)
+                        heard = min(1.0, s.alarm * (C.ALARM_RELAY + bonus))
                         if v.trust:
                             # FIDUCIA: chi ha già dato falsi allarmi viene creduto meno
                             t = v.trust.get(s.alarm_origin, 1.0)
@@ -990,6 +1020,160 @@ class World:
             a = random.uniform(0, 2 * math.pi)
             b.alarm_x, b.alarm_y = b.x + math.cos(a) * 25, b.y + math.sin(a) * 25
             self.false_alarms += 1
+        self._social_more(b)
+
+    def _social_more(self, b):
+        """Le altre idee "sociali": gioco, cultura, specializzazione,
+        scambio, costruzione."""
+        crowd = b.crowd
+        # GIOCO: un giovane vicino a un adulto parente si allena al sicuro
+        b.playing = (b.age < C.PLAY_AGE and any(
+            o.age > C.PLAY_AGE and o.alive and o.is_kin(b)
+            and (o.x - b.x) ** 2 + (o.y - b.y) ** 2 < C.PLAY_RADIUS ** 2 for o in crowd))
+        # CULTURA: un adulto insegna a un giovane vicino quello che ha imparato
+        if (b.age > C.TEACH_AGE and crowd and b.energy > 0.5 * b.max_energy
+                and random.random() < C.TEACH_CHANCE):
+            young = [o for o in crowd if o.age < C.IMITATE_AGE and o.predator == b.predator
+                     and o.alive and not o.dormant]
+            if young:
+                o = random.choice(young)
+                o.genome.brain.learn_from(b.genome.brain, C.TEACH_RATE)
+                self.teachings += 1
+                if random.random() < 0.2:
+                    o.log(self.tick, f"impara da #{b.id}")
+        if b.predator:
+            return
+        # SPECIALIZZAZIONE nel biofilm: ruolo scelto dal bisogno e dalla casta
+        if b.biofilm:
+            c = b.genome["caste"]
+            ef = b.energy / b.max_energy
+            danger = max(b.fear, b.alarm)
+            scores = {"raccoglitore": (1.0 - c) * (0.5 + b.hunger),
+                      "riproduttore": (1.0 - abs(c - 0.5) * 2) * (0.5 + ef),
+                      "difensore": c * (0.3 + 2 * danger)}
+            role = max(scores, key=scores.get)
+            if role != b.role:
+                b.log(self.tick, f"nel biofilm fa il {role}")
+            b.role = role
+        else:
+            b.role = None
+        # TRADIZIONE e SCAMBIO: chi sa dove c'è cibo lo racconta ai parenti
+        # gratis; agli altri lo vende (e diventano alleati)
+        if (b.food_mem is None and crowd and b.hunger > C.TRADE_HUNGER
+                and b.energy > 2 * C.TRADE_PRICE):
+            for o in crowd:
+                if o.predator or o.food_mem is None or not o.alive or o.dormant:
+                    continue
+                if o.is_kin(b):
+                    if random.random() < C.PLACE_SHARE * C.ENV_UPDATE_EVERY:
+                        b.food_mem = o.food_mem
+                        b.log(self.tick, f"il parente #{o.id} gli racconta dove c'è cibo")
+                    break
+                b.energy -= C.TRADE_PRICE
+                o.energy = min(o.max_energy, o.energy + C.TRADE_PRICE)
+                b.food_mem = o.food_mem
+                for x, y in ((b, o), (o, b)):
+                    if x.allies is None:
+                        x.allies = []
+                    if y.id not in x.allies:
+                        x.allies.append(y.id)
+                        if len(x.allies) > C.ALLY_MAX:
+                            x.allies.pop(0)
+                self.trades += 1
+                b.log(self.tick, f"compra da #{o.id} la posizione del cibo: alleati")
+                break
+        # COSTRUZIONE (solo chi ha il gene del costruttore)
+        if b.genome["builder"] > 0.5 and random.random() < C.BUILD_CHANCE:
+            if b.threat is not None and b.energy > 3 * C.BUILD_COST:
+                # muro di matrice tra sé e il carnivoro
+                dx, dy = b.threat.x - b.x, b.threat.y - b.y
+                d = math.hypot(dx, dy) + 1e-6
+                if self.build_wall(b.x + dx / d * C.BUILD_DIST, b.y + dy / d * C.BUILD_DIST):
+                    b.energy -= C.BUILD_COST
+                    b.log(self.tick, "costruisce un muro contro il carnivoro")
+            elif (b.energy > C.FARM_ENERGY * b.max_energy and len(self.farms) < C.FARM_LIMIT
+                  and self.food_at(b.x, b.y) < C.FARM_FOOD
+                  and self.env.chemo_at(b.x, b.y) > C.FARM_NEAR):
+                c = self._cell(b.x, b.y)
+                if c not in self.farms and not self.walls[c]:
+                    self.farms[c] = self.tick + C.FARM_TICKS
+                    self.farms_sown += 1
+                    b.energy -= C.FARM_COST
+                    b.log(self.tick, "semina un orto")
+
+    def _biofilm_shield(self, b):
+        """Protezione del biofilm: cresce con i difensori vicini."""
+        n = sum(1 for o in b.crowd if o.role == "difensore")
+        if b.role == "difensore":
+            n += 1
+        return min(C.DEFENDER_MAX, C.BIOFILM_PROTECTION + C.DEFENDER_SHIELD * n)
+
+    def build_wall(self, x, y):
+        """COSTRUZIONE: un pezzo di muro di matrice che dura BUILD_WALL_TICKS."""
+        if not (0 <= x < C.WORLD_W and 0 <= y < C.WORLD_H):
+            return False
+        c = self._cell(x, y)
+        if self.walls[c] or self.in_pond(x, y):
+            return False
+        self.walls[c] = True
+        self.has_walls = True
+        self.built[c] = self.tick + C.BUILD_WALL_TICKS
+        self.walls_built += 1
+        self._walls_dirty = True
+        return True
+
+    def _constructions(self):
+        """Muri costruiti che si sgretolano e orti che crescono."""
+        t = self.tick
+        gone = [c for c, end in self.built.items() if end <= t]
+        for c in gone:
+            del self.built[c]
+            self.walls[c] = False
+        if gone or getattr(self, "_walls_dirty", False):
+            self.has_walls = bool(self.walls.any())
+            self.walls_version += 1
+            self._walls_dirty = False
+        for c in [c for c, end in self.farms.items() if end <= t]:
+            del self.farms[c]
+        for c in self.farms:
+            v = self.food[c]
+            if v < C.FARM_MAX:
+                self.food[c] = min(C.FARM_MAX, v + C.FARM_GROW * C.FOOD_UPDATE_EVERY)
+        if self.farms:
+            self.food_dirty = True
+
+    def _measure_iq(self):
+        """INDICE DI INTELLIGENZA: quattro misure del comportamento, confrontate
+        con la prima misura (= 100):
+          cibo     energia ricavata dal cibo per vegetariano per tick
+          fuga     carnivori avvistati per ogni vegetariano mangiato
+          caccia   prede per carnivoro per 1000 tick
+          previsione  1 − sorpresa media"""
+        veg = sum(1 for b in self.bacteria if not b.predator)
+        carn = len(self.bacteria) - veg
+        now = {"cibo": self.iq_food, "pred": self.deaths.get("predato", 0),
+               "avvistati": self.sound_events["allarme"], "tick": self.tick}
+        last = self.iq_mark
+        self.iq_mark = now
+        self.iq_food = 0.0
+        if last is None or not veg:
+            return
+        dt = max(1, now["tick"] - last["tick"])
+        eaten = now["pred"] - last["pred"]
+        seen = now["avvistati"] - last["avvistati"]
+        parts = {"cibo": now["cibo"] / dt / veg,
+                 "fuga": (seen + 1) / (eaten + 1),
+                 "caccia": eaten / dt / max(1, carn) * 1000,
+                 "previsione": max(0.0, 1.0 - C.SURPRISE_SCALE * sum(
+                     b.surprise for b in self.bacteria) / len(self.bacteria))}
+        if self.iq_base is None:
+            if carn and eaten:                 # serve una base con un po' di caccia
+                self.iq_base = parts
+            return
+        rel = {k: min(3.0, v / self.iq_base[k]) if self.iq_base[k] > 1e-9 else 1.0
+               for k, v in parts.items()}
+        self.iq_parts = rel
+        self.iq = 100.0 * sum(rel.values()) / len(rel)
 
     def _meal(self, hunter, gain):
         """Il cacciatore tiene una parte del pasto e divide il resto con i
@@ -1019,6 +1203,13 @@ class World:
             brains = [b.genome.brain for b in self.bacteria]
             # APPRENDIMENTO: ognuno prova piccole variazioni sulle uscite
             noise = np.random.normal(0.0, C.LEARN_NOISE, (len(brains), genome_mod.N_OUT))
+            # GIOCO: chi si allena prova variazioni più grandi
+            play = np.array([b.playing for b in self.bacteria])
+            if play.any():
+                noise[play] *= C.PLAY_NOISE
+            # ATTENZIONE sugli occhi e CELLE DI MEMORIA (cervello ricorrente)
+            cells, A = genome_mod.attention_and_cells(brains, X)
+            focus = A.argmax(axis=1)
             out, H = think_all(brains, X, noise, with_hidden=True)
             decisions = out.tolist()
             T = noise[:, :, None] * H[:, None, :]      # tracce: variazione × neurone
@@ -1039,6 +1230,8 @@ class World:
             pred_next = np.einsum("nij,nj->ni", W3 + dW, H)
             for k, (b, d) in enumerate(zip(self.bacteria, decisions)):
                 b.mem = (float(H[k, ma]), float(H[k, mb]))   # MEMORIA a breve termine
+                b.cells = tuple(cells[k].tolist())
+                b.focus = int(focus[k])
                 b.last_x, b.last_h = X[k], H[k]             # per disegnare il cervello
                 b.trace = T[k] if b.trace is None else b.trace + T[k]
                 br = brains[k]
@@ -1095,6 +1288,9 @@ class World:
 
         if self.tick % C.FOOD_UPDATE_EVERY == 0:
             self._regrow()
+            self._constructions()
+        if self.tick % C.IQ_EVERY == 0:
+            self._measure_iq()
         self._age_corpses()
         self._events()
         if self.tick % C.HISTORY_EVERY == 0:
@@ -1103,6 +1299,7 @@ class World:
             for k in ("vegetariani", "carnivori", "cannibali", "specie_vive", "cibo", "letargo",
                       "spore", "biofilm", "infetti", "vedette", "aggiratori", "neuroni_medi"):
                 row[k] = st.get(k, 0)
+            row["qi"] = self.iq if self.iq is not None else 100.0
             for g in C.GENES:
                 if g != "hue":
                     row["gene_" + g] = st.get(g, 0.0)
@@ -1232,6 +1429,17 @@ class World:
              "parlanti": sum(1 for b in self.bacteria if b.voice),
              "sorpresa_media": (sum(b.surprise for b in self.bacteria)
                                 / max(1, len(self.bacteria))),
+             "qi": self.iq,
+             "scambi": self.trades,
+             "lezioni": self.teachings,
+             "muri_costruiti": len(self.built),
+             "orti": len(self.farms),
+             "giocano": sum(1 for b in self.bacteria if b.playing),
+             "difensori": sum(1 for b in self.bacteria if b.role == "difensore"),
+             "raccoglitori": sum(1 for b in self.bacteria if b.role == "raccoglitore"),
+             "riproduttori": sum(1 for b in self.bacteria if b.role == "riproduttore"),
+             "cultura": (sum(float(np.abs(b.genome.brain.learned()).mean()) for b in self.bacteria)
+                         / max(1, len(self.bacteria))),
              "con_mappa": sum(1 for b in self.bacteria if b.food_mem is not None),
              "neuroni_medi": (sum(int(b.genome.brain.active.sum()) for b in self.bacteria)
                               / max(1, len(self.bacteria))),
