@@ -199,6 +199,8 @@ class Renderer:
         h = b.heading
         ch, sh = math.cos(h), math.sin(h)
         look = h + b.last_turn * 1.2            # dove gira (esagerato per vederlo)
+        if not b.predator and b.alarm > 0.3:    # in allarme: guarda il pericolo
+            look = math.atan2(b.alarm_y - b.y, b.alarm_x - b.x)
         if b.target is not None and b.predator and b.target.alive:
             look = math.atan2(b.target.y - b.y, b.target.x - b.x)   # fissa la preda
         lc, ls = math.cos(look), math.sin(look)
@@ -269,6 +271,14 @@ class Renderer:
                     pygame.draw.line(scr, (30, 30, 30), (ex - e, ey - e), (ex + e, ey + e), 1)
                     pygame.draw.line(scr, (30, 30, 30), (ex - e, ey + e), (ex + e, ey - e), 1)
 
+        # passaggi dell'allarme tra vegetariani (linee gialle tenui)
+        if z >= 0.3:
+            for v in world.bacteria:
+                f = v.alarm_from
+                if (f is not None and not v.predator and f.alive
+                        and (visible(v.x, v.y) or visible(f.x, f.y))):
+                    pygame.draw.line(scr, (120, 110, 40), S(v.x, v.y), S(f.x, f.y), 1)
+
         # collegamenti radio tra carnivori (chi ha ricevuto una segnalazione)
         for c in world.carnivores:
             if (c.alive and c.informer is not None and c.informer.alive
@@ -309,6 +319,11 @@ class Renderer:
             pygame.draw.circle(scr, (min(255, col[0] + 50), min(255, col[1] + 50),
                                      min(255, col[2] + 50)), (int(px), int(py)), max(1, int(r * 0.3)))
             self._eyes(world, b, px, py, r)
+            if not b.predator and b.alarm >= C.ALARM_MIN:
+                # in allarme: alone giallo che pulsa
+                pulse = 0.5 + 0.5 * math.sin(world.tick * 0.5 + b.id)
+                pygame.draw.circle(scr, (255, 230, 90), (int(px), int(py)),
+                                   int(r * (1.9 + 0.3 * pulse)), 1)
             if self.show_senses:
                 pygame.draw.circle(scr, (60, 70, 90), (int(px), int(py)),
                                    int(b.genome["sense_radius"] * z), 1)
@@ -344,7 +359,7 @@ class Renderer:
 
         s = world.stats()
         y = self._text(f"Popolazione:   {s['popolazione']}", x, y, TEXT)
-        y = self._text(f"  Vegetariani: {s['vegetariani']}", x, y, VEG_COLOR)
+        y = self._text(f"  Vegetariani: {s['vegetariani']}  (allarme {s['in_allarme']})", x, y, VEG_COLOR)
         y = self._text(f"  Carnivori:   {s['carnivori']}", x, y, CARN_COLOR)
         y = self._text(f"    pred {s['predatori']} · sapr {s['saprofagi']} · cann {s['cannibali']}",
                        x, y, CARN_COLOR)

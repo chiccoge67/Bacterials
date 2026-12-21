@@ -43,6 +43,7 @@ Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la 
 - **Morire**: per fame (energia a zero), vecchiaia (gene *età massima*) o predazione. Chi muore di fame o vecchiaia lascia un cadavere per 500 tick, cibo per i carnivori saprofagi; poi si decompone in nutrienti.
 - **Dieta dei carnivori**: il gene *dieta* li specializza in predatori (rosso vivo) o saprofagi (rosso scuro).
 - **Cannibali**: quando le prede scarseggiano alcuni carnivori mutano in cannibali (bordo giallo), che mangiano anche altri carnivori ma preferiscono sempre i vegetariani.
+- **Allarme e richiamo**: un vegetariano che vede un carnivoro dà l'allarme, che passa di compagno in compagno e fa fuggire tutti; un carnivoro che vede una preda richiama il branco, e il richiamo viene ripetuto dai compagni.
 - **Urti**: niente sovrapposizioni; dopo un urto il batterio sceglie la direzione più libera.
 - **Carnivori**: con il cibo scarso un vegetariano può mutare in carnivoro (rosso). I carnivori sono più lenti ma si segnalano le prede via radio, cacciano in branco e dividono il pasto.
 

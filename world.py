@@ -255,6 +255,8 @@ class World:
             b.target = None
             b.target_d2 = HASH_CELL * HASH_CELL
             b.alt, b.alt_d2 = None, HASH_CELL * HASH_CELL   # carnivoro più vicino (per i cannibali)
+            b.threat, b.threat_d2 = None, HASH_CELL * HASH_CELL  # carnivoro visto (per i vegetariani)
+            b.alarm_from = None
             b.pack = 0
             b.bumped = False
             b.crowd = []
@@ -281,6 +283,8 @@ class World:
                         a.target, a.target_d2 = b, d2   # preda più vicina
                     elif a.cannibal and b.predator and d2 < a.alt_d2:
                         a.alt, a.alt_d2 = b, d2         # carnivoro più vicino
+                    if not a.predator and b.predator and d2 < a.threat_d2:
+                        a.threat, a.threat_d2 = b, d2   # un vegetariano vede un carnivoro
                     if a.predator and b.predator and d2 < C.PACK_RADIUS ** 2:
                         a.pack += 1
                     # raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
@@ -378,37 +382,74 @@ class World:
 
     # --- intelligenza dei carnivori -----------------------------------------
     def _carnivore_radio(self):
-        """I carnivori che vedono una preda la segnalano ai compagni entro
-        COMM_RADIUS: chi non vede nulla si dirige verso la preda segnalata."""
+        """RICHIAMO DEI CARNIVORI. Chi vede una preda la segnala ai compagni
+        entro COMM_RADIUS; chi riceve il richiamo lo ripete ai suoi vicini
+        (fino a CALL_HOPS passaggi), così tutto il branco converge sulla preda."""
         carn = [b for b in self.bacteria if b.predator]
         self.carnivores = carn
         R = C.COMM_RADIUS
         r2 = R * R
-        grid = defaultdict(list)   # chi ha un bersaglio, diviso in celle grandi R
+        grid = defaultdict(list)   # messaggi (mittente, bersaglio, passaggi), in celle grandi R
         for b in carn:
             if b.target is not None:
-                grid[(int(b.x // R), int(b.y // R))].append(b)
+                grid[(int(b.x // R), int(b.y // R))].append((b, b.target, 0))
+            elif (b.shared is not None and b.shared.alive and b.hops < C.CALL_HOPS):
+                grid[(int(b.x // R), int(b.y // R))].append((b, b.shared, b.hops + 1))
         for c in carn:
             c.shared = c.informer = None
+            c.hops = 0
             if c.target is not None:
                 continue
-            best = r2
-            veg_found = False
+            best = None   # punteggio del messaggio migliore
             gx, gy = int(c.x // R), int(c.y // R)
-            scouts = [s for dx in (-1, 0, 1) for dy in (-1, 0, 1)
-                      for s in grid.get((gx + dx, gy + dy), ())]
-            for s in scouts:
-                t = s.target
-                if t.predator and not c.cannibal:
-                    continue          # un carnivoro normale non insegue altri carnivori
-                d2 = (s.x - c.x) ** 2 + (s.y - c.y) ** 2
-                is_veg = not t.predator and not getattr(t, "corpse", False)
-                # i cannibali preferiscono una preda vegetariana segnalata
-                if c.cannibal and veg_found and not is_veg:
-                    continue
-                if (c.cannibal and is_veg and not veg_found) or d2 < best:
-                    best, c.shared, c.informer = d2, t, s
-                    veg_found = veg_found or is_veg
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for s, t, hops in grid.get((gx + dx, gy + dy), ()):
+                        if s is c or not t.alive:
+                            continue
+                        if t.predator and not c.cannibal:
+                            continue  # un carnivoro normale non insegue altri carnivori
+                        d2 = (s.x - c.x) ** 2 + (s.y - c.y) ** 2
+                        if d2 > r2:
+                            continue
+                        is_veg = not t.predator and not getattr(t, "corpse", False)
+                        # i cannibali preferiscono una preda vegetariana; a parità
+                        # vince il messaggio più diretto e il compagno più vicino
+                        score = (is_veg and c.cannibal, -(d2 + hops * r2))
+                        if best is None or score > best:
+                            best = score
+                            c.shared, c.informer, c.hops = t, s, hops
+
+    def _vegetarian_alarm(self):
+        """ALLARME DEI VEGETARIANI. Chi vede un carnivoro (entro la vista) dà
+        l'allarme; i compagni entro ALARM_RADIUS lo ricevono un po' più debole e
+        lo ripetono al tick dopo: l'allarme si propaga a ondate nella colonia.
+        Ogni allarmato sa da che parte sta il pericolo e fugge dalla parte opposta."""
+        R = C.ALARM_RADIUS
+        r2 = R * R
+        grid = defaultdict(list)
+        for v in self.bacteria:
+            if v.predator:
+                continue
+            if v.threat is not None:
+                v.alarm, v.alarm_x, v.alarm_y = 1.0, v.threat.x, v.threat.y
+            else:
+                v.alarm *= C.ALARM_FADE      # l'allarme si spegne piano piano
+            if v.alarm >= C.ALARM_MIN:
+                grid[(int(v.x // R), int(v.y // R))].append((v, v.alarm, v.alarm_x, v.alarm_y))
+        for v in self.bacteria:
+            if v.predator or v.threat is not None:
+                continue
+            gx, gy = int(v.x // R), int(v.y // R)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for s, a, ax, ay in grid.get((gx + dx, gy + dy), ()):
+                        if s is v:
+                            continue
+                        heard = a * C.ALARM_RELAY
+                        if heard > v.alarm and (s.x - v.x) ** 2 + (s.y - v.y) ** 2 < r2:
+                            v.alarm, v.alarm_x, v.alarm_y = heard, ax, ay
+                            v.alarm_from = s
 
     def _meal(self, hunter, gain):
         """Il cacciatore tiene una parte del pasto e divide il resto con i
@@ -438,6 +479,7 @@ class World:
         self._neighbors_and_push()
         self._carnivores_and_corpses()
         self._carnivore_radio()
+        self._vegetarian_alarm()
 
         survivors = []
         population = len(self.bacteria)
@@ -518,6 +560,7 @@ class World:
              "predatori": sum(1 for b in self.bacteria if b.predator and not b.scavenger),
              "saprofagi": sum(1 for b in self.bacteria if b.scavenger),
              "cannibali": sum(1 for b in self.bacteria if b.cannibal),
+             "in_allarme": sum(1 for b in self.bacteria if not b.predator and b.alarm >= C.ALARM_MIN),
              "carnivori_mangiati": self.cannibalized,
              "cadaveri": len(self.corpses),
              "cadaveri_mangiati": self.corpses_eaten,

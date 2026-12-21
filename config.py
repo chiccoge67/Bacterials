@@ -138,11 +138,18 @@ CANNIBAL_MUTATION_BASE = 0.001    # probabilità per figlia di un carnivoro in c
 CANNIBAL_MUTATION_STRESS = 0.05   # probabilità quando i carnivori sono in difficoltà (poche prede intorno)
 CANNIBAL_PREY_SCARCE = 0.05       # sotto questo "odore di prede" i carnivori sono in difficoltà
 CANNIBAL_REVERT = 0.01            # probabilità che un cannibale torni carnivoro normale
-# Intelligenza di branco
+# Intelligenza di branco (richiamo dei carnivori)
+CALL_HOPS = 2             # il richiamo sulla preda viene ripetuto fino a 2 volte di compagno in compagno
 COMM_RADIUS = 130                 # raggio entro cui i carnivori si scambiano informazioni
 PACK_RADIUS = 40                  # alleati entro questa distanza contano come "branco"
 PACK_SIZE_BONUS = 0.35            # ogni alleato vicino permette prede più grandi (+35% raggio)
 PACK_SHARE = 0.4                  # frazione del pasto divisa con i carnivori in contatto radio
+
+# --- Allarme dei vegetariani -----------------------------------------------------
+ALARM_RADIUS = 110        # raggio entro cui un vegetariano sente l'allarme di un compagno
+ALARM_RELAY = 0.7         # chi ripete l'allarme lo trasmette al 70% della forza
+ALARM_FADE = 0.93         # senza nuove notizie l'allarme si affievolisce del 7% per tick
+ALARM_MIN = 0.2           # sotto questa forza l'allarme non viene più ripetuto
 
 # --- Cervello (AI) ------------------------------------------------------------
 # Piccola rete neurale: ingressi -> strato nascosto -> uscite (rotazione, spinta)

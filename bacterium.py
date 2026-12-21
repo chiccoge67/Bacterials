@@ -38,6 +38,13 @@ class Bacterium:
         self.digest = 0            # tick di digestione rimasti (predatori)
         self.kills = 0
         self.bumped = False        # ha urtato qualcuno in questo tick
+        self.threat = None         # carnivoro visto (vegetariani)
+        self.alarm = 0.0           # forza dell'allarme ricevuto/dato (0..1)
+        self.alarm_x = self.alarm_y = 0.0   # dove sta il pericolo
+        self.alarm_from = None     # chi ha passato l'allarme
+        self.shared = None         # preda segnalata da un compagno (carnivori)
+        self.informer = None
+        self.hops = 0              # passaggi del richiamo ricevuto
         self.crowd = []            # vicini da evitare dopo un urto
         self.target = None         # preda più vicina vista (solo carnivori)
         self.target_d2 = 0.0
@@ -91,6 +98,16 @@ class Bacterium:
         danger_fn = (world.danger_at if not self.predator else
                      world.cannibal_at if not self.cannibal else (lambda x, y: 0.0))
         danger = danger_fn(self.x, self.y)
+        danger_side = (probe(math.pi / 4, danger_fn, 0) - probe(-math.pi / 4, danger_fn, 0))
+        if not self.predator and self.alarm > 0.05:
+            # ALLARME: sa dove sta il carnivoro (visto o segnalato dai compagni)
+            rel = math.atan2(self.alarm_y - self.y, self.alarm_x - self.x) - self.heading
+            rel = (rel + math.pi) % (2 * math.pi) - math.pi
+            side = math.sin(rel)
+            if math.cos(rel) > 0 and abs(side) < 0.5:   # pericolo davanti: gira deciso
+                side = 0.5 if side >= 0 else -0.5
+            danger = max(danger, self.alarm)
+            danger_side = side * self.alarm
 
         ahead, left, right = probe(0.0), probe(-math.pi / 4), probe(math.pi / 4)
         if here < 0.03 and abs(ahead) + abs(left) + abs(right) < 0.03:
@@ -109,7 +126,7 @@ class Bacterium:
             if self.target is not None and self.target.alive:
                 t, scale = self.target, world.VIEW
             elif self.shared is not None and self.shared.alive:
-                t, scale = self.shared, C.COMM_RADIUS + world.VIEW
+                t, scale = self.shared, C.COMM_RADIUS * (self.hops + 1) + world.VIEW
             here = 0.0
             if t is not None:
                 dx, dy = t.x - self.x, t.y - self.y
@@ -133,7 +150,7 @@ class Bacterium:
             min(self.neighbors / 6.0, 2.0),
             self.radius / self.genome["division_size"],
             danger,
-            probe(math.pi / 4, danger_fn, 0) - probe(-math.pi / 4, danger_fn, 0),
+            danger_side,
             1.0,
         ]
 

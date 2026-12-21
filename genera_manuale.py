@@ -19,6 +19,9 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Intelligenza delle specie: i vegetariani che vedono un carnivoro danno l'allarme, che passa di "
+                   "compagno in compagno e li fa fuggire dalla parte opposta; il richiamo dei carnivori sulla preda "
+                   f"viene ripetuto fino a {C.CALL_HOPS} volte e raduna tutto il branco."),
     ("2026-12-21", "Cannibali: quando i carnivori sono in difficoltà (poche prede intorno) alcune figlie mutano in "
                    "cannibali, che mangiano anche gli altri carnivori ma danno sempre la priorità alle prede "
                    "vegetariane. I carnivori sentono l'odore dei cannibali come pericolo."),
@@ -169,7 +172,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -329,7 +332,7 @@ generazione    = generazione madre + 1</div>
 <h2 id="morte">Morte</h2>
 <ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
-<p>Negli altri casi resta un <b>cadavere</b> sul campo per {C.CORPSE_TICKS} tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a>).
+<p>Negli altri casi resta un <b>cadavere</b> sul campo per {C.CORPSE_TICKS} tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>).
 Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle intorno:</p>
 <div class=formula>nutriente restituito = {fmt(C.DEATH_RECYCLE)} × raggio² / 20 × (energia rimasta / energia iniziale del cadavere)</div>
 
@@ -373,8 +376,11 @@ grande, la inghiotte:</p>
 energia del pasto    = (energia preda + {fmt(C.PREY_BIOMASS)} × raggio_preda²) × {fmt(C.PREDATION_EFFICIENCY)}</div>
 <h3>Intelligenza di branco</h3>
 <ol class=steps>
-<li><b>Radio</b>: un carnivoro che vede una preda la segnala a tutti i carnivori entro {C.COMM_RADIUS} pixel.</li>
-<li><b>Convergenza</b>: un carnivoro che non vede prede si dirige verso quella segnalata dal compagno più vicino. Così il branco si raduna intorno alla stessa preda arrivando da direzioni diverse.</li>
+<li><b>Richiamo</b>: un carnivoro che vede una preda la segnala a tutti i carnivori entro {C.COMM_RADIUS} pixel.</li>
+<li><b>Passaparola</b>: chi riceve il richiamo lo ripete ai suoi vicini, fino a {C.CALL_HOPS} passaggi. Così il richiamo
+arriva fino a circa {C.COMM_RADIUS * (C.CALL_HOPS + 1)} pixel e raduna tutto il branco.</li>
+<li><b>Convergenza</b>: un carnivoro che non vede prede si dirige verso la preda del richiamo più diretto (meno passaggi)
+e del compagno più vicino. Così il branco si raduna intorno alla stessa preda arrivando da direzioni diverse.</li>
 <li><b>Prede più grandi in gruppo</b>: ogni alleato vicino aumenta del {fmt(C.PACK_SIZE_BONUS*100)}% la taglia di preda catturabile.</li>
 <li><b>Condivisione</b>: chi cattura la preda tiene il {fmt((1-C.PACK_SHARE)*100)}% del pasto e divide il {fmt(C.PACK_SHARE*100)}% tra i compagni in contatto radio.</li>
 </ol>
@@ -433,6 +439,24 @@ cannibali e la scheda del batterio selezionato dice "CANNIBALE" e se sta puntand
 sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il 3-5% dei carnivori), ma in
 8.000 tick hanno mangiato circa 460 carnivori: tengono a freno la popolazione dei carnivori senza sostituirla.</div>
 
+<h2 id="allarme">Allarme dei vegetariani</h2>
+<p>I vegetariani si difendono avvisandosi a vicenda.</p>
+<ol class=steps>
+<li><b>Avvistamento</b>: un vegetariano che vede un carnivoro entro 48 pixel dà l'allarme con forza 1 e sa dove si trova il carnivoro.</li>
+<li><b>Passaparola</b>: ogni vegetariano entro {C.ALARM_RADIUS} pixel da un compagno in allarme lo sente al
+{fmt(C.ALARM_RELAY*100)}% della forza, insieme alla posizione del carnivoro, e al tick dopo lo ripete a sua volta.
+L'allarme si propaga a ondate nella colonia, sempre più debole, finché scende sotto {fmt(C.ALARM_MIN)} e non viene più ripetuto.</li>
+<li><b>Spegnimento</b>: senza nuove notizie l'allarme cala del {fmt((1-C.ALARM_FADE)*100)}% a ogni tick.</li>
+<li><b>Fuga</b>: l'allarme entra nei sensi di pericolo del cervello: "pericolo qui" diventa almeno la forza dell'allarme,
+e "pericolo lato" indica da che parte sta il carnivoro. L'istinto fa scattare il batterio e girare dalla parte opposta;
+se il carnivoro è proprio davanti, gira deciso da un lato.</li>
+</ol>
+<p>Sulla mappa i vegetariani in allarme hanno un <b>alone giallo</b> che pulsa e guardano verso il pericolo; linee gialle
+tenui mostrano chi ha passato l'allarme a chi. Il pannello conta quanti vegetariani sono in allarme.</p>
+<div class=box><b>Cosa si osserva.</b> Nella stessa prova (stesso seme casuale, 7.000 tick) con l'allarme i vegetariani
+predati sono scesi da circa 1.035 a 760 e i vegetariani vivi sono saliti da circa 470 a 665, mentre i carnivori sono
+scesi da circa 790 a 550.</div>
+
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti
 (attivazione tanh) → 3 uscite.</p>
@@ -454,7 +478,7 @@ sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
-<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a>.</li>
+<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
 {fmt(C.BODY_SCALE)} volte il suo raggio (è un bastoncello). Quando due batteri si toccano vengono separati del tutto
 e perdono la velocità diretta uno contro l'altro. Se è un carnivoro che tocca una preda che può mangiare, la inghiotte.</li>
