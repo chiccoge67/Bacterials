@@ -4,3 +4,6 @@ __pycache__/
 .DS_Store
 salvataggi/
 esportazioni/
+# versione C++: file compilati
+cpp/build/
+cpp/bacterials

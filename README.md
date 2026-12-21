@@ -11,6 +11,9 @@ pip install -r requirements.txt
 python main.py
 ```
 
+**Versione C++** (cartella [`cpp/`](cpp/README.md)): stesse regole, stesso disegno e
+stessi comandi, circa 20 volte più veloce. `cd cpp && ./compila.sh && ./bacterials`
+
 ## Comandi
 
 | Tasto / mouse | Azione |
@@ -88,6 +91,7 @@ I segui un batterio con il suo diario · U suoni ·
 - `world.py` — terreno, popolazione, interazioni, statistiche
 - `render.py` — grafica e pannello
 - `main.py` — finestra e comandi
+- `cpp/` — la versione C++ con SDL2 (vedi `cpp/README.md`)
 
 ## Manuale
 

@@ -22,6 +22,9 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Versione C++ con SDL2 nella cartella cpp/: stesse regole, stesso disegno e stessi comandi, circa 20 "
+                   "volte più veloce. Le regole si cambiano in cpp/parametri.txt senza ricompilare. Le regole non sono "
+                   "cambiate e la versione Python resta."),
     ("2026-12-22", "Terzo blocco: l'elenco delle migliorie arriva a 200 (zolfo e chemiolitotrofi, riciclo di azoto e ferro, "
                    "uccidi il vincitore, spegnitori di quorum, beta-lattamasi, notti fredde, vento di stagione, rete "
                    "alimentare...). Le migliorie sono raggruppate per argomento."),
@@ -303,7 +306,7 @@ def genera():
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BACTERIALS – Manuale</title><style>{CSS}</style></head><body>
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato {oggi}</div>
-<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
+<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
@@ -354,6 +357,23 @@ python main.py</div>
 <tr><td><kbd>U</kbd></td><td>Suoni accesi / spenti</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
+
+<h2 id="cpp">Versione C++ (più veloce)</h2>
+<p>Nella cartella <code>cpp/</code> c'è la stessa simulazione riscritta in C++ con SDL2: stesse regole, stesso disegno e
+stessi comandi di questo manuale. Con la popolazione piena un tick costa circa 8 millesimi di secondo invece di
+150–175: è circa <b>20 volte più veloce</b>.</p>
+<div class=formula>cd cpp
+./compila.sh
+./bacterials</div>
+<ul><li>Sul Mac serve <a href="https://brew.sh" style="color:var(--blue)">Homebrew</a>: la prima volta lo script installa da solo quello che manca
+(cmake, sdl2, sdl2_ttf).</li>
+<li><b>Cambiare le regole:</b> si modifica <code>cpp/parametri.txt</code> e si riavvia, senza ricompilare. I nomi sono gli
+stessi della tabella <a href="#parametri" style="color:var(--blue)">Tutti i parametri</a>. Una riga sbagliata viene segnalata e ignorata.</li>
+<li><b>Senza finestra:</b> <code>./bacterials --veloce 20000 --seme 3</code>.</li>
+<li><b>Salvataggi:</b> questa versione usa file suoi (<code>.bct</code>, campioni <code>.bcc</code>) nella cartella
+<code>cpp/{C.SAVE_DIR}/</code>; quelli della versione Python non si possono caricare.</li>
+<li><b>Seme:</b> lo stesso numero dà una partita diversa da quella in Python, ma con le stesse regole.</li></ul>
+<img src="docs/screenshot_cpp.png" alt="Schermata della versione C++">
 
 <h2 id="campo">Campo, vista e minimappa</h2>
 <p>Il campo di gioco è <b>{C.WORLD_W}×{C.WORLD_H}</b> pixel virtuali. Sullo schermo se ne vede una porzione:
