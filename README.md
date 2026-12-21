@@ -1,0 +1,45 @@
+# BACTERIALS
+
+Simulazione in Python + pygame di una colonia di batteri. Ogni batterio ha un
+piccolo **cervello neurale** (AI) e un **genoma** che muta a ogni divisione: la
+selezione naturale fa emergere da sola i tratti più adatti all'ambiente.
+
+## Avvio
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+## Comandi
+
+| Tasto / mouse | Azione |
+|---|---|
+| SPAZIO | pausa / riprendi |
+| N | un passo alla volta (in pausa) |
+| + / - | velocità di simulazione |
+| Click sinistro | aggiunge cibo, oppure seleziona un batterio |
+| Click destro | aggiunge un nuovo batterio |
+| F | mostra / nasconde i nutrienti |
+| S | mostra i raggi di percezione |
+| R | ricomincia |
+| ESC / Q | esci |
+
+## Regole attuali (tutte in `config.py`)
+
+- **Cibo**: il terreno è una griglia di nutrienti che ricresce (crescita logistica) e si diffonde.
+- **Mangiare**: ogni tick il batterio preleva nutrienti dalla cella in cui si trova (più è grande, più mangia) e li trasforma in energia secondo il gene *efficienza*.
+- **Metabolismo**: costo fisso ∝ area, costo di movimento ∝ velocità², costo dei sensori, e un costo per i geni "di lusso" (velocità, efficienza).
+- **Muoversi**: il cervello riceve 8 sensi (cibo qui / davanti / sinistra / destra, energia, affollamento, taglia, bias) e decide rotazione e spinta.
+- **Crescere**: con energia in eccesso il raggio aumenta fino alla *taglia di divisione*.
+- **Moltiplicarsi**: scissione binaria in due figlie con metà energia e metà area; ogni figlia eredita il genoma con mutazioni casuali (geni + pesi del cervello).
+- **Morire**: per fame (energia a zero) o vecchiaia (gene *età massima*). Il corpo torna nel terreno come nutriente.
+
+## File
+
+- `config.py` — tutte le regole e i parametri
+- `genome.py` — geni, cervello neurale, mutazioni
+- `bacterium.py` — comportamento del singolo batterio
+- `world.py` — terreno, popolazione, interazioni, statistiche
+- `render.py` — grafica e pannello
+- `main.py` — finestra e comandi
