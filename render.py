@@ -17,6 +17,8 @@ CARN_COLOR = (235, 60, 50)
 SCAV_COLOR = (150, 30, 50)
 CANN_BORDER = (255, 215, 60)
 CORPSE_COLOR = (150, 140, 125)
+POND_COLOR = (22, 48, 100)
+POND_EDGE = (70, 125, 200)
 VEG_COLOR = (110, 200, 255)
 
 # Tinte dei vegetariani: tutto lo spettro TRANNE i rossi/arancio/rosa,
@@ -108,6 +110,9 @@ class Renderer:
         scr = self.screen
         scr.blit(self._mini_food, r.topleft)
         sx, sy = r.w / C.WORLD_W, r.h / C.WORLD_H
+        for px, py, pr in world.ponds:
+            pygame.draw.circle(scr, POND_COLOR, (r.x + int(px * sx), r.y + int(py * sy)),
+                               max(1, int(pr * sx)))
         for b in world.bacteria:
             col = ((CANN_BORDER if b.cannibal else SCAV_COLOR if b.scavenger else CARN_COLOR)
                    if b.predator else VEG_COLOR)
@@ -206,7 +211,7 @@ class Renderer:
         lc, ls = math.cos(look), math.sin(look)
         er = max(1.5, r * 0.36)                 # raggio dell'occhio
         pr = max(1.0, er * 0.5)                 # raggio della pupilla
-        blink = (world.tick + b.id * 37) % 240 < 6
+        blink = (world.tick + b.id * 37) % 240 < 6 or b.dormant   # in letargo dorme
         for side in (-1, 1):
             ex = px + ch * r * 0.75 - sh * side * r * 0.42
             ey = py + sh * r * 0.75 + ch * side * r * 0.42
@@ -244,6 +249,16 @@ class Renderer:
 
         def S(x, y):
             return (x - cx) * z, (y - cy) * z
+
+        # POZZE D'ACQUA: dischi azzurri con un bordo più chiaro
+        for px_, py_, pr_ in world.ponds:
+            if not (x0 - pr_ < px_ < x1 + pr_ and y0 - pr_ < py_ < y1 + pr_):
+                continue
+            sx_, sy_ = S(px_, py_)
+            rr = max(1, int(pr_ * z))
+            pygame.draw.circle(scr, POND_COLOR, (int(sx_), int(sy_)), rr)
+            if rr > 4:
+                pygame.draw.circle(scr, POND_EDGE, (int(sx_), int(sy_)), rr, max(1, int(3 * z)))
 
         # CADAVERI: grigi, rimpiccioliscono man mano che vengono mangiati e
         # sbiadiscono man mano che si decompongono
@@ -364,13 +379,13 @@ class Renderer:
         y = self._text(f"    pred {s['predatori']} · sapr {s['saprofagi']} · cann {s['cannibali']}",
                        x, y, CARN_COLOR)
         y = self._text(f"Cibo totale:   {s['cibo']:.0f}", x, y, FOOD_COLOR)
-        y = self._text(f"Nascite:       {s['nascite']}", x, y)
-        y = self._text(f"Morti fame/età/pred: {s['morti_fame']}/{s['morti_vecchiaia']}"
-                       f"/{s['morti_predati']}", x, y)
+        y = self._text(f"Nascite:       {s['nascite']}   gen max {s.get('gen_max', 0)}", x, y)
+        y = self._text(f"Acqua: assetati {s['assetati']}  letargo {s['letargo']}", x, y, POND_EDGE)
+        y = self._text(f"Morti fame {s['morti_fame']}  età {s['morti_vecchiaia']}", x, y)
+        y = self._text(f"      pred {s['morti_predati']}  sete {s['morti_sete']}", x, y)
         y = self._text(f"Cadaveri:      {s['cadaveri']} (mangiati {s['cadaveri_mangiati']})",
                        x, y, CORPSE_COLOR)
         if s["popolazione"]:
-            y = self._text(f"Generazione max: {s['gen_max']}", x, y)
             y = self._text(f"Energia media:   {s['energia_media']:.1f}", x, y)
             y += 6
             y = self._text("Geni medi:", x, y, DIM)
@@ -392,15 +407,17 @@ class Renderer:
             title = f"#{b.id} {kind}" + ("" if b.alive else f" (morto: {b.cause})")
             y = self._text(title, x, y, (255, 255, 255))
             y = self._text(f" gen {b.generation}  età {b.age}/{b.lifespan:.0f}", x, y)
-            y = self._text(f" energia {b.energy:.1f}/{b.max_energy:.0f}", x, y)
+            y = self._text(f" energia {b.energy:.1f}/{b.max_energy:.0f}  acqua {b.water*100:.0f}%", x, y)
             y = self._text(f" raggio {b.radius:.1f}/{g['division_size']:.1f}", x, y)
             y = self._text(f" vel {g['max_speed']:.2f} perc {g['sense_radius']:.0f}"
                            f" eff {g['efficiency']:.2f}", x, y)
             y = self._text(f" AI rot {b.last_turn:+.1f} spinta {b.last_thrust:.1f}"
                            f" scatto {b.last_sprint:.1f}", x, y)
-            mode = ("FERMO (recupera)" if b.resting else
+            mode = (f"LETARGO {b.dormant}/{C.DORMANCY_TICKS}" if b.dormant else
+                    "BEVE" if b.drinking and b.water < 0.99 else
+                    "FERMO (recupera)" if b.resting else
                     "SCATTO" if b.last_sprint > 0.6 else "in movimento")
-            y = self._text(f" {mode} consumo {b.metabolism():.2f}", x, y)
+            y = self._text(f" {mode}" + ("" if b.dormant else f" consumo {b.metabolism():.2f}"), x, y)
             if b.predator:
                 state = ("mangia un cadavere" if getattr(b.target, "corpse", False) else
                          "punta un carnivoro" if b.target is not None and b.target.predator else

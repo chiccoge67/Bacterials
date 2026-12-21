@@ -34,13 +34,16 @@ Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la 
 
 ## Regole attuali (tutte in `config.py`)
 
-- **Cibo**: esiste solo nelle oasi, il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
+- **Cibo**: esiste solo nelle oasi (60, raggruppate in 5 zone fertili), il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
 - **Mangiare**: ogni tick il batterio preleva nutrienti dalla cella in cui si trova (più è grande, più mangia) e li trasforma in energia secondo il gene *efficienza*.
 - **Metabolismo**: costo fisso ∝ area, costo di movimento ∝ velocità², costo dei sensori, e un costo per i geni "di lusso" (velocità, efficienza).
 - **Muoversi**: il cervello riceve 10 sensi e decide rotazione, spinta e scatto. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.
+- **Acqua**: pozze vicino alle oasi. La riserva d'acqua cala sempre; con sete il batterio va alla pozza più vicina a bere; a riserva vuota si disidrata e può morire di sete.
+- **Vista**: i vegetariani vedono a 30 px, i carnivori a 100 px. L'allarme dei vegetariani si passa entro 260 px, il doppio del richiamo dei carnivori.
+- **Riposo e letargo**: un vegetariano fermo non consuma e si ricarica; sotto il 10% di energia si ferma da solo; a energia zero va in letargo per 1000 tick e poi si risveglia ricaricato invece di morire.
 - **Crescere**: con energia in eccesso il raggio aumenta fino alla *taglia di divisione*.
 - **Moltiplicarsi**: scissione binaria in due figlie con metà energia e metà area; ogni figlia eredita il genoma con mutazioni casuali (geni + pesi del cervello).
-- **Morire**: per fame (energia a zero), vecchiaia (gene *età massima*) o predazione. Chi muore di fame o vecchiaia lascia un cadavere per 500 tick, cibo per i carnivori saprofagi; poi si decompone in nutrienti.
+- **Morire**: per fame (solo carnivori), sete, vecchiaia (gene *età massima*) o predazione. Chi muore di fame o vecchiaia lascia un cadavere per 500 tick, cibo per i carnivori saprofagi; poi si decompone in nutrienti.
 - **Dieta dei carnivori**: il gene *dieta* li specializza in predatori (rosso vivo) o saprofagi (rosso scuro).
 - **Cannibali**: quando le prede scarseggiano alcuni carnivori mutano in cannibali (bordo giallo), che mangiano anche altri carnivori ma preferiscono sempre i vegetariani.
 - **Allarme e richiamo**: un vegetariano che vede un carnivoro dà l'allarme, che passa di compagno in compagno e fa fuggire tutti; un carnivoro che vede una preda richiama il branco, e il richiamo viene ripetuto dai compagni.

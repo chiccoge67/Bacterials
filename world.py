@@ -10,7 +10,7 @@ from bacterium import Bacterium
 from genome import think_all
 
 FOOD_AREA = (C.FOOD_CELL / 10.0) ** 2  # una cella contiene FOOD_AREA "unità 10×10" di nutriente
-HASH_CELL = 48  # lato delle celle per la ricerca dei vicini (= portata della vista dei predatori)
+HASH_CELL = 50  # lato delle celle per la ricerca dei vicini
 
 
 class Oasis:
@@ -73,7 +73,7 @@ class Corpse:
 
 
 class World:
-    VIEW = HASH_CELL  # portata della vista ravvicinata dei predatori
+    VIEW = C.CARN_VIEW  # portata della vista dei carnivori
     def __init__(self):
         self.gw = C.WORLD_W // C.FOOD_CELL
         self.gh = C.WORLD_H // C.FOOD_CELL
@@ -86,10 +86,36 @@ class World:
         self.food = np.zeros((self.gw, self.gh), dtype=np.float32)
         self.oases = []
         self.oases_dried = 0
-        # la prima oasi è al centro, dove nasce la colonia
+        # ZONE di oasi: la prima al centro, dove nasce la colonia
+        self.clusters = [(C.WORLD_W / 2, C.WORLD_H / 2)]
+        m = C.CLUSTER_RADIUS * 0.8
+        for _ in range(2000):
+            if len(self.clusters) >= C.OASIS_CLUSTERS:
+                break
+            x, y = random.uniform(m, C.WORLD_W - m), random.uniform(m, C.WORLD_H - m)
+            if all(math.hypot(x - cx, y - cy) > 1.6 * C.CLUSTER_RADIUS for cx, cy in self.clusters):
+                self.clusters.append((x, y))
+        # la prima oasi è al centro della prima zona
         self._new_oasis(C.WORLD_W / 2, C.WORLD_H / 2, fill=1.0, radius=C.OASIS_RADIUS[1])
+        k = 0
         while len(self.oases) < C.OASIS_COUNT:
-            self._new_oasis(fill=random.uniform(*C.OASIS_START_FILL))
+            self._new_oasis(fill=random.uniform(*C.OASIS_START_FILL),
+                            cluster=self.clusters[k % len(self.clusters)])
+            k += 1
+        # POZZE D'ACQUA, al bordo di alcune oasi di ogni zona
+        self.ponds = []
+        for c in self.clusters:
+            near = [o for o in self.oases if math.hypot(o.x - c[0], o.y - c[1]) < C.CLUSTER_RADIUS * 1.2]
+            for n in range(C.PONDS_PER_CLUSTER):
+                # la prima pozza è accanto alla prima oasi, dove nasce la colonia
+                o = self.oases[0] if (not self.ponds) else random.choice(near)
+                pr = random.uniform(*C.POND_RADIUS)
+                a = random.uniform(0, 2 * math.pi)
+                d = o.r + pr * 0.4
+                px = min(max(o.x + math.cos(a) * d, pr), C.WORLD_W - pr)
+                py = min(max(o.y + math.sin(a) * d, pr), C.WORLD_H - pr)
+                self.ponds.append((px, py, pr))
+        self.pond_arr = np.array(self.ponds)
         self.smell_w = C.WORLD_W // C.FOOD_SMELL_CELL
         self.smell_h = C.WORLD_H // C.FOOD_SMELL_CELL
         self._update_food_smell()
@@ -107,7 +133,7 @@ class World:
         self.tick = 0
         self.carnivores = []
         self.births = 0
-        self.deaths = {"fame": 0, "vecchiaia": 0, "predato": 0}
+        self.deaths = {"fame": 0, "vecchiaia": 0, "predato": 0, "sete": 0}
         self.predators_born = 0
         self.history = deque(maxlen=C.HISTORY_LEN)  # (popolazione, cibo totale, predatori)
         self.prey_scent = np.zeros((self.sw, self.sh))
@@ -173,22 +199,24 @@ class World:
         self.food_dirty = True
 
     # --- oasi ---------------------------------------------------------------
-    def _new_oasis(self, x=None, y=None, fill=0.0, radius=None, near=None):
-        """Crea un'oasi. Senza posizione ne sceglie una a caso che non si
-        sovrapponga troppo alle altre; con `near` nasce a una distanza
-        OASIS_JUMP da quel punto (un'area diversa ma raggiungibile)."""
+    def _new_oasis(self, x=None, y=None, fill=0.0, radius=None, near=None, cluster=None):
+        """Crea un'oasi dentro una ZONA (cluster). Con `near` (un'oasi seccata)
+        nasce nella zona più vicina a quel punto, ma ad almeno OASIS_JUMP[0]
+        pixel da esso: un'area diversa ma nella stessa zona."""
         r = radius or random.uniform(*C.OASIS_RADIUS)
         if x is None:
-            for _ in range(300):
-                if near:
-                    a, d = random.uniform(0, 2 * math.pi), random.uniform(*C.OASIS_JUMP)
-                    x = min(max(near[0] + math.cos(a) * d, r), C.WORLD_W - r)
-                    y = min(max(near[1] + math.sin(a) * d, r), C.WORLD_H - r)
-                else:
-                    x = random.uniform(r, C.WORLD_W - r)
-                    y = random.uniform(r, C.WORLD_H - r)
-                if all(math.hypot(x - o.x, y - o.y) > C.OASIS_SPACING * (r + o.r)
-                       for o in self.oases):
+            if cluster is None:
+                ref = near or (C.WORLD_W / 2, C.WORLD_H / 2)
+                cluster = min(self.clusters, key=lambda c: math.hypot(c[0] - ref[0], c[1] - ref[1]))
+            for tries in range(400):
+                a = random.uniform(0, 2 * math.pi)
+                d = C.CLUSTER_RADIUS * math.sqrt(random.random())
+                x = min(max(cluster[0] + math.cos(a) * d, r), C.WORLD_W - r)
+                y = min(max(cluster[1] + math.sin(a) * d, r), C.WORLD_H - r)
+                if near and math.hypot(x - near[0], y - near[1]) < C.OASIS_JUMP[0] and tries < 300:
+                    continue
+                spacing = C.OASIS_SPACING if tries < 300 else 0.3
+                if all(math.hypot(x - o.x, y - o.y) > spacing * (r + o.r) for o in self.oases):
                     break
         self.oases.append(Oasis(self, x, y, r, fill))
 
@@ -239,6 +267,23 @@ class World:
         norm = np.sqrt(gx * gx + gy * gy) + 1e-9
         self.smell_dx, self.smell_dy = gx / norm, gy / norm
 
+    # --- acqua ----------------------------------------------------------------
+    def in_pond(self, x, y):
+        for px, py, pr in self.ponds:
+            dx, dy = px - x, py - y
+            if dx * dx + dy * dy < pr * pr:
+                return True
+        return False
+
+    def water_dir(self, x, y):
+        """Direzione (unitaria) verso la pozza d'acqua più vicina."""
+        p = self.pond_arr
+        d2 = (p[:, 0] - x) ** 2 + (p[:, 1] - y) ** 2
+        k = int(d2.argmin())
+        dx, dy = p[k, 0] - x, p[k, 1] - y
+        n = math.hypot(dx, dy) + 1e-9
+        return dx / n, dy / n
+
     def smell_dir(self, x, y):
         """Direzione (unitaria) verso il cibo più "profumato"."""
         i = min(max(int(x // C.FOOD_SMELL_CELL), 0), self.smell_w - 1)
@@ -253,9 +298,9 @@ class World:
         for b in self.bacteria:
             b.neighbors = 0
             b.target = None
-            b.target_d2 = HASH_CELL * HASH_CELL
-            b.alt, b.alt_d2 = None, HASH_CELL * HASH_CELL   # carnivoro più vicino (per i cannibali)
-            b.threat, b.threat_d2 = None, HASH_CELL * HASH_CELL  # carnivoro visto (per i vegetariani)
+            b.target_d2 = C.CARN_VIEW ** 2
+            b.alt, b.alt_d2 = None, C.CARN_VIEW ** 2   # carnivoro più vicino (per i cannibali)
+            b.threat, b.threat_d2 = None, C.VEG_VIEW ** 2  # carnivoro visto (per i vegetariani)
             b.alarm_from = None
             b.pack = 0
             b.bumped = False
@@ -264,6 +309,23 @@ class World:
         for c in self.corpses:
             if c.alive:
                 self._corpse_grid[(int(c.x // HASH_CELL), int(c.y // HASH_CELL))].append(c)
+        # VISTA DEI CARNIVORI: guardano più lontano (CARN_VIEW), quindi più celle
+        reach = int(math.ceil(C.CARN_VIEW / HASH_CELL))
+        for a in self.bacteria:
+            if not a.predator:
+                continue
+            gx, gy = int(a.x // HASH_CELL), int(a.y // HASH_CELL)
+            for dx in range(-reach, reach + 1):
+                for dy in range(-reach, reach + 1):
+                    for b in grid.get((gx + dx, gy + dy), ()):
+                        if b is a:
+                            continue
+                        d2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
+                        if not b.predator:
+                            if d2 < a.target_d2:
+                                a.target, a.target_d2 = b, d2   # preda più vicina
+                        elif a.cannibal and d2 < a.alt_d2:
+                            a.alt, a.alt_d2 = b, d2             # carnivoro più vicino
         for (gx, gy), cell in grid.items():
             near = []
             for dx in (-1, 0, 1):
@@ -279,10 +341,6 @@ class World:
                         a.neighbors += 1
                     if d2 < C.AVOID_RADIUS ** 2:
                         a.crowd.append(b)
-                    if a.predator and not b.predator and d2 < a.target_d2:
-                        a.target, a.target_d2 = b, d2   # preda più vicina
-                    elif a.cannibal and b.predator and d2 < a.alt_d2:
-                        a.alt, a.alt_d2 = b, d2         # carnivoro più vicino
                     if not a.predator and b.predator and d2 < a.threat_d2:
                         a.threat, a.threat_d2 = b, d2   # un vegetariano vede un carnivoro
                     if a.predator and b.predator and d2 < C.PACK_RADIUS ** 2:
@@ -360,15 +418,16 @@ class World:
             if a.cannibal and a.target is None and a.alt is not None and a.alt.alive:
                 a.target, a.target_d2 = a.alt, a.alt_d2
             gx, gy = int(a.x // HASH_CELL), int(a.y // HASH_CELL)
-            best, best_d2 = None, HASH_CELL * HASH_CELL
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
+            best, best_d2 = None, C.CARN_VIEW ** 2
+            reach = int(math.ceil(C.CARN_VIEW / HASH_CELL))
+            for dx in range(-reach, reach + 1):
+                for dy in range(-reach, reach + 1):
                     for c in self._corpse_grid.get((gx + dx, gy + dy), ()):
                         if not c.alive:
                             continue
                         d2 = (c.x - a.x) ** 2 + (c.y - a.y) ** 2
-                        reach = (a.radius + c.radius) * C.BODY_SCALE
-                        if d2 < reach * reach:
+                        touch = (a.radius + c.radius) * C.BODY_SCALE
+                        if d2 < touch * touch:
                             a.scavenge(c)          # mangia il cadavere
                         if d2 < best_d2:
                             best, best_d2 = c, d2
@@ -421,10 +480,10 @@ class World:
                             c.shared, c.informer, c.hops = t, s, hops
 
     def _vegetarian_alarm(self):
-        """ALLARME DEI VEGETARIANI. Chi vede un carnivoro (entro la vista) dà
+        """ALLARME DEI VEGETARIANI. Chi vede un carnivoro (entro VEG_VIEW) dà
         l'allarme; i compagni entro ALARM_RADIUS lo ricevono un po' più debole e
-        lo ripetono al tick dopo: l'allarme si propaga a ondate nella colonia.
-        Ogni allarmato sa da che parte sta il pericolo e fugge dalla parte opposta."""
+        lo ripetono al tick dopo, fino a ALARM_HOPS passaggi: l'allarme si
+        propaga a ondate. Ogni allarmato sa da che parte sta il pericolo."""
         R = C.ALARM_RADIUS
         r2 = R * R
         grid = defaultdict(list)
@@ -432,23 +491,24 @@ class World:
             if v.predator:
                 continue
             if v.threat is not None:
-                v.alarm, v.alarm_x, v.alarm_y = 1.0, v.threat.x, v.threat.y
+                v.alarm, v.alarm_x, v.alarm_y, v.alarm_hops = 1.0, v.threat.x, v.threat.y, 0
             else:
                 v.alarm *= C.ALARM_FADE      # l'allarme si spegne piano piano
-            if v.alarm >= C.ALARM_MIN:
-                grid[(int(v.x // R), int(v.y // R))].append((v, v.alarm, v.alarm_x, v.alarm_y))
+            if v.alarm >= C.ALARM_MIN and v.alarm_hops < C.ALARM_HOPS + 1:
+                grid[(int(v.x // R), int(v.y // R))].append(v)
         for v in self.bacteria:
             if v.predator or v.threat is not None:
                 continue
             gx, gy = int(v.x // R), int(v.y // R)
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
-                    for s, a, ax, ay in grid.get((gx + dx, gy + dy), ()):
-                        if s is v:
+                    for s in grid.get((gx + dx, gy + dy), ()):
+                        if s is v or s.alarm_hops >= C.ALARM_HOPS + 1:
                             continue
-                        heard = a * C.ALARM_RELAY
+                        heard = s.alarm * C.ALARM_RELAY
                         if heard > v.alarm and (s.x - v.x) ** 2 + (s.y - v.y) ** 2 < r2:
-                            v.alarm, v.alarm_x, v.alarm_y = heard, ax, ay
+                            v.alarm, v.alarm_x, v.alarm_y = heard, s.alarm_x, s.alarm_y
+                            v.alarm_hops = s.alarm_hops + 1
                             v.alarm_from = s
 
     def _meal(self, hunter, gain):
@@ -561,6 +621,9 @@ class World:
              "saprofagi": sum(1 for b in self.bacteria if b.scavenger),
              "cannibali": sum(1 for b in self.bacteria if b.cannibal),
              "in_allarme": sum(1 for b in self.bacteria if not b.predator and b.alarm >= C.ALARM_MIN),
+             "assetati": sum(1 for b in self.bacteria if b.water < C.WATER_SEEK),
+             "letargo": sum(1 for b in self.bacteria if b.dormant),
+             "morti_sete": self.deaths.get("sete", 0),
              "carnivori_mangiati": self.cannibalized,
              "cadaveri": len(self.corpses),
              "cadaveri_mangiati": self.corpses_eaten,

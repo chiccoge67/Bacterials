@@ -20,7 +20,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato 2026-12-21</div>
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
-<a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
+<a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
@@ -74,8 +74,10 @@ mantenere la simulazione fluida c'è un tetto di sicurezza di 1500 batteri (oltr
 1 (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo verde</b>: più è grande e
 luminoso, più nutriente contiene.</p>
 <h3>Oasi e deserti</h3>
-<p>Il cibo esiste solo nelle <b>oasi</b>: 120 zone circolari con raggio da 500 a
-1300 pixel, più ricche al centro e più povere ai bordi. Tutto il resto è <b>deserto</b>: lì il cibo
+<p>Il cibo esiste solo nelle <b>oasi</b>: 60 zone circolari con raggio da 500 a
+1300 pixel, più ricche al centro e più povere ai bordi. Le oasi non sono sparse a caso: sono
+<b>raggruppate</b> in 5 zone fertili, ognuna un disco di raggio 4000 pixel (la prima al
+centro del campo). Tra una zona e l'altra c'è deserto aperto, e anche un'oasi che si secca rinasce dentro la sua zona. Tutto il resto è <b>deserto</b>: lì il cibo
 non c'è e non cresce mai. All'inizio le oasi sono piene tra il 50% e il
 100%; la colonia nasce in un'oasi piena al centro del campo.</p>
 <h3>Il cibo ricresce altrove</h3>
@@ -144,7 +146,20 @@ energia  += prelievo × 40 × efficienza</div>
 <p>Questi costi creano dei <b>compromessi</b>: un batterio veloce trova più cibo ma consuma di più; uno grande
 mangia di più ma costa di più tenerlo in vita.</p>
 
-<h2 id="scatto">Scatto e riposo</h2>
+<h2 id="acqua">Acqua e sete</h2>
+<p>In ogni zona fertile ci sono 6 <b>pozze d'acqua</b> (dischi blu, raggio da 150 a
+350 pixel), al bordo delle oasi. Le pozze sono fisse e non si esauriscono; si vedono anche sulla minimappa.</p>
+<ul><li>Ogni batterio ha una <b>riserva d'acqua</b> da 0 a 100%: nasce pieno e la figlia eredita la riserva della madre.</li>
+<li>La riserva cala di 0.02% per tick (una riserva piena dura 5000 tick).</li>
+<li>Dentro una pozza il batterio <b>beve</b>: +2% per tick.</li>
+<li>Sotto il 50% un vegetariano ha sete: va verso la pozza più vicina e, arrivato, si ferma a bere.
+Un carnivoro con sete finisce prima la caccia in corso, a meno che la riserva scenda sotto il 20%.</li>
+<li>Con la riserva a zero il batterio si disidrata: perde 0.4 energia per tick e, quando l'energia finisce,
+muore <b>di sete</b> (anche un vegetariano: il letargo non salva dalla sete).</li></ul>
+<div class=box><b>Cosa si osserva.</b> Le pozze diventano punti di passaggio obbligati: i vegetariani assetati ci si
+raccolgono, e i carnivori ci trovano prede. Nel pannello si contano gli assetati e i morti di sete.</div>
+
+<h2 id="scatto">Scatto, riposo e letargo</h2>
 <p>Il consumo di energia dipende dalla <b>velocità</b>: il costo del nuoto cresce con il <i>quadrato</i> della
 velocità, quindi andare al doppio della velocità costa quattro volte tanto. Il cervello sceglie a ogni tick
 come muoversi:</p>
@@ -156,11 +171,19 @@ scappare (o a inseguire), ma consuma molto di più. Si vede dalla coda che diven
 </ul>
 <p><b>Riposo.</b> Un batterio è fermo quando la sua velocità è sotto 0.12. Da fermo:</p>
 <ul>
-<li>il metabolismo di base scende al 35%;</li>
-<li>recupera 0.06 energia per tick, ma solo finché l'energia è sotto il 25% del massimo
-(una piccola riserva per ripartire, non abbastanza per crescere);</li>
+<li>sotto il 25% dell'energia massima si <b>ricarica</b> (una piccola riserva per ripartire, non
+abbastanza per crescere): un <b>vegetariano</b> fermo non consuma nulla e recupera il 0.05% dell'energia
+massima per tick (da zero al 25% servono circa 500 tick);
+un <b>carnivoro</b> recupera 0.06 energia per tick meno il suo metabolismo;</li>
+<li>sopra quella soglia il metabolismo di base scende al 35%;</li>
 <li>non cresce: per crescere e dividersi deve mangiare.</li>
 </ul>
+<p><b>Sfinimento.</b> Un vegetariano con meno del 10% di energia si ferma da solo a recuperare,
+qualunque cosa decida il cervello. Fugge comunque se vede lui stesso un carnivoro, ma non per un allarme passato dai compagni.</p>
+<p><b>Letargo.</b> Un vegetariano che arriva a energia zero non muore di fame: entra in <b>letargo</b>. Resta immobile
+con gli occhi chiusi per 1000 tick, senza consumare energia né acqua, poi si risveglia con il
+25% dell'energia massima. Durante il letargo invecchia e può essere mangiato. Il pannello
+conta i batteri in letargo; la scheda del batterio selezionato mostra a che punto è.</p>
 <div class=box><b>Il compromesso.</b> Fermarsi salva un batterio dalla fame, ma un vegetariano fermo è una preda
 facile. Un carnivoro affamato invece può fermarsi e aspettare: un agguato.</div>
 
@@ -179,7 +202,8 @@ generazione    = generazione madre + 1</div>
 <p>Ogni figlia riceve una copia del genoma e del cervello <b>con mutazioni</b>.</p>
 
 <h2 id="morte">Morte</h2>
-<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× 5 per i carnivori).</li>
+<ul><li><b>Fame</b>: l'energia scende a zero (solo i carnivori: un vegetariano va in <a href="#scatto">letargo</a>).</li>
+<li><b>Sete</b>: l'energia finisce mentre la riserva d'acqua è vuota.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× 5 per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
 <p>Negli altri casi resta un <b>cadavere</b> sul campo per 500 tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>).
 Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle intorno:</p>
@@ -227,7 +251,8 @@ da soli faticano a raggiungere un vegetariano.</li>
 <li><b>Solo prede</b>: non mangiano i nutrienti delle oasi; vivono solo dei batteri che catturano.</li>
 <li><b>Digestione</b>: dopo un pasto non possono cacciare per 60 tick.</li></ul>
 <h3>Caccia</h3>
-<p>Un carnivoro "vede" la preda più vicina entro 48 pixel e la punta. Se la tocca e la preda non è troppo
+<p>Un carnivoro ha una vista migliore dei vegetariani: "vede" la preda più vicina entro 100 pixel
+(un vegetariano vede solo a 30 pixel) e la punta. Se la tocca e la preda non è troppo
 grande, la inghiotte:</p>
 <div class=formula>taglia massima preda = raggio × (1.2 + 0.35 × alleati entro 40 px)
 energia del pasto    = (energia preda + 4 × raggio_preda²) × 0.8</div>
@@ -263,7 +288,7 @@ resa sui cadaveri   = 0.1 + 0.9 × dieta^2</div>
 <p>Con l'esponente 2 conviene specializzarsi: un carnivoro "a metà" rende poco in entrambe le cose.
 Chi ha dieta sotto 0.5 è contato come predatore (rosso vivo), gli altri come saprofagi (rosso scuro).</p>
 <h3>Come mangiano</h3>
-<ul><li>Ogni carnivoro guarda prede e cadaveri entro 48 pixel. Il <b>predatore</b> punta la preda (se non ce n'è, il cadavere);
+<ul><li>Ogni carnivoro guarda prede e cadaveri entro 100 pixel. Il <b>predatore</b> punta la preda (se non ce n'è, il cadavere);
 il <b>saprofago</b> punta il cadavere (se non ce n'è, la preda).</li>
 <li>Toccando un cadavere ne stacca 0.8 × raggio di energia per tick, moltiplicata per la resa sui cadaveri.
 Non serve la pausa di digestione.</li>
@@ -299,9 +324,11 @@ sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>
 <ol class=steps>
-<li><b>Avvistamento</b>: un vegetariano che vede un carnivoro entro 48 pixel dà l'allarme con forza 1 e sa dove si trova il carnivoro.</li>
-<li><b>Passaparola</b>: ogni vegetariano entro 110 pixel da un compagno in allarme lo sente al
-70% della forza, insieme alla posizione del carnivoro, e al tick dopo lo ripete a sua volta.
+<li><b>Avvistamento</b>: un vegetariano che vede un carnivoro entro 30 pixel (la sua vista è corta) dà l'allarme con forza 1 e sa dove si trova il carnivoro.</li>
+<li><b>Passaparola</b>: ogni vegetariano entro 260 pixel da un compagno in allarme (il doppio dei
+130 pixel del richiamo dei carnivori, con lo stesso numero massimo di passaggi, 2: l'allarme arriva
+quindi due volte più lontano) lo sente al
+80% della forza, insieme alla posizione del carnivoro, e al tick dopo lo ripete a sua volta.
 L'allarme si propaga a ondate nella colonia, sempre più debole, finché scende sotto 0.2 e non viene più ripetuto.</li>
 <li><b>Spegnimento</b>: senza nuove notizie l'allarme cala del 7% a ogni tick.</li>
 <li><b>Fuga</b>: l'allarme entra nei sensi di pericolo del cervello: "pericolo qui" diventa almeno la forza dell'allarme,
@@ -359,11 +386,11 @@ traffico defluisce invece di creare ingorghi.</li>
 
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>
-<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati.</li>
+<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
-<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: le tre uscite del cervello, se è fermo o in scatto, e quanta energia consuma per tick.</li></ul>
+<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: riserva d'acqua, le tre uscite del cervello, se è fermo, beve, è in letargo o in scatto, e quanta energia consuma per tick.</li></ul>
 
 <h2 id="parametri">Tutti i parametri</h2>
 <p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>
@@ -387,14 +414,16 @@ traffico defluisce invece di creare ingorghi.</li>
 <tr><td><code>FOOD_UPDATE_EVERY</code></td><td class=num>8</td><td>la ricrescita viene calcolata ogni N tick (per velocità)</td></tr>
 </table>
 <h3>Oasi e deserti</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>OASIS_COUNT</code></td><td class=num>120</td><td>numero di oasi presenti nel campo (costante)</td></tr>
+<tr><td><code>OASIS_COUNT</code></td><td class=num>60</td><td>numero di oasi presenti nel campo (costante)</td></tr>
+<tr><td><code>OASIS_CLUSTERS</code></td><td class=num>5</td><td>le oasi sono raggruppate in questo numero di zone</td></tr>
+<tr><td><code>CLUSTER_RADIUS</code></td><td class=num>4000</td><td>raggio di una zona di oasi (pixel)</td></tr>
 <tr><td><code>OASIS_RADIUS</code></td><td class=num>(500, 1300)</td><td>raggio minimo e massimo di un&#x27;oasi (pixel)</td></tr>
 <tr><td><code>OASIS_SPACING</code></td><td class=num>0.75</td><td>distanza minima tra centri = 0.75 × somma dei raggi (si toccano appena)</td></tr>
 <tr><td><code>OASIS_START_FILL</code></td><td class=num>(0.5, 1.0)</td><td>riempimento iniziale delle oasi (min, max)</td></tr>
 <tr><td><code>FOOD_REGROW_TOTAL</code></td><td class=num>30</td><td>cibo che ricresce in tutto il campo per tick (unità 10×10)</td></tr>
 <tr><td><code>OASIS_MATURE</code></td><td class=num>0.5</td><td>un&#x27;oasi nuova diventa &quot;matura&quot; quando è piena al 50%</td></tr>
 <tr><td><code>OASIS_DEPLETED</code></td><td class=num>0.1</td><td>un&#x27;oasi matura sotto il 10% si secca</td></tr>
-<tr><td><code>OASIS_JUMP</code></td><td class=num>(1500, 4000)</td><td>la nuova oasi nasce a questa distanza (min, max) da quella seccata</td></tr>
+<tr><td><code>OASIS_JUMP</code></td><td class=num>(1500, 4000)</td><td>la nuova oasi nasce nella stessa zona, ad almeno 1500 px da quella seccata</td></tr>
 <tr><td><code>FOOD_SMELL_CELL</code></td><td class=num>250</td><td>griglia del &quot;profumo&quot; delle oasi (chemiotassi a lunga distanza)</td></tr>
 <tr><td><code>FOOD_SMELL_RANGE</code></td><td class=num>600</td><td>oltre questa distanza il profumo di un&#x27;oasi si attenua col quadrato</td></tr>
 <tr><td><code>FOOD_CLICK_AMOUNT</code></td><td class=num>1</td><td>cibo aggiunto con il click sinistro</td></tr>
@@ -416,8 +445,10 @@ traffico defluisce invece di creare ingorghi.</li>
 <tr><td><code>SPRINT_BONUS</code></td><td class=num>0.8</td><td>con lo scatto al massimo la velocità aumenta dell&#x27;80% (e il costo ∝ velocità²)</td></tr>
 <tr><td><code>REST_SPEED</code></td><td class=num>0.12</td><td>sotto questa velocità il batterio è &quot;fermo&quot;</td></tr>
 <tr><td><code>REST_METABOLISM</code></td><td class=num>0.35</td><td>da fermo il metabolismo di base scende al 35%</td></tr>
-<tr><td><code>REST_RECOVERY</code></td><td class=num>0.06</td><td>energia recuperata per tick da fermo (riserve interne)...</td></tr>
+<tr><td><code>REST_RECOVERY</code></td><td class=num>0.06</td><td>carnivori: energia recuperata per tick da fermo (riserve interne)...</td></tr>
 <tr><td><code>REST_RECOVERY_CAP</code></td><td class=num>0.25</td><td>...ma solo fino al 25% dell&#x27;energia massima</td></tr>
+<tr><td><code>VEG_REST_GAIN</code></td><td class=num>0.0005</td><td></td></tr>
+<tr><td><code>EXHAUSTED</code></td><td class=num>0.1</td><td>sotto il 10% dell&#x27;energia un vegetariano è sfinito: si ferma</td></tr>
 </table>
 <h3>Crescita</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>GROWTH_RATE</code></td><td class=num>0.012</td><td>aumento di raggio per tick quando c&#x27;è energia in eccesso</td></tr>
@@ -483,11 +514,25 @@ traffico defluisce invece di creare ingorghi.</li>
 <tr><td><code>PACK_SIZE_BONUS</code></td><td class=num>0.35</td><td>ogni alleato vicino permette prede più grandi (+35% raggio)</td></tr>
 <tr><td><code>PACK_SHARE</code></td><td class=num>0.4</td><td>frazione del pasto divisa con i carnivori in contatto radio</td></tr>
 </table>
+<h3>Vista</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>VEG_VIEW</code></td><td class=num>30</td><td>i vegetariani vedono i carnivori solo entro 30 px (vista scarsa)</td></tr>
+<tr><td><code>CARN_VIEW</code></td><td class=num>100</td><td>i carnivori vedono prede, compagni e cadaveri entro 100 px (vista buona)</td></tr>
+</table>
 <h3>Allarme dei vegetariani</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>ALARM_RADIUS</code></td><td class=num>110</td><td>raggio entro cui un vegetariano sente l&#x27;allarme di un compagno</td></tr>
-<tr><td><code>ALARM_RELAY</code></td><td class=num>0.7</td><td>chi ripete l&#x27;allarme lo trasmette al 70% della forza</td></tr>
+<tr><td><code>ALARM_RADIUS</code></td><td class=num>260</td><td>raggio dell&#x27;allarme: il DOPPIO del richiamo dei carnivori (COMM_RADIUS)</td></tr>
+<tr><td><code>ALARM_HOPS</code></td><td class=num>2</td><td>l&#x27;allarme viene ripetuto fino a 2 volte (come il richiamo): portata totale doppia</td></tr>
+<tr><td><code>ALARM_RELAY</code></td><td class=num>0.8</td><td>chi ripete l&#x27;allarme lo trasmette all&#x27;80% della forza</td></tr>
 <tr><td><code>ALARM_FADE</code></td><td class=num>0.93</td><td>senza nuove notizie l&#x27;allarme si affievolisce del 7% per tick</td></tr>
 <tr><td><code>ALARM_MIN</code></td><td class=num>0.2</td><td>sotto questa forza l&#x27;allarme non viene più ripetuto</td></tr>
+</table>
+<h3>Acqua</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>PONDS_PER_CLUSTER</code></td><td class=num>6</td><td>pozze d&#x27;acqua per ogni zona di oasi</td></tr>
+<tr><td><code>POND_RADIUS</code></td><td class=num>(150, 350)</td><td>raggio di una pozza (min, max)</td></tr>
+<tr><td><code>WATER_LOSS</code></td><td class=num>0.0002</td><td>acqua persa per tick (una riserva piena dura 5000 tick)</td></tr>
+<tr><td><code>WATER_DRINK</code></td><td class=num>0.02</td><td>acqua bevuta per tick dentro una pozza</td></tr>
+<tr><td><code>WATER_SEEK</code></td><td class=num>0.5</td><td>sotto questa riserva un vegetariano va a cercare l&#x27;acqua</td></tr>
+<tr><td><code>WATER_URGENT</code></td><td class=num>0.2</td><td>sotto questa anche un carnivoro lascia la caccia per bere</td></tr>
+<tr><td><code>THIRST_DAMAGE</code></td><td class=num>0.4</td><td>energia persa per tick quando l&#x27;acqua è finita</td></tr>
 </table>
 <h3>Cervello (AI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>BRAIN_HIDDEN</code></td><td class=num>6</td><td></td></tr>
@@ -496,9 +541,15 @@ traffico defluisce invece di creare ingorghi.</li>
 <tr><td><code>HISTORY_LEN</code></td><td class=num>260</td><td>punti nel grafico storico</td></tr>
 <tr><td><code>HISTORY_EVERY</code></td><td class=num>15</td><td>un punto ogni N tick</td></tr>
 </table>
+<h3>LETARGO dei vegetariani</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>DORMANCY_TICKS</code></td><td class=num>1000</td><td></td></tr>
+<tr><td><code>DORMANCY_WAKE_ENERGY</code></td><td class=num>0.25</td><td>energia al risveglio (frazione dell&#x27;energia massima)</td></tr>
+</table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Intelligenza delle specie: i vegetariani che vedono un carnivoro danno l&#x27;allarme, che passa di compagno in compagno e li fa fuggire dalla parte opposta; il richiamo dei carnivori sulla preda viene ripetuto fino a 2 volte e raduna tutto il branco.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Riposo corretto: prima un vegetariano fermo consumava più di quanto recuperava e non si ricaricava mai (bug). Ora da fermo non consuma e recupera il 0.05% dell&#x27;energia massima per tick; sotto il 10% si ferma da solo. Letargo: un vegetariano senza energia non muore, resta immobile 1000 tick e poi si risveglia ricaricato.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Oasi dimezzate (60) e raggruppate in 5 zone; vista dei vegetariani 30 px e dei carnivori 100 px; l&#x27;allarme dei vegetariani passa tra compagni entro 260 px, il doppio del richiamo dei carnivori (130 px). Acqua: pozze vicino alle oasi, riserva d&#x27;acqua, sete e morte per disidratazione.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Intelligenza delle specie: i vegetariani che vedono un carnivoro danno l&#x27;allarme, che passa di compagno in compagno e li fa fuggire dalla parte opposta; il richiamo dei carnivori sulla preda viene ripetuto fino a 2 volte e raduna tutto il branco.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Cannibali: quando i carnivori sono in difficoltà (poche prede intorno) alcune figlie mutano in cannibali, che mangiano anche gli altri carnivori ma danno sempre la priorità alle prede vegetariane. I carnivori sentono l&#x27;odore dei cannibali come pericolo.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Cadaveri: restano sul campo per CORPSE_TICKS tick con la loro energia e sono cibo per i carnivori; poi si decompongono in nutrienti. Nuovo gene dieta: i carnivori si specializzano in predatori (rosso vivo) o saprofagi (rosso scuro). Dopo un urto il batterio sceglie la direzione più libera invece di una casuale, così il traffico defluisce.</td></tr>
 <tr><td class=num>2026-12-21</td><td>I carnivori non mangiano più i nutrienti delle oasi: vivono solo di prede (scelta di Chicco per evitare che dominassero la colonia).</td></tr>

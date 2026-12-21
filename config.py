@@ -32,14 +32,16 @@ FOOD_UPDATE_EVERY = 8     # la ricrescita viene calcolata ogni N tick (per veloc
 # Il cibo mangiato NON ricresce dove è stato mangiato: ricresce in un'altra oasi,
 # quella dove ci sono meno batteri. Un'oasi svuotata si secca e diventa deserto,
 # e al suo posto ne nasce una nuova in un punto lontano del campo.
-OASIS_COUNT = 120         # numero di oasi presenti nel campo (costante)
+OASIS_COUNT = 60          # numero di oasi presenti nel campo (costante)
+OASIS_CLUSTERS = 5        # le oasi sono raggruppate in questo numero di zone
+CLUSTER_RADIUS = 4000     # raggio di una zona di oasi (pixel)
 OASIS_RADIUS = (500, 1300) # raggio minimo e massimo di un'oasi (pixel)
 OASIS_SPACING = 0.75      # distanza minima tra centri = 0.75 × somma dei raggi (si toccano appena)
 OASIS_START_FILL = (0.5, 1.0)  # riempimento iniziale delle oasi (min, max)
 FOOD_REGROW_TOTAL = 30.0  # cibo che ricresce in tutto il campo per tick (unità 10×10)
 OASIS_MATURE = 0.5        # un'oasi nuova diventa "matura" quando è piena al 50%
 OASIS_DEPLETED = 0.1      # un'oasi matura sotto il 10% si secca
-OASIS_JUMP = (1500, 4000) # la nuova oasi nasce a questa distanza (min, max) da quella seccata
+OASIS_JUMP = (1500, 4000) # la nuova oasi nasce nella stessa zona, ad almeno 1500 px da quella seccata
 FOOD_SMELL_CELL = 250     # griglia del "profumo" delle oasi (chemiotassi a lunga distanza)
 FOOD_SMELL_RANGE = 600    # oltre questa distanza il profumo di un'oasi si attenua col quadrato
 FOOD_CLICK_AMOUNT = 1.0   # cibo aggiunto con il click sinistro
@@ -61,8 +63,14 @@ SENSE_COST = 0.0004       # costo di mantenere i sensori (∝ raggio di percezio
 SPRINT_BONUS = 0.8        # con lo scatto al massimo la velocità aumenta dell'80% (e il costo ∝ velocità²)
 REST_SPEED = 0.12         # sotto questa velocità il batterio è "fermo"
 REST_METABOLISM = 0.35    # da fermo il metabolismo di base scende al 35%
-REST_RECOVERY = 0.06      # energia recuperata per tick da fermo (riserve interne)...
+REST_RECOVERY = 0.06      # carnivori: energia recuperata per tick da fermo (riserve interne)...
 REST_RECOVERY_CAP = 0.25  # ...ma solo fino al 25% dell'energia massima
+# Vegetariani: da fermi (sotto il 25%) il metabolismo è coperto dalle riserve
+# e in più recuperano questa frazione dell'energia massima per tick
+# (da 0 al 25% servono 0.25 / 0.0005 = 500 tick).
+VEG_REST_GAIN = 0.0005
+EXHAUSTED = 0.10          # sotto il 10% dell'energia un vegetariano è sfinito: si ferma
+                          # a recuperare (fugge solo se vede lui stesso un carnivoro)
 
 # --- Crescita -----------------------------------------------------------------
 GROWTH_RATE = 0.012       # aumento di raggio per tick quando c'è energia in eccesso
@@ -145,11 +153,27 @@ PACK_RADIUS = 40                  # alleati entro questa distanza contano come "
 PACK_SIZE_BONUS = 0.35            # ogni alleato vicino permette prede più grandi (+35% raggio)
 PACK_SHARE = 0.4                  # frazione del pasto divisa con i carnivori in contatto radio
 
+# --- Vista ----------------------------------------------------------------------
+VEG_VIEW = 30             # i vegetariani vedono i carnivori solo entro 30 px (vista scarsa)
+CARN_VIEW = 100           # i carnivori vedono prede, compagni e cadaveri entro 100 px (vista buona)
+
 # --- Allarme dei vegetariani -----------------------------------------------------
-ALARM_RADIUS = 110        # raggio entro cui un vegetariano sente l'allarme di un compagno
-ALARM_RELAY = 0.7         # chi ripete l'allarme lo trasmette al 70% della forza
+ALARM_RADIUS = 2 * COMM_RADIUS  # raggio dell'allarme: il DOPPIO del richiamo dei carnivori (COMM_RADIUS)
+ALARM_HOPS = CALL_HOPS     # l'allarme viene ripetuto fino a 2 volte (come il richiamo): portata totale doppia
+ALARM_RELAY = 0.8         # chi ripete l'allarme lo trasmette all'80% della forza
 ALARM_FADE = 0.93         # senza nuove notizie l'allarme si affievolisce del 7% per tick
 ALARM_MIN = 0.2           # sotto questa forza l'allarme non viene più ripetuto
+
+# --- Acqua --------------------------------------------------------------------------
+# Pozze d'acqua vicino alle oasi. Ogni batterio ha una riserva d'acqua che cala
+# a ogni tick; nelle pozze beve. Senz'acqua perde energia e muore di sete.
+PONDS_PER_CLUSTER = 6     # pozze d'acqua per ogni zona di oasi
+POND_RADIUS = (150, 350)  # raggio di una pozza (min, max)
+WATER_LOSS = 0.0002       # acqua persa per tick (una riserva piena dura 5000 tick)
+WATER_DRINK = 0.02        # acqua bevuta per tick dentro una pozza
+WATER_SEEK = 0.5          # sotto questa riserva un vegetariano va a cercare l'acqua
+WATER_URGENT = 0.2        # sotto questa anche un carnivoro lascia la caccia per bere
+THIRST_DAMAGE = 0.4       # energia persa per tick quando l'acqua è finita
 
 # --- Cervello (AI) ------------------------------------------------------------
 # Piccola rete neurale: ingressi -> strato nascosto -> uscite (rotazione, spinta)
@@ -158,3 +182,10 @@ BRAIN_HIDDEN = 6
 # --- Grafico popolazione ------------------------------------------------------
 HISTORY_LEN = 260         # punti nel grafico storico
 HISTORY_EVERY = 15        # un punto ogni N tick
+
+# --- LETARGO dei vegetariani ------------------------------------------------
+# Un vegetariano rimasto senza energia non muore di fame: si ferma in letargo.
+# Se resta immobile per DORMANCY_TICKS tick si ricarica e riparte. Nel letargo
+# non consuma né energia né acqua, ma può essere mangiato e invecchia.
+DORMANCY_TICKS = 1000
+DORMANCY_WAKE_ENERGY = 0.25   # energia al risveglio (frazione dell'energia massima)

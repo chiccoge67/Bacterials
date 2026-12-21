@@ -42,6 +42,10 @@ class Bacterium:
         self.alarm = 0.0           # forza dell'allarme ricevuto/dato (0..1)
         self.alarm_x = self.alarm_y = 0.0   # dove sta il pericolo
         self.alarm_from = None     # chi ha passato l'allarme
+        self.alarm_hops = 0        # passaggi dell'allarme ricevuto
+        self.water = 1.0           # riserva d'acqua (0..1): si beve nelle pozze
+        self.drinking = False
+        self.dormant = 0           # tick di letargo trascorsi (0 = sveglio)
         self.shared = None         # preda segnalata da un compagno (carnivori)
         self.informer = None
         self.hops = 0              # passaggi del richiamo ricevuto
@@ -141,6 +145,27 @@ class Bacterium:
                 if t is self.target:
                     here = near ** 4
 
+        # SETE: con poca acqua il batterio va alla pozza più vicina e beve.
+        # Un vegetariano ci va appena la riserva scende sotto WATER_SEEK; un
+        # carnivoro preferisce finire la caccia, a meno che la sete sia urgente.
+        thirsty = self.water < C.WATER_SEEK
+        if self.predator and thirsty:
+            busy = ((self.target is not None and self.target.alive) or
+                    (self.shared is not None and self.shared.alive))
+            thirsty = self.water < C.WATER_URGENT or not busy
+        if thirsty:
+            if self.drinking:
+                # dentro la pozza: si ferma e beve
+                here, ahead, left, right = 1.0, 0.0, 0.0, 0.0
+            else:
+                wx, wy = world.water_dir(self.x, self.y)
+                rel = math.atan2(wy, wx) - self.heading
+                rel = (rel + math.pi) % (2 * math.pi) - math.pi
+                here = 0.0
+                ahead = 0.5 * max(0.0, math.cos(rel))
+                left = 0.5 * max(0.0, -math.sin(rel)) * 2
+                right = 0.5 * max(0.0, math.sin(rel)) * 2
+
         return [
             here,
             ahead,
@@ -164,8 +189,27 @@ class Bacterium:
         if self.digest > 0:
             self.digest -= 1
 
+        if self.dormant:
+            # LETARGO: immobile, non consuma; dopo DORMANCY_TICKS si ricarica
+            self.vx = self.vy = 0.0
+            self.resting = True
+            self.last_turn = self.last_thrust = self.last_sprint = 0.0
+            self.dormant += 1
+            if self.dormant > C.DORMANCY_TICKS:
+                self.dormant = 0
+                self.energy = C.DORMANCY_WAKE_ENERGY * self.max_energy
+            if self.age > self.lifespan:
+                self.die("vecchiaia")
+            return
+
         # 1) PENSARE: il cervello decide rotazione e spinta
         turn, thrust, sprint = decision
+        if (not self.predator and self.energy < C.EXHAUSTED * self.max_energy
+                and self.threat is None):
+            # SFINITO: un vegetariano senza forze si ferma a recuperare;
+            # fugge solo se vede lui stesso il carnivoro (non per un allarme
+            # passato dai compagni)
+            thrust, sprint = 0.0, 0.0
         self.last_turn, self.last_thrust, self.last_sprint = turn, thrust, sprint
 
         # 2) MUOVERSI (con un po' di moto browniano)
@@ -190,10 +234,16 @@ class Bacterium:
 
         # 4) CONSUMARE energia (metabolismo)
         self.resting = (self.vx * self.vx + self.vy * self.vy) < C.REST_SPEED ** 2
-        self.energy -= self.metabolism()
-        # RIPOSO: da fermo recupera energia (fino a una piccola riserva)
-        if self.resting and self.energy < C.REST_RECOVERY_CAP * self.max_energy:
-            self.energy += C.REST_RECOVERY
+        cap = C.REST_RECOVERY_CAP * self.max_energy
+        if self.resting and self.energy < cap:
+            # RIPOSO: da fermo recupera energia (fino a una piccola riserva)
+            if self.predator:
+                self.energy += C.REST_RECOVERY - self.metabolism()
+            else:
+                # il vegetariano fermo non consuma e si ricarica
+                self.energy += C.VEG_REST_GAIN * self.max_energy
+        else:
+            self.energy -= self.metabolism()
 
         # 5) CRESCERE se c'è energia in eccesso
         if (self.energy > C.GROWTH_MIN_ENERGY and self.radius < g["division_size"]
@@ -202,9 +252,25 @@ class Bacterium:
             self.energy -= C.GROWTH_RATE * C.GROWTH_ENERGY_COST
         self.energy = min(self.energy, self.max_energy)
 
-        # 6) MORIRE
+        # 6) BERE: l'acqua cala sempre; dentro una pozza si beve
+        self.water -= C.WATER_LOSS
+        self.drinking = world.in_pond(self.x, self.y)
+        if self.drinking:
+            self.water = min(1.0, self.water + C.WATER_DRINK)
+        if self.water <= 0:
+            self.water = 0.0
+            self.energy -= C.THIRST_DAMAGE    # disidratazione
+
+        # 7) MORIRE
         if self.energy <= 0:
-            self.die("fame")
+            if self.water <= 0:
+                self.die("sete")
+            elif not self.predator:
+                # un vegetariano senza energia va in LETARGO invece di morire
+                self.energy = 0.0
+                self.dormant = 1
+            else:
+                self.die("fame")
         elif self.age > self.lifespan:
             self.die("vecchiaia")
 
@@ -292,6 +358,7 @@ class Bacterium:
                           radius=radius, generation=self.generation + 1,
                           heading=self.heading + (0 if sign > 0 else math.pi))
             d.cooldown = C.DIVISION_COOLDOWN
+            d.water = self.water
             daughters.append(d)
         self.alive = False
         self.cause = "divisione"

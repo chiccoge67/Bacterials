@@ -19,6 +19,14 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", f"Riposo corretto: prima un vegetariano fermo consumava più di quanto recuperava e non si ricaricava "
+                   f"mai (bug). Ora da fermo non consuma e recupera il {C.VEG_REST_GAIN*100:g}% dell'energia massima per "
+                   f"tick; sotto il {C.EXHAUSTED*100:g}% si ferma da solo. Letargo: un vegetariano senza energia non "
+                   f"muore, resta immobile {C.DORMANCY_TICKS} tick e poi si risveglia ricaricato."),
+    ("2026-12-21", f"Oasi dimezzate ({C.OASIS_COUNT}) e raggruppate in {C.OASIS_CLUSTERS} zone; vista dei vegetariani "
+                   f"{C.VEG_VIEW} px e dei carnivori {C.CARN_VIEW} px; l'allarme dei vegetariani passa tra compagni entro "
+                   f"{C.ALARM_RADIUS} px, il doppio del richiamo dei carnivori ({C.COMM_RADIUS} px). Acqua: pozze vicino "
+                   "alle oasi, riserva d'acqua, sete e morte per disidratazione."),
     ("2026-12-21", "Intelligenza delle specie: i vegetariani che vedono un carnivoro danno l'allarme, che passa di "
                    "compagno in compagno e li fa fuggire dalla parte opposta; il richiamo dei carnivori sulla preda "
                    f"viene ripetuto fino a {C.CALL_HOPS} volte e raduna tutto il branco."),
@@ -171,7 +179,7 @@ def genera():
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato {oggi}</div>
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
-<a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
+<a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
@@ -226,7 +234,9 @@ mantenere la simulazione fluida c'è un tetto di sicurezza di {C.MAX_BACTERIA} b
 luminoso, più nutriente contiene.</p>
 <h3>Oasi e deserti</h3>
 <p>Il cibo esiste solo nelle <b>oasi</b>: {C.OASIS_COUNT} zone circolari con raggio da {C.OASIS_RADIUS[0]} a
-{C.OASIS_RADIUS[1]} pixel, più ricche al centro e più povere ai bordi. Tutto il resto è <b>deserto</b>: lì il cibo
+{C.OASIS_RADIUS[1]} pixel, più ricche al centro e più povere ai bordi. Le oasi non sono sparse a caso: sono
+<b>raggruppate</b> in {C.OASIS_CLUSTERS} zone fertili, ognuna un disco di raggio {C.CLUSTER_RADIUS} pixel (la prima al
+centro del campo). Tra una zona e l'altra c'è deserto aperto, e anche un'oasi che si secca rinasce dentro la sua zona. Tutto il resto è <b>deserto</b>: lì il cibo
 non c'è e non cresce mai. All'inizio le oasi sono piene tra il {fmt(C.OASIS_START_FILL[0]*100)}% e il
 {fmt(C.OASIS_START_FILL[1]*100)}%; la colonia nasce in un'oasi piena al centro del campo.</p>
 <h3>Il cibo ricresce altrove</h3>
@@ -295,7 +305,20 @@ energia  += prelievo × {fmt(C.FOOD_TO_ENERGY)} × efficienza</div>
 <p>Questi costi creano dei <b>compromessi</b>: un batterio veloce trova più cibo ma consuma di più; uno grande
 mangia di più ma costa di più tenerlo in vita.</p>
 
-<h2 id="scatto">Scatto e riposo</h2>
+<h2 id="acqua">Acqua e sete</h2>
+<p>In ogni zona fertile ci sono {C.PONDS_PER_CLUSTER} <b>pozze d'acqua</b> (dischi blu, raggio da {C.POND_RADIUS[0]} a
+{C.POND_RADIUS[1]} pixel), al bordo delle oasi. Le pozze sono fisse e non si esauriscono; si vedono anche sulla minimappa.</p>
+<ul><li>Ogni batterio ha una <b>riserva d'acqua</b> da 0 a 100%: nasce pieno e la figlia eredita la riserva della madre.</li>
+<li>La riserva cala di {fmt(C.WATER_LOSS*100)}% per tick (una riserva piena dura {round(1/C.WATER_LOSS)} tick).</li>
+<li>Dentro una pozza il batterio <b>beve</b>: +{fmt(C.WATER_DRINK*100)}% per tick.</li>
+<li>Sotto il {fmt(C.WATER_SEEK*100)}% un vegetariano ha sete: va verso la pozza più vicina e, arrivato, si ferma a bere.
+Un carnivoro con sete finisce prima la caccia in corso, a meno che la riserva scenda sotto il {fmt(C.WATER_URGENT*100)}%.</li>
+<li>Con la riserva a zero il batterio si disidrata: perde {fmt(C.THIRST_DAMAGE)} energia per tick e, quando l'energia finisce,
+muore <b>di sete</b> (anche un vegetariano: il letargo non salva dalla sete).</li></ul>
+<div class=box><b>Cosa si osserva.</b> Le pozze diventano punti di passaggio obbligati: i vegetariani assetati ci si
+raccolgono, e i carnivori ci trovano prede. Nel pannello si contano gli assetati e i morti di sete.</div>
+
+<h2 id="scatto">Scatto, riposo e letargo</h2>
 <p>Il consumo di energia dipende dalla <b>velocità</b>: il costo del nuoto cresce con il <i>quadrato</i> della
 velocità, quindi andare al doppio della velocità costa quattro volte tanto. Il cervello sceglie a ogni tick
 come muoversi:</p>
@@ -307,11 +330,19 @@ scappare (o a inseguire), ma consuma molto di più. Si vede dalla coda che diven
 </ul>
 <p><b>Riposo.</b> Un batterio è fermo quando la sua velocità è sotto {fmt(C.REST_SPEED)}. Da fermo:</p>
 <ul>
-<li>il metabolismo di base scende al {fmt(C.REST_METABOLISM*100)}%;</li>
-<li>recupera {fmt(C.REST_RECOVERY)} energia per tick, ma solo finché l'energia è sotto il {fmt(C.REST_RECOVERY_CAP*100)}% del massimo
-(una piccola riserva per ripartire, non abbastanza per crescere);</li>
+<li>sotto il {fmt(C.REST_RECOVERY_CAP*100)}% dell'energia massima si <b>ricarica</b> (una piccola riserva per ripartire, non
+abbastanza per crescere): un <b>vegetariano</b> fermo non consuma nulla e recupera il {fmt(C.VEG_REST_GAIN*100)}% dell'energia
+massima per tick (da zero al {fmt(C.REST_RECOVERY_CAP*100)}% servono circa {round(C.REST_RECOVERY_CAP/C.VEG_REST_GAIN)} tick);
+un <b>carnivoro</b> recupera {fmt(C.REST_RECOVERY)} energia per tick meno il suo metabolismo;</li>
+<li>sopra quella soglia il metabolismo di base scende al {fmt(C.REST_METABOLISM*100)}%;</li>
 <li>non cresce: per crescere e dividersi deve mangiare.</li>
 </ul>
+<p><b>Sfinimento.</b> Un vegetariano con meno del {fmt(C.EXHAUSTED*100)}% di energia si ferma da solo a recuperare,
+qualunque cosa decida il cervello. Fugge comunque se vede lui stesso un carnivoro, ma non per un allarme passato dai compagni.</p>
+<p><b>Letargo.</b> Un vegetariano che arriva a energia zero non muore di fame: entra in <b>letargo</b>. Resta immobile
+con gli occhi chiusi per {C.DORMANCY_TICKS} tick, senza consumare energia né acqua, poi si risveglia con il
+{fmt(C.DORMANCY_WAKE_ENERGY*100)}% dell'energia massima. Durante il letargo invecchia e può essere mangiato. Il pannello
+conta i batteri in letargo; la scheda del batterio selezionato mostra a che punto è.</p>
 <div class=box><b>Il compromesso.</b> Fermarsi salva un batterio dalla fame, ma un vegetariano fermo è una preda
 facile. Un carnivoro affamato invece può fermarsi e aspettare: un agguato.</div>
 
@@ -330,7 +361,8 @@ generazione    = generazione madre + 1</div>
 <p>Ogni figlia riceve una copia del genoma e del cervello <b>con mutazioni</b>.</p>
 
 <h2 id="morte">Morte</h2>
-<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} per i carnivori).</li>
+<ul><li><b>Fame</b>: l'energia scende a zero (solo i carnivori: un vegetariano va in <a href="#scatto">letargo</a>).</li>
+<li><b>Sete</b>: l'energia finisce mentre la riserva d'acqua è vuota.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
 <p>Negli altri casi resta un <b>cadavere</b> sul campo per {C.CORPSE_TICKS} tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>).
 Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle intorno:</p>
@@ -370,7 +402,8 @@ da soli faticano a raggiungere un vegetariano.</li>
 <li><b>Solo prede</b>: non mangiano i nutrienti delle oasi; vivono solo dei batteri che catturano.</li>
 <li><b>Digestione</b>: dopo un pasto non possono cacciare per {C.CARNIVORE_DIGEST} tick.</li></ul>
 <h3>Caccia</h3>
-<p>Un carnivoro "vede" la preda più vicina entro 48 pixel e la punta. Se la tocca e la preda non è troppo
+<p>Un carnivoro ha una vista migliore dei vegetariani: "vede" la preda più vicina entro {C.CARN_VIEW} pixel
+(un vegetariano vede solo a {C.VEG_VIEW} pixel) e la punta. Se la tocca e la preda non è troppo
 grande, la inghiotte:</p>
 <div class=formula>taglia massima preda = raggio × ({fmt(C.PREY_SIZE_RATIO)} + {fmt(C.PACK_SIZE_BONUS)} × alleati entro {C.PACK_RADIUS} px)
 energia del pasto    = (energia preda + {fmt(C.PREY_BIOMASS)} × raggio_preda²) × {fmt(C.PREDATION_EFFICIENCY)}</div>
@@ -406,7 +439,7 @@ resa sui cadaveri   = {fmt(C.DIET_MIN_SKILL)} + {fmt(1-C.DIET_MIN_SKILL)} × die
 <p>Con l'esponente {fmt(C.DIET_EXPONENT)} conviene specializzarsi: un carnivoro "a metà" rende poco in entrambe le cose.
 Chi ha dieta sotto {fmt(C.DIET_SPLIT)} è contato come predatore (rosso vivo), gli altri come saprofagi (rosso scuro).</p>
 <h3>Come mangiano</h3>
-<ul><li>Ogni carnivoro guarda prede e cadaveri entro 48 pixel. Il <b>predatore</b> punta la preda (se non ce n'è, il cadavere);
+<ul><li>Ogni carnivoro guarda prede e cadaveri entro {C.CARN_VIEW} pixel. Il <b>predatore</b> punta la preda (se non ce n'è, il cadavere);
 il <b>saprofago</b> punta il cadavere (se non ce n'è, la preda).</li>
 <li>Toccando un cadavere ne stacca {fmt(C.SCAVENGE_RATE)} × raggio di energia per tick, moltiplicata per la resa sui cadaveri.
 Non serve la pausa di digestione.</li>
@@ -442,8 +475,10 @@ sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>
 <ol class=steps>
-<li><b>Avvistamento</b>: un vegetariano che vede un carnivoro entro 48 pixel dà l'allarme con forza 1 e sa dove si trova il carnivoro.</li>
-<li><b>Passaparola</b>: ogni vegetariano entro {C.ALARM_RADIUS} pixel da un compagno in allarme lo sente al
+<li><b>Avvistamento</b>: un vegetariano che vede un carnivoro entro {C.VEG_VIEW} pixel (la sua vista è corta) dà l'allarme con forza 1 e sa dove si trova il carnivoro.</li>
+<li><b>Passaparola</b>: ogni vegetariano entro {C.ALARM_RADIUS} pixel da un compagno in allarme (il doppio dei
+{C.COMM_RADIUS} pixel del richiamo dei carnivori, con lo stesso numero massimo di passaggi, {C.ALARM_HOPS}: l'allarme arriva
+quindi due volte più lontano) lo sente al
 {fmt(C.ALARM_RELAY*100)}% della forza, insieme alla posizione del carnivoro, e al tick dopo lo ripete a sua volta.
 L'allarme si propaga a ondate nella colonia, sempre più debole, finché scende sotto {fmt(C.ALARM_MIN)} e non viene più ripetuto.</li>
 <li><b>Spegnimento</b>: senza nuove notizie l'allarme cala del {fmt((1-C.ALARM_FADE)*100)}% a ogni tick.</li>
@@ -491,11 +526,11 @@ traffico defluisce invece di creare ingorghi.</li>
 
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>
-<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati.</li>
+<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
-<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: le tre uscite del cervello, se è fermo o in scatto, e quanta energia consuma per tick.</li></ul>
+<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: riserva d'acqua, le tre uscite del cervello, se è fermo, beve, è in letargo o in scatto, e quanta energia consuma per tick.</li></ul>
 
 <h2 id="parametri">Tutti i parametri</h2>
 <p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>
