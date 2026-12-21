@@ -49,6 +49,13 @@ class Bacterium:
     playing = False                # GIOCO: giovane che si allena vicino a un adulto parente
     taste = (1.0, 1.0, 1.0)        # CIBI: quanto ha imparato che rende ogni tipo di cibo
     pref = (1.0, 1.0, 1.0)         # preferenza (taste normalizzato)
+    colony = 0                     # COLONIE: a quale colonia appartiene
+    mate = None                    # INCROCI: genoma ricevuto da un'altra colonia (plasmide)
+    hybrid = False                 # nato da un incrocio tra colonie
+    river_in = None                # FIUMI: dove è entrato in acqua
+    drowning = 0.0                 # energia persa per tick nell'acqua
+    crossed = 0                    # fiumi attraversati
+    river_skill = 0.0              # abilità di nuoto imparata attraversando (passa alle figlie)
 
     def __init__(self, x, y, genome=None, energy=C.START_ENERGY,
                  radius=C.MIN_RADIUS, generation=0, heading=None):
@@ -167,7 +174,8 @@ class Bacterium:
 
     def is_kin(self, other):
         """PARENTELA: stessa specie e colore (marcatore genetico) molto simile."""
-        if other.species != self.species or other.predator != self.predator:
+        if (other.species != self.species or other.predator != self.predator
+                or other.colony != self.colony):
             return False
         dh = abs(self.genome["hue"] - other.genome["hue"])
         return min(dh, 1.0 - dh) < C.KIN_HUE
@@ -205,7 +213,12 @@ class Bacterium:
                         ("smell", C.SMELL_COST)):
             if g[name] >= C.SENSE_MIN:
                 cost += k * g[name]
-        return cost + C.ENZYME_COST * (g["protease"] + g["lipase"])
+        cost += C.ENZYME_COST * (g["protease"] + g["lipase"])
+        cost += C.SWIM_COST * g["swim"]              # FIUMI: flagelli da nuotatore
+        cost += C.HUNTER_COST * g["hunter"]          # armi contro i protozoi
+        if not self.predator:            # COLONIE: produrre batteriocine costa
+            cost += C.BACTERIOCIN_COST * g["bacteriocin"]
+        return cost
 
     def lead(self, t, own_speed):
         """MODELLO DEGLI ALTRI: dove sarà `t` quando lo raggiungo? Mira davanti
@@ -559,6 +572,10 @@ class Bacterium:
             if world.wall_at(self.x, self.y):
                 world.unstick(self)
 
+        # FIUMI: la corrente trascina, chi non sa nuotare si sfinisce
+        if world.has_rivers:
+            self._river(world)
+
         # 3) MANGIARE
         # (i predatori mangiano male i nutrienti: vivono soprattutto di prede,
         #  vedi World._predation)
@@ -609,11 +626,12 @@ class Bacterium:
             self.radius += C.GROWTH_RATE
             self.energy -= C.GROWTH_RATE * C.GROWTH_ENERGY_COST
         self.energy = min(self.energy, self.max_energy)
+        self.energy -= self.drowning
 
         # 6) BERE: l'acqua cala sempre; dentro una pozza si beve
         self.water -= C.WATER_LOSS * world.water_mult
         was = self.drinking
-        self.drinking = world.in_pond(self.x, self.y)
+        self.drinking = world.in_pond(self.x, self.y) or self.river_in is not None
         if self.drinking and not was and self.water < 0.6:
             self.log(world.tick, "arriva a una pozza e beve")
         if self.drinking:
@@ -628,6 +646,8 @@ class Bacterium:
         if self.energy <= 0:
             if self.water <= 0:
                 self.die("sete")
+            elif self.drowning > 0:
+                self.die("annegato")         # sfinito nell'acqua: annega
             elif not self.predator:
                 # un vegetariano senza energia va in LETARGO invece di morire;
                 # se intorno non c'è proprio cibo può diventare SPORA
@@ -645,6 +665,37 @@ class Bacterium:
                 self.die("fame")
         elif self.age > self.lifespan:
             self.die("vecchiaia")
+
+    def swim_power(self):
+        """Nuoto effettivo: il gene più quello che ha imparato (o ereditato
+        come cultura) attraversando i fiumi."""
+        return min(1.0, self.genome["swim"] + C.RIVER_LEARN * self.river_skill)
+
+    def _river(self, world):
+        if world.river_at(self.x, self.y):
+            sw = self.swim_power()
+            fx, fy = world.flow_at(self.x, self.y)
+            drift = C.RIVER_FLOW * (1.0 - sw) * world.move_scale
+            self.x += fx * drift
+            self.y += fy * drift
+            self._walls()
+            self.drowning = C.RIVER_COST * (1.0 - sw) ** 2
+            if self.river_in is None:
+                self.river_in = (self.x, self.y, fx, fy)
+                self.log(world.tick, "entra nel fiume" + (" e nuota" if sw >= C.SWIM_SAFE else
+                                                          ": la corrente lo trascina"))
+        else:
+            if self.river_in is not None:
+                # uscito: se si è spostato di traverso alla corrente più di
+                # mezzo fiume, ha attraversato
+                ex, ey, fx, fy = self.river_in
+                if abs((self.x - ex) * -fy + (self.y - ey) * fx) > C.RIVER_WIDTH * 0.7:
+                    self.crossed += 1
+                    self.river_skill = min(1.0, self.river_skill + C.RIVER_SKILL_GAIN)
+                    world.river_crossings += 1
+                    self.log(world.tick, "attraversa il fiume!")
+                self.river_in = None
+            self.drowning = 0.0
 
     def _walls(self):
         r = self.radius
@@ -791,6 +842,8 @@ class Bacterium:
             d.team = self.team
             d.cells = self.cells                  # la memoria lunga passa alle figlie
             d.taste, d.pref = self.taste, self.pref   # i gusti imparati passano alle figlie
+            d.colony = self.colony
+            d.river_skill = self.river_skill * C.CULTURE_KEEP   # chi sa nuotare lo insegna alle figlie
             daughters.append(d)
         self.alive = False
         self.cause = "divisione"

@@ -8,6 +8,8 @@ import numpy as np
 import config as C
 from bacterium import Bacterium
 from environment import Environment, SpeciesTree, HGT_GENES
+from colonies import Colonies
+from predators import Protozoa
 from genome import think_all
 import genome as genome_mod
 
@@ -106,6 +108,18 @@ class World:
                 setattr(self, k, v)
         if not hasattr(self, "food_kind"):
             self.food_kind = np.zeros_like(self.food, dtype=np.int8)
+        if not hasattr(self, "river"):
+            self.river = np.zeros((self.gw, self.gh), dtype=bool)
+            self.flow = np.zeros((2, self.gw, self.gh), dtype=np.float32)
+            self.river_lines, self.river_cells, self.has_rivers = [], (np.zeros(0, int),) * 2, False
+            self.river_crossings, self.drowned_count = 0, 0
+        if not hasattr(self, "protozoa"):
+            self.protozoa = Protozoa(self)
+        if not hasattr(self, "colonies"):
+            # salvataggio di prima delle colonie: tutti in un'unica colonia
+            self.colonies = Colonies(self)
+            self.colonies.found(0.55, "raccoglitrice").total = len(self.bacteria)
+            self.homes = [(C.WORLD_W / 2, C.WORLD_H / 2)]
 
     def reset(self):
         # Il campo è deserto, tranne le oasi
@@ -125,6 +139,21 @@ class World:
         # la prima oasi è al centro della prima zona
         # (di zuccheri: i fondatori non hanno ancora gli enzimi)
         self._new_oasis(C.WORLD_W / 2, C.WORLD_H / 2, fill=1.0, radius=C.OASIS_RADIUS[1], kind=0)
+        # COLONIE: ogni colonia fondatrice ha la sua oasi di zuccheri in una zona diversa
+        # COLONY_PER_CLUSTER colonie per zona, intorno al centro della zona (dove
+        # c'è un'oasi contesa): così le colonie della stessa zona si incontrano
+        self.homes = []
+        P = C.COLONY_PER_CLUSTER
+        for k in range(C.COLONIES_START):
+            cx, cy = self.clusters[(k // P) % len(self.clusters)]
+            if k % P == 0:
+                a0 = random.uniform(0, 2 * math.pi)
+            ang = a0 + math.radians(C.COLONY_HOME_ANGLES[k % P])
+            x = min(max(cx + math.cos(ang) * C.COLONY_HOME_DIST, 600), C.WORLD_W - 600)
+            y = min(max(cy + math.sin(ang) * C.COLONY_HOME_DIST, 600), C.WORLD_H - 600)
+            self._new_oasis(x, y, fill=1.0, radius=C.OASIS_RADIUS[1], kind=0)
+            self.homes.append((x, y))
+        home_oases = list(self.oases)
         k = 0
         while len(self.oases) < C.OASIS_COUNT:
             self._new_oasis(fill=random.uniform(*C.OASIS_START_FILL),
@@ -132,11 +161,12 @@ class World:
             k += 1
         # POZZE D'ACQUA, al bordo di alcune oasi di ogni zona
         self.ponds = []
-        for c in self.clusters:
+        for ci_, c in enumerate(self.clusters):
             near = [o for o in self.oases if math.hypot(o.x - c[0], o.y - c[1]) < C.CLUSTER_RADIUS * 1.2]
+            homes_here = [o for o in home_oases if math.hypot(o.x - c[0], o.y - c[1]) < C.CLUSTER_RADIUS * 1.2]
             for n in range(C.PONDS_PER_CLUSTER):
-                # la prima pozza è accanto alla prima oasi, dove nasce la colonia
-                o = self.oases[0] if (not self.ponds) else random.choice(near)
+                # la prima pozza è accanto all'oasi dove nasce la colonia
+                o = homes_here[n] if n < len(homes_here) else random.choice(near)
                 pr = random.uniform(*C.POND_RADIUS)
                 a = random.uniform(0, 2 * math.pi)
                 d = o.r + pr * 0.4
@@ -151,12 +181,38 @@ class World:
         self.move_scale = getattr(self, "move_scale", C.MOVE_SCALE)
         self.food_dirty = True     # il cibo è cambiato fuori dalla ricrescita (click)
         self.bacteria = []
-        cx, cy = C.WORLD_W / 2, C.WORLD_H / 2
-        for _ in range(C.START_BACTERIA):
-            a, d = random.uniform(0, 2 * math.pi), random.uniform(0, 120)
-            self.bacteria.append(Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d))
+        self.colonies = Colonies(self)
+        self.protozoa = Protozoa(self)       # PREDATORI ESTERNI
+        # le specialità più rare (cacciatrici di protozoi, nuotatrici) ci sono sempre
+        specs = [x for x in C.SPECIALTIES if x not in C.SPECIALTIES_ALWAYS]
+        random.shuffle(specs)
+        specs = list(C.SPECIALTIES_ALWAYS) + specs
+        specs = specs[:max(len(self.homes), 1)]
+        random.shuffle(specs)
+        if "nuotatrice" in specs:
+            # la colonia nuotatrice nasce sulla riva del primo fiume
+            specs.remove("nuotatrice")
+            specs.insert(0, "nuotatrice")
+        ncol = len(self.homes)
+        per = C.COLONY_FOUNDERS if ncol > 1 else C.START_BACTERIA
+        for k, (cx, cy) in enumerate(self.homes):
+            hue = (k + 0.5) / ncol + random.uniform(-0.05, 0.05)
+            spec = specs[k % len(specs)]
+            col = self.colonies.found(hue % 1.0, spec)
+            for _ in range(per):
+                a, d = random.uniform(0, 2 * math.pi), random.uniform(0, 120)
+                b = Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d)
+                g = b.genome.genes
+                g["hue"] = (hue + random.gauss(0, 0.01)) % 1.0
+                gene = C.SPECIALTIES[spec]
+                lo, hi, _ = C.GENES[gene]
+                g[gene] = min(hi, g[gene] + C.SPECIALTY_BOOST * (hi - lo))
+                b.colony = col.id
+                self.bacteria.append(b)
+            col.total = per
         # STRUMENTI: muri, eventi, storico completo
         self.walls = np.zeros((self.gw, self.gh), dtype=bool)
+        self._make_rivers()
         self.has_walls = False
         self.walls_version = 0
         self.regions = False
@@ -170,10 +226,13 @@ class World:
         # AMBIENTE (campi chimici, temperatura, pH) e ALBERO DELLE SPECIE
         self.env = Environment(self)
         self.tree = SpeciesTree()
-        sid = self.tree.new_species(self.bacteria[0], None, 0)   # i fondatori: specie 1
-        for b in self.bacteria:
-            b.species = sid
-        self.tree.species[sid]["total"] = len(self.bacteria)
+        for col in self.colonies.list:                 # una specie per colonia fondatrice
+            members = [b for b in self.bacteria if b.colony == col.id]
+            sid = self.tree.new_species(members[0], None, 0)
+            for b in members:
+                b.species = sid
+            self.tree.species[sid]["total"] = len(members)
+            self.tree.species[sid]["colony"] = col.id
         self.corpses = []       # cadaveri sul campo (Corpse)
         self.corpses_eaten = 0
         self.cannibalized = 0
@@ -195,6 +254,7 @@ class World:
         self.walls_built = 0
         self.farms_sown = 0
         self.trades = 0            # SCAMBI di informazioni pagate
+        self.river_crossings = 0   # FIUMI: attraversamenti riusciti
         self.teachings = 0         # CULTURA: lezioni da adulti a giovani
         self.iq = None             # INDICE DI INTELLIGENZA (100 = come all'inizio)
         self.iq_parts = None
@@ -373,6 +433,72 @@ class World:
                 return True
         return False
 
+    # --- FIUMI -----------------------------------------------------------------
+    def _make_rivers(self):
+        """Ogni fiume attraversa tutto il campo passando a metà strada tra le
+        case di due colonie vicine (perpendicolare alla linea che le unisce),
+        con anse. Celle d'acqua in self.river, direzione della corrente in
+        self.flow (due componenti per cella)."""
+        self.river = np.zeros((self.gw, self.gh), dtype=bool)
+        self.flow = np.zeros((2, self.gw, self.gh), dtype=np.float32)
+        self.river_lines = []
+        P = C.COLONY_PER_CLUSTER
+        pairs = [(self.homes[k], self.homes[k + 1]) for k in range(0, len(self.homes) - 1, P)][:C.RIVERS]
+        while len(pairs) < C.RIVERS:          # fiumi in più: a caso
+            a = (random.uniform(0, C.WORLD_W), random.uniform(0, C.WORLD_H))
+            b = (a[0] + random.uniform(-1, 1), a[1] + random.uniform(-1, 1))
+            pairs.append((a, b))
+        n = C.FOOD_CELL
+        half = C.RIVER_WIDTH / 2
+        for (ax, ay), (bx, by) in pairs:
+            mx, my = (ax + bx) / 2, (ay + by) / 2
+            d = math.hypot(bx - ax, by - ay) or 1.0
+            nx, ny = (bx - ax) / d, (by - ay) / d          # verso le due case
+            ux, uy = -ny, nx                               # direzione del fiume
+            L = math.hypot(C.WORLD_W, C.WORLD_H)
+            ph1, ph2 = random.uniform(0, 6.3), random.uniform(0, 6.3)
+            lam1, lam2 = random.uniform(2500, 4000), random.uniform(700, 1200)
+            # le anse si annullano vicino al centro: il fiume resta tra le due case
+            line = []
+            t = -L
+            while t <= L:
+                fade = min(1.0, abs(t) / 3000.0)
+                m = fade * C.RIVER_MEANDER * (0.75 * math.sin(t / lam1 + ph1) + 0.25 * math.sin(t / lam2 + ph2))
+                x, y = mx + ux * t + nx * m, my + uy * t + ny * m
+                if -half <= x <= C.WORLD_W + half and -half <= y <= C.WORLD_H + half:
+                    line.append((x, y))
+                t += n
+            if len(line) < 2:
+                continue
+            self.river_lines.append(line)
+            r = int(half // n) + 1
+            for k in range(len(line)):
+                x, y = line[k]
+                x2, y2 = line[min(k + 1, len(line) - 1)]
+                x1, y1 = line[max(k - 1, 0)]
+                fx, fy = x2 - x1, y2 - y1
+                fl = math.hypot(fx, fy) or 1.0
+                ci, cj = int(x // n), int(y // n)
+                i0, i1 = max(0, ci - r), min(self.gw, ci + r + 1)
+                j0, j1 = max(0, cj - r), min(self.gh, cj + r + 1)
+                if i0 >= i1 or j0 >= j1:
+                    continue
+                ii, jj = np.mgrid[i0:i1, j0:j1]
+                inside = ((ii + 0.5) * n - x) ** 2 + ((jj + 0.5) * n - y) ** 2 <= half * half
+                self.river[i0:i1, j0:j1] |= inside
+                self.flow[0, i0:i1, j0:j1][inside] = fx / fl
+                self.flow[1, i0:i1, j0:j1][inside] = fy / fl
+        self.river_cells = np.nonzero(self.river)
+        self.has_rivers = bool(self.river.any())
+        self.food[self.river_cells] = 0.0
+
+    def river_at(self, x, y):
+        return self.has_rivers and bool(self.river[self._cell(x, y)])
+
+    def flow_at(self, x, y):
+        c = self._cell(x, y)
+        return float(self.flow[0][c]), float(self.flow[1][c])
+
     # --- muri (pennelli e regioni isolate) ---------------------------------------
     def wall_at(self, x, y):
         return self.has_walls and bool(self.walls[self._cell(x, y)])
@@ -532,6 +658,12 @@ class World:
                             a.genome.genes[name] = b.genome.genes[name]
                             a.hgt += 1
                             self.env.hgt += 1
+                        # INCROCI TRA COLONIE (coniugazione con il pilo)
+                        if (a.colony != b.colony and not a.predator and not b.predator
+                                and a.mate is None and not a.spore and not b.spore
+                                and random.random() < C.CONJ_RATE * a.genome["pilus"] * b.genome["pilus"]
+                                * (C.CONJ_ALLY if self.colonies.allied(a.colony, b.colony) else 1.0)):
+                            self.colonies.conjugate(a, b)
                         # URTO: niente sovrapposizioni. Ognuno si sposta di metà
                         # della sovrapposizione (l'altro fa lo stesso dal suo lato)
                         # e gira in una direzione casuale, lontano dall'altro.
@@ -570,10 +702,15 @@ class World:
         if (a.yield_t or b.yield_t or t - a.contest_t < C.CONTEST_EVERY
                 or t - b.contest_t < C.CONTEST_EVERY or a.dormant or b.dormant
                 or a.spore or b.spore or self.food_at(a.x, a.y) < C.CONTEST_FOOD
-                or a.is_kin(b) or (a.allies and b.id in a.allies)):
+                or a.is_kin(b) or (a.allies and b.id in a.allies)
+                or (a.colony != b.colony and self.colonies.allied(a.colony, b.colony))):
             return                                   # parenti e alleati non litigano
         a.contest_t = b.contest_t = t
         ha, hb = a.is_hawk, b.is_hawk
+        if a.colony != b.colony:
+            # COLONIE RIVALI: anche le colombe difendono il cibo dagli stranieri
+            ha = ha or random.random() < 0.5
+            hb = hb or random.random() < 0.5
         if not ha and not hb:
             return                                   # due colombe: si dividono il cibo
         if ha and hb:
@@ -636,6 +773,12 @@ class World:
         wall = out
         if self.has_walls:
             wall = wall | self.walls[ii, jj]
+        if self.has_rivers:
+            # FIUMI: chi non sa nuotare li vede come un muro, i nuotatori come acqua
+            riv = self.river[ii, jj]
+            swim = np.array([b.swim_power() >= C.SWIM_SAFE for b in bs])
+            wall = wall | (riv & ~swim[:, None, None])
+            close[:, :, EYE_WATER] = ((riv & swim[:, None, None]) * closeness).max(axis=2)
         close[:, :, EYE_WALL] = (wall * closeness).max(axis=2)
         # cibo (solo per i vegetariani: il cibo dei carnivori sono le prede)
         food = (self.food[ii, jj] > C.EYE_FOOD_MIN) & ~pred[:, None, None]
@@ -650,7 +793,7 @@ class World:
             pk = p[k[idx]]
             wet = ((px[idx] - pk[:, 0, None, None]) ** 2 + (py[idx] - pk[:, 1, None, None]) ** 2
                    < (pk[:, 2, None, None]) ** 2)
-            close[idx, :, EYE_WATER] = (wet * closeness).max(axis=2)
+            close[idx, :, EYE_WATER] = np.maximum(close[idx, :, EYE_WATER], (wet * closeness).max(axis=2))
         # batteri visti (dai vicini raccolti negli urti e nella vista dei carnivori)
         step = 2 * math.pi / R
         for k_, b in enumerate(bs):
@@ -704,6 +847,15 @@ class World:
         # acqua: se non basta per il viaggio, valgono solo le oasi con una pozza vicina
         water_left = b.water - ticks * C.WATER_LOSS * self.water_mult
         score = np.where((water_left < C.WATER_URGENT) & ~oa["pond"], score * 0.2, score)
+        # FIUMI: chi non sa nuotare evita le oasi oltre il fiume
+        if self.has_rivers and b.swim_power() < C.SWIM_SAFE:
+            f = np.linspace(0.1, 0.9, 9)[None, :]
+            px = b.x + (oa["x"][:, None] - b.x) * f
+            py = b.y + (oa["y"][:, None] - b.y) * f
+            ii = np.clip((px // C.FOOD_CELL).astype(int), 0, self.gw - 1)
+            jj = np.clip((py // C.FOOD_CELL).astype(int), 0, self.gh - 1)
+            across = self.river[ii, jj].any(axis=1)
+            score = np.where(across, score * C.RIVER_PLAN_PENALTY, score)
         i = int(score.argmax())
         if score[i] <= 0:
             return None
@@ -879,7 +1031,9 @@ class World:
                         if s.liar and kin:
                             continue        # i parenti non si lasciano ingannare
                         bonus = (C.KIN_ALARM_BONUS if kin else 0.0) + (
-                            C.ALLY_ALARM_BONUS if v.allies and s.id in v.allies else 0.0)
+                            C.ALLY_ALARM_BONUS if (v.allies and s.id in v.allies) or (
+                                s.colony != v.colony and self.colonies.allied(s.colony, v.colony))
+                            else 0.0)
                         heard = min(1.0, s.alarm * (C.ALARM_RELAY + bonus))
                         if v.trust:
                             # FIDUCIA: chi ha già dato falsi allarmi viene creduto meno
@@ -1281,6 +1435,7 @@ class World:
             self._eyes()
         self._carnivores_and_corpses()
         self._carnivore_radio()
+        self.protozoa.step()          # PREDATORI ESTERNI
         self._vegetarian_alarm()
 
         survivors = []
@@ -1296,6 +1451,8 @@ class World:
                 hard = b.predator and self.prey_at(b.x, b.y) < C.CANNIBAL_PREY_SCARCE
                 daughters = b.divide(starving, hard)
                 b.daughters = daughters
+                if b.mate is not None:              # INCROCIO: una figlia nasce ibrida
+                    self.colonies.hybrid(daughters[0], b.mate)
                 b.log(self.tick, f"si divide: figlie #{daughters[0].id} e #{daughters[1].id}")
                 self.sound_events["divisione"] += 1
                 for d in daughters:
@@ -1312,16 +1469,22 @@ class World:
 
         if self.tick % C.FOOD_UPDATE_EVERY == 0:
             self._regrow()
+            if self.has_rivers:
+                self.food[self.river_cells] = 0.0      # nel fiume il cibo è portato via
             self._constructions()
         if self.tick % C.IQ_EVERY == 0:
             self._measure_iq()
+        if self.tick % C.COLONY_EVERY == 0:
+            self.colonies.update()
         self._age_corpses()
         self._events()
         if self.tick % C.HISTORY_EVERY == 0:
             st = self.stats()
             row = {"tick": self.tick}
             for k in ("vegetariani", "carnivori", "cannibali", "specie_vive", "cibo", "letargo",
-                      "spore", "biofilm", "infetti", "vedette", "aggiratori", "neuroni_medi"):
+                      "spore", "biofilm", "infetti", "vedette", "aggiratori", "neuroni_medi",
+                      "colonie_vive", "protozoi", "cacciatori", "nuotatori", "annegati",
+                      "ibridi", "attraversamenti", "mangiati_protozoi"):
                 row[k] = st.get(k, 0)
             row["qi"] = self.iq if self.iq is not None else 100.0
             for g in C.GENES:
@@ -1339,7 +1502,7 @@ class World:
         self.sound_events["morte"] += 1
         if b.cause == "predato" and b.predator:
             self.cannibalized += 1
-        if b.cause == "predato":
+        if b.cause in ("predato", "protozoo", "ospite"):
             return  # mangiato: niente cadavere, l'energia è andata al predatore
         self.corpses.append(Corpse(b))
 
@@ -1478,6 +1641,23 @@ class World:
              "a_riposo": sum(1 for b in self.bacteria if b.resting),
              "carnivori_nati": self.predators_born,
              "cibo": float(self.food.sum()) * FOOD_AREA,
+             "colonie_vive": len(self.colonies.alive_list()),
+             "colonie_totali": len(self.colonies.list),
+             "ibridi": self.colonies.hybrids,
+             "incroci": self.colonies.conjugations,
+             "alleanze": sum(1 for r in self.colonies.rel.values() if r == 1),
+             "guerre": sum(1 for r in self.colonies.rel.values() if r == 2),
+             "morti_batteriocine": self.deaths.get("batteriocine", 0),
+             "annegati": self.deaths.get("annegato", 0),
+             "protozoi": len(self.protozoa.list),
+             "protozoi_arrivati": self.protozoa.arrived,
+             "mangiati_protozoi": self.protozoa.bacteria_eaten,
+             "protozoi_uccisi": self.protozoa.killed_by_hunters,
+             "cacciatori": sum(1 for b in self.bacteria
+                               if not b.predator and b.genome["hunter"] >= C.HUNTER_MIN),
+             "nuotatori": sum(1 for b in self.bacteria if b.swim_power() >= C.SWIM_SAFE),
+             "attraversamenti": self.river_crossings,
+             "in_acqua": sum(1 for b in self.bacteria if b.river_in is not None),
              "oasi_tipo": [sum(1 for o in self.oases if getattr(o, "kind", 0) == k)
                            for k in range(len(C.FOOD_KINDS))],
              "gusto": [sum(b.pref[k] for b in self.bacteria if not b.predator)

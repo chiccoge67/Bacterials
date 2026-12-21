@@ -135,6 +135,10 @@ GENES = {
     "smell":         (0.0, 1.0, 0.5),    # SENSI: olfatto fine (chemiotassi); sotto 0.1 sente solo il profumo lontano
     "protease":      (0.0, 1.0, 0.25),   # CIBI: enzima per digerire le proteine
     "lipase":        (0.0, 1.0, 0.1),    # CIBI: enzima per digerire i grassi
+    "bacteriocin":   (0.0, 1.0, 0.15),   # COLONIE: batteriocine, veleni che colpiscono solo le colonie rivali
+    "pilus":         (0.0, 1.0, 0.3),    # COLONIE: pilo sessuale, voglia di incrociarsi (coniugazione) con altre colonie
+    "swim":          (0.0, 1.0, 0.05),   # FIUMI: capacità di nuotare controcorrente senza annegare
+    "hunter":        (0.0, 1.0, 0.05),   # PREDATORI ESTERNI: vegetariani che cacciano i protozoi (tipo Bdellovibrio)
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -555,3 +559,96 @@ DIGEST_MIN = 0.1          # senza enzima si digerisce comunque il 10% di protein
 ENZYME_COST = 0.012       # costo per tick di ogni enzima (× gene)
 TASTE_LEARN = 0.05        # RICERCA DEL CIBO MIGLIORE: velocità con cui impara quanto rende ogni tipo
 TASTE_MIN = 0.2           # anche il cibo meno gradito pesa almeno il 20%
+
+# --- Colonie ---------------------------------------------------------------------
+# Più colonie fondate in zone diverse. Ogni colonia ha un colore, una specialità
+# e rapporti con le altre: rivali (normale), alleate o in guerra.
+COLONIES_START = 5        # colonie all'inizio (3 nella zona centrale, 2 in un'altra zona)
+COLONIES_MAX = 12         # numero massimo di colonie vive (le colonie ibride nascono finché c'è posto)
+COLONY_PER_CLUSTER = 3    # colonie che nascono nella stessa zona fertile (vicine e rivali)
+COLONY_HOME_DIST = 1100   # distanza della casa di ogni colonia dal centro della zona
+COLONY_HOME_ANGLES = (0, 120, 200)   # posizione delle case intorno al centro (gradi)
+COLONY_FOUNDERS = 10      # batteri fondatori di ogni colonia
+COLONY_EVERY = 200        # ogni quanti tick si aggiornano rapporti, alleanze e specialità
+COLONY_NAMES = ("Aurora", "Borea", "Cobalto", "Duna", "Ebano", "Fiordo", "Giada", "Indaco",
+                "Lapis", "Marea", "Nebbia", "Opale", "Prisma", "Quarzo", "Rugiada", "Selva",
+                "Tundra", "Vento", "Zefiro", "Ambra")
+# SPECIALITÀ: ogni colonia fondatrice parte con un gene più alto (+ questo)
+SPECIALTY_BOOST = 0.45   # (frazione dell'intervallo del gene)
+SPECIALTIES_ALWAYS = ("cacciatrice", "nuotatrice", "guerriera")   # specialità sempre presenti all'inizio
+SPECIALTIES = {           # nome della specialità -> gene che la definisce
+    "raccoglitrice": "efficiency",
+    "guerriera": "bacteriocin",
+    "costruttrice": "builder",
+    "esploratrice": "curiosity",
+    "buongustaia": "lipase",
+    "nuotatrice": "swim",
+    "cacciatrice": "hunter",
+    "corazzata": "resistance",
+}
+# BATTERIOCINE: veleni specifici di colonia (chi li produce e i compagni sono immuni)
+BACTERIOCIN_EMIT = 1.0    # rilascio per tick = gene × raggio² × questo / 100
+BACTERIOCIN_DECAY = 0.8   # si degradano (fattore per aggiornamento dei campi)
+BACTERIOCIN_DAMAGE = 0.005  # energia persa per tick per unità di batteriocina nemica
+BACTERIOCIN_COST = 0.05   # costo per tick di produrle (× gene)
+WAR_BOOST = 1.6           # in guerra (o contro il nemico comune) se ne producono di più
+# ALLEANZE: quando una colonia diventa troppo forte, le altre vicine si alleano contro di lei
+ALLIANCE_THREAT = 1.5     # la più grande è una minaccia se ha 1.5 volte la popolazione della seconda
+ALLIANCE_RANGE = 9000     # si alleano le colonie con il centro entro questa distanza dalla minaccia
+ALLIANCE_END = 1.15       # l'alleanza si scioglie quando la minaccia scende sotto 1.15 volte la seconda
+HOSTILITY_DECAY = 0.9     # il rancore tra colonie si dimentica piano (per aggiornamento)
+WAR_HOSTILITY = 30.0      # sopra questo rancore due colonie sono in guerra
+# INCROCI (coniugazione tra colonie diverse) -> nuove specie
+CONJ_RATE = 0.05          # probabilità per tick di contatto (× pilo di entrambi)
+CONJ_ALLY = 2.0           # tra colonie alleate gli incroci sono 2 volte più facili
+HYBRID_COLONY_CHANCE = 0.35  # probabilità che un ibrido fondi una colonia nuova (se c'è posto)
+HYBRID_GRACE = 1500       # per questi tick la colonia ibrida è alleata delle due colonie madri
+COLONY_MIN_ALIVE = 3      # sotto questi membri una colonia non conta per le alleanze
+
+# --- Fiumi ------------------------------------------------------------------------
+# Corsi d'acqua che attraversano tutto il campo e separano le colonie. Nell'acqua
+# la corrente trascina e chi non sa nuotare (gene swim basso) si sfinisce e annega.
+RIVERS = 2                # fiumi: ognuno separa le prime due colonie di una zona
+RIVER_WIDTH = 160         # larghezza del fiume (pixel)
+RIVER_MEANDER = 900       # ampiezza delle anse
+RIVER_FLOW = 0.6          # velocità della corrente (pixel per tick) per chi non nuota
+RIVER_COST = 1.6          # energia persa per tick in acqua da chi non sa nuotare (× (1 − swim)²)
+SWIM_COST = 0.02          # costo per tick dei flagelli da nuotatore (× gene swim)
+SWIM_SAFE = 0.5           # sopra questo gene il fiume non fa paura (gli occhi lo vedono come acqua, non come muro)
+RIVER_LEARN = 0.5         # IMPARARE A NUOTARE: nuoto effettivo = gene swim + questo × abilità imparata
+RIVER_SKILL_GAIN = 0.35   # abilità guadagnata a ogni attraversamento riuscito (massimo 1)
+RIVER_PLAN_PENALTY = 0.05 # chi non sa nuotare non pianifica viaggi oltre il fiume (punteggio × questo)
+
+# --- Predatori esterni (protozoi) --------------------------------------------------
+# Amebe grandi che arrivano dall'esterno e inghiottono i batteri (fagocitosi).
+# Il biofilm le ostacola; i batteri con il gene "hunter" alto le combattono:
+# le avvelenano a contatto e, se inghiottiti, le uccidono da dentro (come Legionella).
+PROTO_FIRST = 800         # i primi protozoi arrivano dopo questo tick
+PROTO_START = 4           # quanti arrivano la prima volta
+PROTO_ARRIVE = 1500       # ogni quanti tick ne arrivano altri, se sono pochi
+PROTO_MIN = 3             # se ce ne sono meno di così, ne arrivano PROTO_ARRIVE_N
+PROTO_ARRIVE_N = 2
+PROTO_ARRIVE_DIST = 600   # arrivano a questa distanza da un batterio
+PROTO_GOAL_EVERY = 300    # ogni quanti tick scelgono una nuova zona abitata da raggiungere (fiutandola)
+PROTO_MAX = 30            # numero massimo di protozoi
+PROTO_RADIUS = (22.0, 40.0)   # raggio da appena nato a pronto a dividersi
+PROTO_SPEED = 0.9         # velocità (più lenti dei vegetariani, quanto i carnivori)
+PROTO_VIEW = 180          # distanza a cui sente i batteri
+PROTO_ENERGY = 300.0      # energia iniziale
+PROTO_DIVIDE = 700.0      # energia per dividersi in due
+PROTO_METABOLISM = 0.15   # consumo per tick
+PROTO_GAIN = 0.6          # frazione dell'energia della preda che ottiene
+PROTO_DIGEST = 12         # tick tra un boccone e l'altro
+PROTO_LIFE = 12000        # vita massima
+PROTO_BIOFILM_SHIELD = 0.8    # probabilità che il biofilm respinga il morso
+PROTO_ALARM = 0.9         # forza dell'allarme dato da chi vede un protozoo
+PROTO_NUTRIENT = 0.8      # nutrienti liberati per cella (raggio 4 celle) quando un protozoo muore
+# CACCIATORI DI PROTOZOI (gene hunter, solo vegetariani)
+HUNTER_MIN = 0.5          # sopra questo gene il vegetariano è un cacciatore di protozoi
+HUNTER_VIEW = 220         # distanza a cui un cacciatore punta un protozoo
+HUNTER_DAMAGE = 2.5       # energia tolta al protozoo per tick di contatto (× gene)
+HUNTER_GAIN = 0.6         # frazione del danno che il cacciatore guadagna in energia
+HUNTER_SURVIVE = 0.9      # probabilità (× gene) di sopravvivere se inghiottito: infetta il protozoo
+HUNTER_INFECT_TICKS = 300 # il protozoo infettato muore dopo questi tick e libera nuovi cacciatori
+HUNTER_BURST = 3          # cacciatori che escono dal protozoo morto
+HUNTER_COST = 0.02        # costo per tick (× gene)

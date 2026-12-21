@@ -139,6 +139,12 @@ class Brain:
         self.w2 += rate * (other.w2 - self.w2)
         self.refresh()
 
+    def blend(self, other):
+        """INCROCIO: il cervello dell'ibrido è a metà tra i due genitori."""
+        self.imitate(other, 0.5)
+        if hasattr(self, "w2_born") and hasattr(other, "w2_born"):
+            self.w2_born = 0.5 * (self.w2_born + other.w2_born)
+
     @staticmethod
     def _instinct():
         """Pesi iniziali: un "istinto" semplice più un po' di rumore casuale.

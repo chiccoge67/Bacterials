@@ -20,6 +20,13 @@ CANN_BORDER = (255, 215, 60)
 CORPSE_COLOR = (150, 140, 125)
 POND_COLOR = (22, 48, 100)
 POND_EDGE = (70, 125, 200)
+RIVER_COLOR = (28, 62, 120)   # FIUMI
+RIVER_FLOW_COLOR = (70, 120, 190)
+PROTO_COLOR = (120, 95, 150)      # PROTOZOI
+PROTO_INFECTED = (95, 120, 110)
+PROTO_EDGE = (190, 160, 230)
+PROTO_NUCLEUS = (70, 45, 100)
+PROTO_VACUOLE = (170, 150, 90)
 VEG_COLOR = (110, 200, 255)
 
 # Tinte dei vegetariani: tutto lo spettro TRANNE i rossi/arancio/rosa,
@@ -38,7 +45,8 @@ EYE_COLORS = [(110, 220, 110), (90, 160, 255), (200, 200, 200), (150, 150, 160),
 SPORE_COLOR = (165, 130, 75)
 INFECT_COLOR = (200, 90, 240)
 # mappe dell'ambiente (tasto T)
-OVERLAYS = ["nessuna", "temperatura", "pH", "tossine", "rifiuti", "fagi", "quorum", "nutrienti diffusi"]
+OVERLAYS = ["nessuna", "temperatura", "pH", "tossine", "rifiuti", "fagi", "quorum", "nutrienti diffusi",
+            "colonie (batteriocine)"]
 
 
 class Renderer:
@@ -135,7 +143,10 @@ class Renderer:
             base = np.array((10, 12, 18), dtype=np.float32)
             kinds = np.asarray(C.FOOD_KIND_COLOR, np.float32) * 0.4
             rich = kinds[world.food_kind[np.ix_(xs, ys)]]
-            self._mini_food = pygame.surfarray.make_surface((base + (rich - base) * f).astype(np.uint8))
+            rgb = base + (rich - base) * f
+            if world.has_rivers:
+                rgb[world.river[np.ix_(xs, ys)]] = RIVER_COLOR
+            self._mini_food = pygame.surfarray.make_surface(rgb.astype(np.uint8))
             self._mini_tick = world.tick
         scr = self.screen
         scr.blit(self._mini_food, r.topleft)
@@ -147,6 +158,8 @@ class Renderer:
             col = ((CANN_BORDER if b.cannibal else SCAV_COLOR if b.scavenger else CARN_COLOR)
                    if b.predator else VEG_COLOR)
             scr.fill(col, (r.x + int(b.x * sx), r.y + int(b.y * sy), 2, 2))
+        for p in world.protozoa.list:
+            scr.fill(PROTO_EDGE, (r.x + int(p.x * sx) - 1, r.y + int(p.y * sy) - 1, 4, 4))
         # la vista attuale
         vr = pygame.Rect(r.x + int(self.cam_x * sx), r.y + int(self.cam_y * sy),
                          max(2, int(self.view_w * sx)), max(2, int(self.view_h * sy)))
@@ -194,10 +207,17 @@ class Renderer:
                 halo = base + (g_big * 0.27 - base) * 0.9
                 rgb = base + (halo - base) * glow[..., None]
                 rgb += (g_big - rgb) * (mask * (0.35 + 0.65 * glow))[..., None]
+                if world.has_rivers:
+                    riv = world.river[i0:i1, j0:j1]
+                    if riv.any():
+                        rbig = np.repeat(np.repeat(riv, m, 0), m, 1)
+                        rgb[rbig] = RIVER_COLOR
                 surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
             else:
                 # zoom lontano: un colore per cella, poi ingrandito
                 rgb = base + ((grain * 0.75) - base) * f[..., None]   # (gw, gh, 3)
+                if world.has_rivers:
+                    rgb[world.river[i0:i1, j0:j1]] = RIVER_COLOR
                 surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
                 surf = pygame.transform.scale(surf, (max(1, int(gw * n * z)), max(1, int(gh * n * z))))
             self._food_surf, self._food_key = surf, key
@@ -299,6 +319,18 @@ class Renderer:
             if rr > 4:
                 pygame.draw.circle(scr, POND_EDGE, (int(sx_), int(sy_)), rr, max(1, int(3 * z)))
 
+        # FIUMI: trattini chiari che scorrono con la corrente
+        if world.has_rivers and z > 0.08:
+            step = 10                                  # un trattino ogni 10 punti (200 px)
+            off = (world.tick // 4) % step
+            for line in world.river_lines:
+                for k in range(off, len(line) - 2, step):
+                    xa, ya = line[k]
+                    if not visible(xa, ya):
+                        continue
+                    xb, yb = line[k + 2]
+                    pygame.draw.line(scr, RIVER_FLOW_COLOR, S(xa, ya), S(xb, yb), max(1, int(2 * z)))
+
         # MAPPA DELL'AMBIENTE (tasto T)
         if self.overlay:
             self._draw_overlay(world)
@@ -313,6 +345,36 @@ class Renderer:
                 if x0 < fx < x1 and y0 < fy < y1:
                     sx_, sy_ = S(fx, fy)
                     pygame.draw.rect(scr, FARM_COLOR, (int(sx_), int(sy_), max(2, int(n * z)), max(2, int(n * z))), 1)
+
+        # PROTOZOI: amebe con pseudopodi che si muovono, nucleo e vacuoli
+        t = world.tick
+        for p in world.protozoa.list:
+            pr = p.radius
+            if not (x0 - pr < p.x < x1 + pr and y0 - pr < p.y < y1 + pr):
+                continue
+            cxs, cys = S(p.x, p.y)
+            rr = pr * z
+            if rr < 3:
+                pygame.draw.circle(scr, PROTO_COLOR, (int(cxs), int(cys)), 3)
+                continue
+            pts = []
+            for k in range(18):
+                th = k * (2 * math.pi / 18)
+                w_ = (1 + 0.16 * math.sin(3 * th + p.phase + t * 0.06)
+                      + 0.09 * math.sin(5 * th - t * 0.04 + p.phase))
+                pts.append((cxs + math.cos(th) * rr * w_, cys + math.sin(th) * rr * w_))
+            pygame.draw.polygon(scr, PROTO_INFECTED if p.infected else PROTO_COLOR, pts)
+            pygame.draw.polygon(scr, PROTO_EDGE, pts, max(1, int(2 * z)))
+            pygame.draw.circle(scr, PROTO_NUCLEUS, (int(cxs + rr * 0.2), int(cys - rr * 0.15)), max(2, int(rr * 0.28)))
+            for k in range(min(4, p.eaten)):
+                a_ = p.phase * 3 + k * 1.7
+                pygame.draw.circle(scr, PROTO_VACUOLE, (int(cxs + math.cos(a_) * rr * 0.5),
+                                                        int(cys + math.sin(a_) * rr * 0.5)), max(1, int(rr * 0.12)))
+            if p.infected and rr > 6:
+                for k in range(5):
+                    a_ = k * 1.3 + t * 0.02
+                    pygame.draw.circle(scr, (120, 255, 140), (int(cxs + math.cos(a_) * rr * 0.4),
+                                                              int(cys + math.sin(a_) * rr * 0.4)), max(1, int(rr * 0.07)))
 
         # BIOFILM: la matrice gelatinosa sotto i batteri che l'hanno formata
         for b in world.bacteria:
@@ -503,6 +565,13 @@ class Renderer:
             return ramp(env.waste / 60.0, (0, 0, 0), (170, 110, 30)), True
         if kind == "fagi":
             return ramp(env.phage / 20.0, (0, 0, 0), (200, 90, 255)), True
+        if kind.startswith("colonie"):
+            top, val = self._world.colonies.territory()
+            if top is None:
+                return np.zeros((env.ew, env.eh, 3)), True
+            cols = np.array([self._color(c.hue, 1.0) for c in self._world.colonies.list] + [(0, 0, 0)], float)
+            v = np.clip(val / 15.0, 0, 1)[..., None] * 0.8
+            return cols[top] * v, True
         if kind == "quorum":
             return ramp(env.signal / (2 * C.QUORUM_THRESHOLD), (0, 0, 0), (0, 200, 220)), True
         return ramp(env.chemo / C.FOOD_MAX, (0, 0, 0), (60, 255, 90)), True
@@ -511,6 +580,7 @@ class Renderer:
         env = world.env
         kind = OVERLAYS[self.overlay]
         key = (kind, world.tick // C.ENV_UPDATE_EVERY, id(env))
+        self._world = world
         if key != self._ov_key:
             rgb, add = self._overlay_rgb(env, kind)
             self._ov_surf = (pygame.surfarray.make_surface(rgb.astype(np.uint8)), add)
@@ -788,6 +858,7 @@ class Renderer:
         self.screen.blit(img, (cx - img.get_width() // 2, cy - img.get_height() // 2))
 
     HELP = [
+        ("TAB", "DASHBOARD: grafici, colonie, parametri live"),
         ("SPAZIO", "pausa / riprendi"), ("N", "un tick alla volta (in pausa)"),
         ("+ / -", "velocità del tempo"), ("SU / GIÙ", "velocità di movimento dei batteri"),
         ("A D W Z", "sposta la vista (MAIUSC = veloce)"), ("Rotellina, E / Q", "zoom"),
@@ -869,6 +940,14 @@ class Renderer:
         y = self._text(f"Acqua: assetati {s['assetati']}  letargo {s['letargo']}", x, y, POND_EDGE)
         y = self._text(f"Biofilm {s['biofilm']}  quorum {s['quorum']}  spore {s['spore']}", x, y, (150, 200, 140))
         y = self._text(f"Fagi: infetti {s['infetti']}  geni scambiati {s['geni_scambiati']}", x, y, INFECT_COLOR)
+        y = self._text(f"Colonie {s['colonie_vive']}/{s['colonie_totali']} ibridi {s['ibridi']}"
+                       f" all {s['alleanze']} guerre {s['guerre']}", x, y, (255, 180, 220))
+        y = self._text(f"Protozoi {s['protozoi']} (arrivati {s['protozoi_arrivati']})"
+                       f" uccisi {s['protozoi_uccisi']}", x, y, PROTO_EDGE)
+        y = self._text(f"  batteri mangiati {s['mangiati_protozoi']} cacciatori {s['cacciatori']}",
+                       x, y, PROTO_EDGE)
+        y = self._text(f"Fiumi: acqua {s['in_acqua']} anneg {s['annegati']}"
+                       f" passati {s['attraversamenti']}", x, y, POND_EDGE)
         y = self._text(f"Specie vive {s['specie_vive']} (nate {s['specie_totali']})  G albero", x, y, (255, 230, 140))
         y = self._text(f"Mente: espl {s['esploratori']} ved {s['vedette']}"
                        f" aggir {s['aggiratori']}", x, y, (200, 170, 255))
@@ -896,6 +975,10 @@ class Renderer:
                     if b.predator else "vegetariano")
             title = f"#{b.id} {kind}" + ("" if b.alive else f" (morto: {b.cause})")
             y = self._text(title, x, y, (255, 255, 255))
+            col = world.colonies.list[b.colony] if b.colony < len(world.colonies.list) else None
+            if col is not None:
+                y = self._text(f" colonia {col.name[:14]} ({col.label})" + (" IBRIDO" if b.hybrid else ""),
+                               x, y, self._color(col.hue, 1.0))
             y = self._text(f" gen {b.generation}  età {b.age}/{b.lifespan:.0f}", x, y)
             y = self._text(f" energia {b.energy:.1f}/{b.max_energy:.0f}  acqua {b.water*100:.0f}%", x, y)
             y = self._text(f" raggio {b.radius:.1f}/{g['division_size']:.1f}", x, y)
@@ -918,7 +1001,11 @@ class Renderer:
                                     ("cede il posto", b.yield_t), (b.role, b.role),
                                     ("gioca", b.playing),
                                     (f"{len(b.allies or [])} alleati", b.allies),
-                                    (f"allevato {b.favored:+d}", b.favored)) if on]
+                                    (f"allevato {b.favored:+d}", b.favored),
+                                    ("caccia protozoi", not b.predator and g["hunter"] >= C.HUNTER_MIN),
+                                    ("nuotatore", b.swim_power() >= C.SWIM_SAFE),
+                                    (f"fiumi passati {b.crossed}", b.crossed),
+                                    ("in acqua", b.river_in is not None)) if on]
             tags += mind
             y = self._text(f" cervello {int(br.active.sum())}n {br.size}c cur {g['curiosity']:.2f}"
                            f" camo {g['camo']:.2f}", x, y)
@@ -954,7 +1041,7 @@ class Renderer:
             y += 6
 
         help_lines = [
-            "F1 o ? = tutti i comandi",
+            "TAB dashboard · F1 o ? comandi",
             "SPAZIO pausa · +/- tempo · R reset",
             "K salva · L carica · H grafici",
         ]

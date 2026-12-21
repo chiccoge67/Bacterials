@@ -51,6 +51,7 @@ python main.py</div>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
 <tr><td><kbd>T</kbd></td><td>Cambia la mappa dell'ambiente sopra il campo: nessuna, temperatura, pH, tossine, rifiuti, fagi, quorum, nutrienti diffusi</td></tr>
 <tr><td><kbd>G</kbd></td><td>Mostra / nasconde l'albero genealogico delle specie</td></tr>
+<tr><td><kbd>TAB</kbd></td><td><b>Dashboard</b>: panoramica, colonie, ecologia, evoluzione dei geni e parametri da cambiare in tempo reale</td></tr>
 <tr><td><kbd>F1</kbd> o <kbd>?</kbd></td><td>Elenco di tutti i comandi sullo schermo</td></tr>
 <tr><td><kbd>K</kbd> / <kbd>L</kbd></td><td>Salva la colonia / carica l'ultimo salvataggio (premendo ancora L, quelli più vecchi)</td></tr>
 <tr><td><kbd>H</kbd></td><td>Finestra dei grafici storici</td></tr>
@@ -265,8 +266,12 @@ Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle int
 <tr><td><b>Vista</b><br><code>eyesight</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Portata degli occhi (0.5 = normale). Sotto 0.1 il batterio è cieco ma risparmia energia.</td></tr>
 <tr><td><b>Udito</b><br><code>hearing</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Portata a cui sente le voci (0.5 = normale). Sotto 0.1 è sordo.</td></tr>
 <tr><td><b>Olfatto fine</b><br><code>smell</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Forza della chemiotassi (0.5 = normale). Sotto 0.1 sente solo il profumo lontano delle oasi.</td></tr>
-<tr><td><b>protease</b><br><code>protease</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.25</td><td></td></tr>
-<tr><td><b>lipase</b><br><code>lipase</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.1</td><td></td></tr>
+<tr><td><b>Proteasi</b><br><code>protease</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.25</td><td>Enzima per digerire le proteine (oasi arancioni). Costa energia a ogni tick.</td></tr>
+<tr><td><b>Lipasi</b><br><code>lipase</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.1</td><td>Enzima per digerire i grassi (oasi gialle), il cibo più ricco. Costa energia a ogni tick.</td></tr>
+<tr><td><b>Batteriocine</b><br><code>bacteriocin</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.15</td><td>Veleno di colonia: colpisce solo le colonie rivali (compagni e alleati sono immuni). Costa energia.</td></tr>
+<tr><td><b>Pilo</b><br><code>pilus</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Voglia di incrociarsi (coniugazione) con batteri di altre colonie: da qui nascono gli ibridi e le specie nuove.</td></tr>
+<tr><td><b>Nuoto</b><br><code>swim</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Flagelli potenti: sopra 0.5 il batterio attraversa i fiumi senza annegare. Si somma a quello che ha imparato attraversando.</td></tr>
+<tr><td><b>Cacciatore di protozoi</b><br><code>hunter</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Sopra 0.5 il vegetariano attacca i protozoi e, se inghiottito, spesso li uccide da dentro.</td></tr>
 </table>
 
 <h2 id="mutazioni">Mutazioni ed evoluzione</h2>
@@ -730,6 +735,85 @@ pesa l'odore che segue nel deserto (chemiotassi verso il cibo che rende di più)
 viaggio. I gusti imparati passano alle figlie. Nel pannello: oasi per tipo e gusto medio dei vegetariani; per il
 batterio selezionato: enzimi e gusto.</p>
 
+<h3>Colonie concorrenti</h3>
+<p>All'inizio nascono 5 colonie, ognuna con 10 fondatori, un nome, un colore e una propria
+oasi di zuccheri: 3 intorno al centro della zona fertile centrale (dove c'è un'oasi contesa) e le altre in
+un'altra zona. Ogni colonia fondatrice è anche una specie a sé. I figli restano nella colonia della madre. Parenti si è
+solo nella stessa colonia.</p>
+<p>Le colonie <b>competono</b>: si contendono le oasi (tra stranieri anche le colombe lottano per il cibo) e si combattono
+con le <b>batteriocine</b> (gene <i>batteriocine</i>), veleni che ogni colonia rilascia nel suo campo chimico e che
+colpiscono solo le colonie non alleate (danno 0.005 per unità, ridotto dalla resistenza e dal biofilm).
+Chi le produce e i suoi compagni sono immuni, come nei batteri veri. La mappa "colonie (batteriocine)" del tasto
+<kbd>T</kbd> mostra i territori: il colore della colonia più velenosa in ogni punto.</p>
+<p><b>Rancore e guerre</b>: ogni colonia ricorda chi la avvelena. Sopra 30 di rancore le due colonie sono
+<b>in guerra</b> e producono il 60% di batteriocine in più. Il rancore si dimentica piano (×0.9 ogni
+200 tick) e la guerra finisce quando scende sotto il 30% della soglia.</p>
+<h3>Alleanze contro il più forte</h3>
+<p>Ogni 200 tick si controllano le colonie. Se la più grande ha più di 1.5 volte i membri della seconda,
+le colonie vicine (centro entro 9000 pixel, almeno due) <b>si alleano contro di lei</b>: tra alleate niente
+batteriocine né lotte per il cibo, gli allarmi passano più forti, gli incroci sono 2 volte più facili, e tutte
+sono in guerra con la colonia minacciosa. L'alleanza si scioglie quando la minaccia scende sotto 1.15 volte la
+seconda colonia.</p>
+<h3>Colonie specializzate</h3>
+<p>Ogni colonia fondatrice parte con un gene più alto (+45% del suo intervallo): una specialità.
+Le specialità sono:</p>
+<ul><li><b>raccoglitrice</b> (gene <code>efficiency</code>)</li><li><b>guerriera</b> (gene <code>bacteriocin</code>)</li><li><b>costruttrice</b> (gene <code>builder</code>)</li><li><b>esploratrice</b> (gene <code>curiosity</code>)</li><li><b>buongustaia</b> (gene <code>lipase</code>)</li><li><b>nuotatrice</b> (gene <code>swim</code>)</li><li><b>cacciatrice</b> (gene <code>hunter</code>)</li><li><b>corazzata</b> (gene <code>resistance</code>)</li></ul>
+<p>Cacciatrici di protozoi, nuotatrici e guerriere ci sono sempre. Poi la specialità <b>cambia con l'evoluzione</b>: ogni
+200 tick è il gene in cui la colonia supera di più la media di tutte le altre.</p>
+<h3>Incroci e nuove specie</h3>
+<p>Due vegetariani di colonie diverse che si toccano possono <b>incrociarsi</b> (coniugazione con il pilo): probabilità
+0.05 per tick di contatto × gene <i>pilo</i> di entrambi. Chi riceve tiene una copia del genoma dell'altro e, alla
+divisione successiva, una delle due figlie nasce <b>ibrida</b>: ogni gene a caso da uno dei due genitori, il cervello a
+metà tra i due, il colore in mezzo. Con probabilità 0.35 (se le colonie vive sono meno di 12)
+l'ibrido fonda una <b>colonia nuova</b> (con un nome che ricorda le due madri, per esempio "Fiordo (Aur×Bor)") e una
+<b>specie nuova</b> nell'albero genealogico. Per 1500 tick la colonia ibrida è alleata delle due colonie madri,
+così non viene uccisa subito dalle loro batteriocine.</p>
+
+<h3>Fiumi che separano le specie</h3>
+<p>2 fiumi larghi 160 pixel attraversano tutto il campo con anse ampie fino a 900 pixel. Ognuno passa
+esattamente tra le case di due colonie vicine, che così restano separate. Nel fiume:</p>
+<ul><li>la <b>corrente</b> trascina a valle (0.6 pixel per tick × (1 − nuoto));</li>
+<li>chi non sa nuotare si sfinisce: perde 1.6 × (1 − nuoto)² di energia per tick e se l'energia finisce in acqua
+<b>annega</b> (niente letargo);</li>
+<li>si può bere; il cibo invece viene portato via.</li></ul>
+<p>Il <b>nuoto</b> è il gene <i>nuoto</i> più quello che si <b>impara</b>: ogni attraversamento riuscito aggiunge
+0.35 di abilità (al massimo 1, che vale +0.5), e l'abilità passa alle figlie come cultura
+(all'80%). Con nuoto almeno 0.5 gli occhi vedono il fiume come acqua; sotto lo vedono come un
+muro e il piano di viaggio evita le oasi oltre il fiume (punteggio × 0.05). I flagelli costano
+0.02 di energia per tick × gene. Così due colonie separate da un fiume evolvono ognuna per conto suo
+(<b>speciazione allopatrica</b>) finché una delle due impara ad attraversarlo. Nel pannello: batteri in acqua, annegati e
+attraversamenti riusciti.</p>
+
+<h3>Predatori esterni: i protozoi</h3>
+<p>Dal tick 800 arrivano dall'esterno 4 <b>protozoi</b> (amebe, le grandi cellule viola con il nucleo e
+gli pseudopodi). Poi, ogni 1500 tick, se ce ne sono meno di 3 ne arrivano altri 2. Un protozoo:</p>
+<ul><li>sente i batteri entro 180 pixel e va verso il più vicino; altrimenti fiuta una zona abitata e ci va
+(la cambia ogni 300 tick); velocità 0.9;</li>
+<li>inghiotte (fagocitosi) qualunque batterio che tocca, vegetariano o carnivoro, uno ogni 12 tick, e ne
+ricava il 60% dell'energia; il biofilm respinge il morso nell'80% dei casi, le spore nel 50%;</li>
+<li>consuma 0.15 per tick, cresce (raggio da 22 a 40), si divide in due a 700
+di energia (al massimo 30 protozoi) e muore di fame o dopo 12000 tick, lasciando nutrienti sul terreno;</li>
+<li>i vegetariani che lo vedono danno l'allarme e scappano.</li></ul>
+<h3>Batteri cacciatori di protozoi</h3>
+<p>I vegetariani con il gene <i>cacciatore</i> sopra 0.5 non scappano: puntano i protozoi entro 220 pixel e a
+contatto li avvelenano (2.5 × gene di energia per tick, di cui guadagnano il 60%). Se vengono
+inghiottiti, con probabilità 0.9 × gene sopravvivono dentro il protozoo, lo infettano (diventa verdastro e
+lento) e dopo 300 tick lo uccidono: ne escono 3 nuovi cacciatori, come fa Legionella con le amebe.
+Il gene costa 0.02 per tick × gene, quindi conviene solo dove ci sono protozoi.</p>
+
+<h3>Dashboard e parametri in tempo reale</h3>
+<p>Il tasto <kbd>TAB</kbd> apre la <b>dashboard</b> a tutto schermo; la simulazione intanto continua (<kbd>SPAZIO</kbd> la mette
+in pausa). Schede (click, frecce ←/→ o tasti 1-5):</p>
+<ul><li><b>Panoramica</b>: i numeri principali e i grafici di popolazione, colonie, specie e intelligenza;</li>
+<li><b>Colonie</b>: tabella con membri, picco, specialità, alleanze (+) e guerre (×), la storia di ogni colonia e i fatti
+importanti (alleanze, guerre, ibridi, estinzioni, arrivo dei protozoi);</li>
+<li><b>Ecologia</b>: cause di morte, tipi di cibo e gusti, protozoi e cacciatori, fiumi e nuotatori;</li>
+<li><b>Evoluzione</b>: il valore medio di ogni gene rispetto al valore iniziale, con la sua storia;</li>
+<li><b>Parametri</b>: 26 cursori per cambiare le regole mentre la simulazione gira (cibo, metabolismo, mutazioni,
+carnivori, tossine, batteriocine, incroci, fiumi, protozoi, apprendimento). Un parametro cambiato diventa giallo; la
+lineetta indica il valore iniziale; "Ripristina valori iniziali" torna a quelli di <code>config.py</code>. I cambi non vengono
+scritti in <code>config.py</code>.</li></ul>
+
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
@@ -896,7 +980,7 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PUSH_STRENGTH</code></td><td class=num>1</td><td>1 = gli urti separano del tutto i batteri (niente sovrapposizioni)</td></tr>
 </table>
 <h3>Genetica (MUTAZIONI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5), &#x27;protease&#x27;: (0.0, 1.0, 0.25), &#x27;lipase&#x27;: (0.0, 1.0, 0.1)}</td><td></td></tr>
+<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5), &#x27;protease&#x27;: (0.0, 1.0, 0.25), &#x27;lipase&#x27;: (0.0, 1.0, 0.1), &#x27;bacteriocin&#x27;: (0.0, 1.0, 0.15), &#x27;pilus&#x27;: (0.0, 1.0, 0.3), &#x27;swim&#x27;: (0.0, 1.0, 0.05), &#x27;hunter&#x27;: (0.0, 1.0, 0.05)}</td><td></td></tr>
 <tr><td><code>MUTATION_RATE</code></td><td class=num>0.15</td><td>probabilità che ciascun gene muti alla nascita</td></tr>
 <tr><td><code>MUTATION_STRENGTH</code></td><td class=num>0.08</td><td>ampiezza della mutazione (frazione dell&#x27;intervallo del gene)</td></tr>
 <tr><td><code>BRAIN_MUTATION_RATE</code></td><td class=num>0.1</td><td></td></tr>
@@ -1173,9 +1257,83 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>TASTE_LEARN</code></td><td class=num>0.05</td><td>RICERCA DEL CIBO MIGLIORE: velocità con cui impara quanto rende ogni tipo</td></tr>
 <tr><td><code>TASTE_MIN</code></td><td class=num>0.2</td><td>anche il cibo meno gradito pesa almeno il 20%</td></tr>
 </table>
+<h3>Colonie</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>COLONIES_START</code></td><td class=num>5</td><td>colonie all&#x27;inizio (3 nella zona centrale, 2 in un&#x27;altra zona)</td></tr>
+<tr><td><code>COLONIES_MAX</code></td><td class=num>12</td><td>numero massimo di colonie vive (le colonie ibride nascono finché c&#x27;è posto)</td></tr>
+<tr><td><code>COLONY_PER_CLUSTER</code></td><td class=num>3</td><td>colonie che nascono nella stessa zona fertile (vicine e rivali)</td></tr>
+<tr><td><code>COLONY_HOME_DIST</code></td><td class=num>1100</td><td>distanza della casa di ogni colonia dal centro della zona</td></tr>
+<tr><td><code>COLONY_HOME_ANGLES</code></td><td class=num>(0, 120, 200)</td><td>posizione delle case intorno al centro (gradi)</td></tr>
+<tr><td><code>COLONY_FOUNDERS</code></td><td class=num>10</td><td>batteri fondatori di ogni colonia</td></tr>
+<tr><td><code>COLONY_EVERY</code></td><td class=num>200</td><td>ogni quanti tick si aggiornano rapporti, alleanze e specialità</td></tr>
+<tr><td><code>COLONY_NAMES</code></td><td class=num>(&#x27;Aurora&#x27;, &#x27;Borea&#x27;, &#x27;Cobalto&#x27;, &#x27;Duna&#x27;, &#x27;Ebano&#x27;, &#x27;Fiordo&#x27;, &#x27;Giada&#x27;, &#x27;Indaco&#x27;, &#x27;Lapis&#x27;, &#x27;Marea&#x27;, &#x27;Nebbia&#x27;, &#x27;Opale&#x27;, &#x27;Prisma&#x27;, &#x27;Quarzo&#x27;, &#x27;Rugiada&#x27;, &#x27;Selva&#x27;, &#x27;Tundra&#x27;, &#x27;Vento&#x27;, &#x27;Zefiro&#x27;, &#x27;Ambra&#x27;)</td><td></td></tr>
+<tr><td><code>SPECIALTY_BOOST</code></td><td class=num>0.45</td><td>(frazione dell&#x27;intervallo del gene)</td></tr>
+<tr><td><code>SPECIALTIES_ALWAYS</code></td><td class=num>(&#x27;cacciatrice&#x27;, &#x27;nuotatrice&#x27;, &#x27;guerriera&#x27;)</td><td>specialità sempre presenti all&#x27;inizio</td></tr>
+<tr><td><code>SPECIALTIES</code></td><td class=num>{&#x27;raccoglitrice&#x27;: &#x27;efficiency&#x27;, &#x27;guerriera&#x27;: &#x27;bacteriocin&#x27;, &#x27;costruttrice&#x27;: &#x27;builder&#x27;, &#x27;esploratrice&#x27;: &#x27;curiosity&#x27;, &#x27;buongustaia&#x27;: &#x27;lipase&#x27;, &#x27;nuotatrice&#x27;: &#x27;swim&#x27;, &#x27;cacciatrice&#x27;: &#x27;hunter&#x27;, &#x27;corazzata&#x27;: &#x27;resistance&#x27;}</td><td>nome della specialità -&gt; gene che la definisce</td></tr>
+<tr><td><code>BACTERIOCIN_EMIT</code></td><td class=num>1</td><td>rilascio per tick = gene × raggio² × questo / 100</td></tr>
+<tr><td><code>BACTERIOCIN_DECAY</code></td><td class=num>0.8</td><td>si degradano (fattore per aggiornamento dei campi)</td></tr>
+<tr><td><code>BACTERIOCIN_DAMAGE</code></td><td class=num>0.005</td><td>energia persa per tick per unità di batteriocina nemica</td></tr>
+<tr><td><code>BACTERIOCIN_COST</code></td><td class=num>0.05</td><td>costo per tick di produrle (× gene)</td></tr>
+<tr><td><code>WAR_BOOST</code></td><td class=num>1.6</td><td>in guerra (o contro il nemico comune) se ne producono di più</td></tr>
+<tr><td><code>ALLIANCE_THREAT</code></td><td class=num>1.5</td><td>la più grande è una minaccia se ha 1.5 volte la popolazione della seconda</td></tr>
+<tr><td><code>ALLIANCE_RANGE</code></td><td class=num>9000</td><td>si alleano le colonie con il centro entro questa distanza dalla minaccia</td></tr>
+<tr><td><code>ALLIANCE_END</code></td><td class=num>1.15</td><td>l&#x27;alleanza si scioglie quando la minaccia scende sotto 1.15 volte la seconda</td></tr>
+<tr><td><code>HOSTILITY_DECAY</code></td><td class=num>0.9</td><td>il rancore tra colonie si dimentica piano (per aggiornamento)</td></tr>
+<tr><td><code>WAR_HOSTILITY</code></td><td class=num>30</td><td>sopra questo rancore due colonie sono in guerra</td></tr>
+<tr><td><code>CONJ_RATE</code></td><td class=num>0.05</td><td>probabilità per tick di contatto (× pilo di entrambi)</td></tr>
+<tr><td><code>CONJ_ALLY</code></td><td class=num>2</td><td>tra colonie alleate gli incroci sono 2 volte più facili</td></tr>
+<tr><td><code>HYBRID_COLONY_CHANCE</code></td><td class=num>0.35</td><td>probabilità che un ibrido fondi una colonia nuova (se c&#x27;è posto)</td></tr>
+<tr><td><code>HYBRID_GRACE</code></td><td class=num>1500</td><td>per questi tick la colonia ibrida è alleata delle due colonie madri</td></tr>
+<tr><td><code>COLONY_MIN_ALIVE</code></td><td class=num>3</td><td>sotto questi membri una colonia non conta per le alleanze</td></tr>
+</table>
+<h3>Fiumi</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>RIVERS</code></td><td class=num>2</td><td>fiumi: ognuno separa le prime due colonie di una zona</td></tr>
+<tr><td><code>RIVER_WIDTH</code></td><td class=num>160</td><td>larghezza del fiume (pixel)</td></tr>
+<tr><td><code>RIVER_MEANDER</code></td><td class=num>900</td><td>ampiezza delle anse</td></tr>
+<tr><td><code>RIVER_FLOW</code></td><td class=num>0.6</td><td>velocità della corrente (pixel per tick) per chi non nuota</td></tr>
+<tr><td><code>RIVER_COST</code></td><td class=num>1.6</td><td>energia persa per tick in acqua da chi non sa nuotare (× (1 − swim)²)</td></tr>
+<tr><td><code>SWIM_COST</code></td><td class=num>0.02</td><td>costo per tick dei flagelli da nuotatore (× gene swim)</td></tr>
+<tr><td><code>SWIM_SAFE</code></td><td class=num>0.5</td><td>sopra questo gene il fiume non fa paura (gli occhi lo vedono come acqua, non come muro)</td></tr>
+<tr><td><code>RIVER_LEARN</code></td><td class=num>0.5</td><td>IMPARARE A NUOTARE: nuoto effettivo = gene swim + questo × abilità imparata</td></tr>
+<tr><td><code>RIVER_SKILL_GAIN</code></td><td class=num>0.35</td><td>abilità guadagnata a ogni attraversamento riuscito (massimo 1)</td></tr>
+<tr><td><code>RIVER_PLAN_PENALTY</code></td><td class=num>0.05</td><td>chi non sa nuotare non pianifica viaggi oltre il fiume (punteggio × questo)</td></tr>
+</table>
+<h3>Predatori esterni (protozoi)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>PROTO_FIRST</code></td><td class=num>800</td><td>i primi protozoi arrivano dopo questo tick</td></tr>
+<tr><td><code>PROTO_START</code></td><td class=num>4</td><td>quanti arrivano la prima volta</td></tr>
+<tr><td><code>PROTO_ARRIVE</code></td><td class=num>1500</td><td>ogni quanti tick ne arrivano altri, se sono pochi</td></tr>
+<tr><td><code>PROTO_MIN</code></td><td class=num>3</td><td>se ce ne sono meno di così, ne arrivano PROTO_ARRIVE_N</td></tr>
+<tr><td><code>PROTO_ARRIVE_N</code></td><td class=num>2</td><td></td></tr>
+<tr><td><code>PROTO_ARRIVE_DIST</code></td><td class=num>600</td><td>arrivano a questa distanza da un batterio</td></tr>
+<tr><td><code>PROTO_GOAL_EVERY</code></td><td class=num>300</td><td>ogni quanti tick scelgono una nuova zona abitata da raggiungere (fiutandola)</td></tr>
+<tr><td><code>PROTO_MAX</code></td><td class=num>30</td><td>numero massimo di protozoi</td></tr>
+<tr><td><code>PROTO_RADIUS</code></td><td class=num>(22.0, 40.0)</td><td>raggio da appena nato a pronto a dividersi</td></tr>
+<tr><td><code>PROTO_SPEED</code></td><td class=num>0.9</td><td>velocità (più lenti dei vegetariani, quanto i carnivori)</td></tr>
+<tr><td><code>PROTO_VIEW</code></td><td class=num>180</td><td>distanza a cui sente i batteri</td></tr>
+<tr><td><code>PROTO_ENERGY</code></td><td class=num>300</td><td>energia iniziale</td></tr>
+<tr><td><code>PROTO_DIVIDE</code></td><td class=num>700</td><td>energia per dividersi in due</td></tr>
+<tr><td><code>PROTO_METABOLISM</code></td><td class=num>0.15</td><td>consumo per tick</td></tr>
+<tr><td><code>PROTO_GAIN</code></td><td class=num>0.6</td><td>frazione dell&#x27;energia della preda che ottiene</td></tr>
+<tr><td><code>PROTO_DIGEST</code></td><td class=num>12</td><td>tick tra un boccone e l&#x27;altro</td></tr>
+<tr><td><code>PROTO_LIFE</code></td><td class=num>12000</td><td>vita massima</td></tr>
+<tr><td><code>PROTO_BIOFILM_SHIELD</code></td><td class=num>0.8</td><td>probabilità che il biofilm respinga il morso</td></tr>
+<tr><td><code>PROTO_ALARM</code></td><td class=num>0.9</td><td>forza dell&#x27;allarme dato da chi vede un protozoo</td></tr>
+<tr><td><code>PROTO_NUTRIENT</code></td><td class=num>0.8</td><td>nutrienti liberati per cella (raggio 4 celle) quando un protozoo muore</td></tr>
+<tr><td><code>HUNTER_MIN</code></td><td class=num>0.5</td><td>sopra questo gene il vegetariano è un cacciatore di protozoi</td></tr>
+<tr><td><code>HUNTER_VIEW</code></td><td class=num>220</td><td>distanza a cui un cacciatore punta un protozoo</td></tr>
+<tr><td><code>HUNTER_DAMAGE</code></td><td class=num>2.5</td><td>energia tolta al protozoo per tick di contatto (× gene)</td></tr>
+<tr><td><code>HUNTER_GAIN</code></td><td class=num>0.6</td><td>frazione del danno che il cacciatore guadagna in energia</td></tr>
+<tr><td><code>HUNTER_SURVIVE</code></td><td class=num>0.9</td><td>probabilità (× gene) di sopravvivere se inghiottito: infetta il protozoo</td></tr>
+<tr><td><code>HUNTER_INFECT_TICKS</code></td><td class=num>300</td><td>il protozoo infettato muore dopo questi tick e libera nuovi cacciatori</td></tr>
+<tr><td><code>HUNTER_BURST</code></td><td class=num>3</td><td>cacciatori che escono dal protozoo morto</td></tr>
+<tr><td><code>HUNTER_COST</code></td><td class=num>0.02</td><td>costo per tick (× gene)</td></tr>
+</table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Tre tipi di cibo (zuccheri, proteine, grassi) con energie diverse, geni degli enzimi (proteasi, lipasi) e preferenze imparate: i batteri imparano qual è il cibo migliore per loro e lo cercano.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Dashboard (tasto TAB) con 5 schede e parametri modificabili in tempo reale.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Predatori esterni: protozoi (amebe) che arrivano dall&#x27;esterno e inghiottono i batteri; batteri cacciatori di protozoi (gene cacciatore) che li avvelenano e li uccidono da dentro.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Fiumi che attraversano il campo e separano le colonie: corrente, annegamento, gene del nuoto e abilità di nuoto imparata attraversando (passa alle figlie).</td></tr>
+<tr><td class=num>2026-12-22</td><td>Colonie concorrenti (5 all&#x27;inizio) con nome, colore e specialità; batteriocine, rancore e guerre; alleanze contro la colonia più forte; incroci tra colonie che creano ibridi, colonie e specie nuove.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Tre tipi di cibo (zuccheri, proteine, grassi) con energie diverse, geni degli enzimi (proteasi, lipasi) e preferenze imparate: i batteri imparano qual è il cibo migliore per loro e lo cercano.</td></tr>
 <tr><td class=num>2026-12-21</td><td>I carnivori mangiano i vegetariani anche in letargo, spore comprese (prima le spore erano &quot;troppo dure&quot;: i carnivori le inseguivano senza poterle mangiare).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Risveglio per il cibo: un batterio in letargo che vede del cibo vicino (sotto di sé o entro la sua vista) si riprende subito con un po&#x27; di energia e va a mangiare.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Carnivori più forti: velocità all&#x27;85% (prima 75%, restano più lenti dei vegetariani), balzo sulla preda (cattura a 1.3 volte la distanza di contatto), prede fino a 1.4 volte il loro raggio (prima 1.2), 90% dell&#x27;energia della preda (prima 80%), digestione di 40 tick (prima 60).</td></tr>

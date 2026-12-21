@@ -13,12 +13,20 @@ import re
 from pathlib import Path
 
 import config as C
+import dashboard
 import genome
 
 ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Dashboard (tasto TAB) con 5 schede e parametri modificabili in tempo reale."),
+    ("2026-12-22", "Predatori esterni: protozoi (amebe) che arrivano dall'esterno e inghiottono i batteri; batteri "
+                   "cacciatori di protozoi (gene cacciatore) che li avvelenano e li uccidono da dentro."),
+    ("2026-12-22", "Fiumi che attraversano il campo e separano le colonie: corrente, annegamento, gene del nuoto e "
+                   "abilità di nuoto imparata attraversando (passa alle figlie)."),
+    ("2026-12-22", "Colonie concorrenti (5 all'inizio) con nome, colore e specialità; batteriocine, rancore e guerre; "
+                   "alleanze contro la colonia più forte; incroci tra colonie che creano ibridi, colonie e specie nuove."),
     ("2026-12-22", "Tre tipi di cibo (zuccheri, proteine, grassi) con energie diverse, geni degli enzimi (proteasi, "
                    "lipasi) e preferenze imparate: i batteri imparano qual è il cibo migliore per loro e lo cercano."),
     ("2026-12-21", "I carnivori mangiano i vegetariani anche in letargo, spore comprese (prima le spore erano "
@@ -130,6 +138,12 @@ GENI_DESCR = {
     "eyesight": ("Vista", "Portata degli occhi (0.5 = normale). Sotto 0.1 il batterio è cieco ma risparmia energia."),
     "hearing": ("Udito", "Portata a cui sente le voci (0.5 = normale). Sotto 0.1 è sordo."),
     "smell": ("Olfatto fine", "Forza della chemiotassi (0.5 = normale). Sotto 0.1 sente solo il profumo lontano delle oasi."),
+    "protease": ("Proteasi", "Enzima per digerire le proteine (oasi arancioni). Costa energia a ogni tick."),
+    "lipase": ("Lipasi", "Enzima per digerire i grassi (oasi gialle), il cibo più ricco. Costa energia a ogni tick."),
+    "bacteriocin": ("Batteriocine", "Veleno di colonia: colpisce solo le colonie rivali (compagni e alleati sono immuni). Costa energia."),
+    "pilus": ("Pilo", "Voglia di incrociarsi (coniugazione) con batteri di altre colonie: da qui nascono gli ibridi e le specie nuove."),
+    "swim": ("Nuoto", f"Flagelli potenti: sopra {C.SWIM_SAFE} il batterio attraversa i fiumi senza annegare. Si somma a quello che ha imparato attraversando."),
+    "hunter": ("Cacciatore di protozoi", f"Sopra {C.HUNTER_MIN} il vegetariano attacca i protozoi e, se inghiottito, spesso li uccide da dentro."),
     "hue": ("Colore", "Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
 }
 
@@ -283,6 +297,7 @@ python main.py</div>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
 <tr><td><kbd>T</kbd></td><td>Cambia la mappa dell'ambiente sopra il campo: nessuna, temperatura, pH, tossine, rifiuti, fagi, quorum, nutrienti diffusi</td></tr>
 <tr><td><kbd>G</kbd></td><td>Mostra / nasconde l'albero genealogico delle specie</td></tr>
+<tr><td><kbd>TAB</kbd></td><td><b>Dashboard</b>: panoramica, colonie, ecologia, evoluzione dei geni e parametri da cambiare in tempo reale</td></tr>
 <tr><td><kbd>F1</kbd> o <kbd>?</kbd></td><td>Elenco di tutti i comandi sullo schermo</td></tr>
 <tr><td><kbd>K</kbd> / <kbd>L</kbd></td><td>Salva la colonia / carica l'ultimo salvataggio (premendo ancora L, quelli più vecchi)</td></tr>
 <tr><td><kbd>H</kbd></td><td>Finestra dei grafici storici</td></tr>
@@ -901,6 +916,85 @@ di cibo per lui (velocità {fmt(C.TASTE_LEARN)}) e ne ricava una <b>preferenza</
 pesa l'odore che segue nel deserto (chemiotassi verso il cibo che rende di più) e la scelta dell'oasi nel piano di
 viaggio. I gusti imparati passano alle figlie. Nel pannello: oasi per tipo e gusto medio dei vegetariani; per il
 batterio selezionato: enzimi e gusto.</p>
+
+<h3>Colonie concorrenti</h3>
+<p>All'inizio nascono {C.COLONIES_START} colonie, ognuna con {C.COLONY_FOUNDERS} fondatori, un nome, un colore e una propria
+oasi di zuccheri: {C.COLONY_PER_CLUSTER} intorno al centro della zona fertile centrale (dove c'è un'oasi contesa) e le altre in
+un'altra zona. Ogni colonia fondatrice è anche una specie a sé. I figli restano nella colonia della madre. Parenti si è
+solo nella stessa colonia.</p>
+<p>Le colonie <b>competono</b>: si contendono le oasi (tra stranieri anche le colombe lottano per il cibo) e si combattono
+con le <b>batteriocine</b> (gene <i>batteriocine</i>), veleni che ogni colonia rilascia nel suo campo chimico e che
+colpiscono solo le colonie non alleate (danno {fmt(C.BACTERIOCIN_DAMAGE)} per unità, ridotto dalla resistenza e dal biofilm).
+Chi le produce e i suoi compagni sono immuni, come nei batteri veri. La mappa "colonie (batteriocine)" del tasto
+<kbd>T</kbd> mostra i territori: il colore della colonia più velenosa in ogni punto.</p>
+<p><b>Rancore e guerre</b>: ogni colonia ricorda chi la avvelena. Sopra {fmt(C.WAR_HOSTILITY)} di rancore le due colonie sono
+<b>in guerra</b> e producono il {fmt(round((C.WAR_BOOST-1)*100))}% di batteriocine in più. Il rancore si dimentica piano (×{fmt(C.HOSTILITY_DECAY)} ogni
+{C.COLONY_EVERY} tick) e la guerra finisce quando scende sotto il 30% della soglia.</p>
+<h3>Alleanze contro il più forte</h3>
+<p>Ogni {C.COLONY_EVERY} tick si controllano le colonie. Se la più grande ha più di {fmt(C.ALLIANCE_THREAT)} volte i membri della seconda,
+le colonie vicine (centro entro {C.ALLIANCE_RANGE} pixel, almeno due) <b>si alleano contro di lei</b>: tra alleate niente
+batteriocine né lotte per il cibo, gli allarmi passano più forti, gli incroci sono {fmt(C.CONJ_ALLY)} volte più facili, e tutte
+sono in guerra con la colonia minacciosa. L'alleanza si scioglie quando la minaccia scende sotto {fmt(C.ALLIANCE_END)} volte la
+seconda colonia.</p>
+<h3>Colonie specializzate</h3>
+<p>Ogni colonia fondatrice parte con un gene più alto (+{fmt(round(C.SPECIALTY_BOOST*100))}% del suo intervallo): una specialità.
+Le specialità sono:</p>
+<ul>{"".join(f"<li><b>{e(k)}</b> (gene <code>{e(v)}</code>)</li>" for k, v in C.SPECIALTIES.items())}</ul>
+<p>Cacciatrici di protozoi, nuotatrici e guerriere ci sono sempre. Poi la specialità <b>cambia con l'evoluzione</b>: ogni
+{C.COLONY_EVERY} tick è il gene in cui la colonia supera di più la media di tutte le altre.</p>
+<h3>Incroci e nuove specie</h3>
+<p>Due vegetariani di colonie diverse che si toccano possono <b>incrociarsi</b> (coniugazione con il pilo): probabilità
+{fmt(C.CONJ_RATE)} per tick di contatto × gene <i>pilo</i> di entrambi. Chi riceve tiene una copia del genoma dell'altro e, alla
+divisione successiva, una delle due figlie nasce <b>ibrida</b>: ogni gene a caso da uno dei due genitori, il cervello a
+metà tra i due, il colore in mezzo. Con probabilità {fmt(C.HYBRID_COLONY_CHANCE)} (se le colonie vive sono meno di {C.COLONIES_MAX})
+l'ibrido fonda una <b>colonia nuova</b> (con un nome che ricorda le due madri, per esempio "Fiordo (Aur×Bor)") e una
+<b>specie nuova</b> nell'albero genealogico. Per {C.HYBRID_GRACE} tick la colonia ibrida è alleata delle due colonie madri,
+così non viene uccisa subito dalle loro batteriocine.</p>
+
+<h3>Fiumi che separano le specie</h3>
+<p>{C.RIVERS} fiumi larghi {C.RIVER_WIDTH} pixel attraversano tutto il campo con anse ampie fino a {C.RIVER_MEANDER} pixel. Ognuno passa
+esattamente tra le case di due colonie vicine, che così restano separate. Nel fiume:</p>
+<ul><li>la <b>corrente</b> trascina a valle ({fmt(C.RIVER_FLOW)} pixel per tick × (1 − nuoto));</li>
+<li>chi non sa nuotare si sfinisce: perde {fmt(C.RIVER_COST)} × (1 − nuoto)² di energia per tick e se l'energia finisce in acqua
+<b>annega</b> (niente letargo);</li>
+<li>si può bere; il cibo invece viene portato via.</li></ul>
+<p>Il <b>nuoto</b> è il gene <i>nuoto</i> più quello che si <b>impara</b>: ogni attraversamento riuscito aggiunge
+{fmt(C.RIVER_SKILL_GAIN)} di abilità (al massimo 1, che vale +{fmt(C.RIVER_LEARN)}), e l'abilità passa alle figlie come cultura
+(all'{fmt(round(C.CULTURE_KEEP*100))}%). Con nuoto almeno {fmt(C.SWIM_SAFE)} gli occhi vedono il fiume come acqua; sotto lo vedono come un
+muro e il piano di viaggio evita le oasi oltre il fiume (punteggio × {fmt(C.RIVER_PLAN_PENALTY)}). I flagelli costano
+{fmt(C.SWIM_COST)} di energia per tick × gene. Così due colonie separate da un fiume evolvono ognuna per conto suo
+(<b>speciazione allopatrica</b>) finché una delle due impara ad attraversarlo. Nel pannello: batteri in acqua, annegati e
+attraversamenti riusciti.</p>
+
+<h3>Predatori esterni: i protozoi</h3>
+<p>Dal tick {C.PROTO_FIRST} arrivano dall'esterno {C.PROTO_START} <b>protozoi</b> (amebe, le grandi cellule viola con il nucleo e
+gli pseudopodi). Poi, ogni {C.PROTO_ARRIVE} tick, se ce ne sono meno di {C.PROTO_MIN} ne arrivano altri {C.PROTO_ARRIVE_N}. Un protozoo:</p>
+<ul><li>sente i batteri entro {C.PROTO_VIEW} pixel e va verso il più vicino; altrimenti fiuta una zona abitata e ci va
+(la cambia ogni {C.PROTO_GOAL_EVERY} tick); velocità {fmt(C.PROTO_SPEED)};</li>
+<li>inghiotte (fagocitosi) qualunque batterio che tocca, vegetariano o carnivoro, uno ogni {C.PROTO_DIGEST} tick, e ne
+ricava il {fmt(round(C.PROTO_GAIN*100))}% dell'energia; il biofilm respinge il morso nell'{fmt(round(C.PROTO_BIOFILM_SHIELD*100))}% dei casi, le spore nel 50%;</li>
+<li>consuma {fmt(C.PROTO_METABOLISM)} per tick, cresce (raggio da {fmt(C.PROTO_RADIUS[0])} a {fmt(C.PROTO_RADIUS[1])}), si divide in due a {fmt(C.PROTO_DIVIDE)}
+di energia (al massimo {C.PROTO_MAX} protozoi) e muore di fame o dopo {C.PROTO_LIFE} tick, lasciando nutrienti sul terreno;</li>
+<li>i vegetariani che lo vedono danno l'allarme e scappano.</li></ul>
+<h3>Batteri cacciatori di protozoi</h3>
+<p>I vegetariani con il gene <i>cacciatore</i> sopra {fmt(C.HUNTER_MIN)} non scappano: puntano i protozoi entro {C.HUNTER_VIEW} pixel e a
+contatto li avvelenano ({fmt(C.HUNTER_DAMAGE)} × gene di energia per tick, di cui guadagnano il {fmt(round(C.HUNTER_GAIN*100))}%). Se vengono
+inghiottiti, con probabilità {fmt(C.HUNTER_SURVIVE)} × gene sopravvivono dentro il protozoo, lo infettano (diventa verdastro e
+lento) e dopo {C.HUNTER_INFECT_TICKS} tick lo uccidono: ne escono {C.HUNTER_BURST} nuovi cacciatori, come fa Legionella con le amebe.
+Il gene costa {fmt(C.HUNTER_COST)} per tick × gene, quindi conviene solo dove ci sono protozoi.</p>
+
+<h3>Dashboard e parametri in tempo reale</h3>
+<p>Il tasto <kbd>TAB</kbd> apre la <b>dashboard</b> a tutto schermo; la simulazione intanto continua (<kbd>SPAZIO</kbd> la mette
+in pausa). Schede (click, frecce ←/→ o tasti 1-5):</p>
+<ul><li><b>Panoramica</b>: i numeri principali e i grafici di popolazione, colonie, specie e intelligenza;</li>
+<li><b>Colonie</b>: tabella con membri, picco, specialità, alleanze (+) e guerre (×), la storia di ogni colonia e i fatti
+importanti (alleanze, guerre, ibridi, estinzioni, arrivo dei protozoi);</li>
+<li><b>Ecologia</b>: cause di morte, tipi di cibo e gusti, protozoi e cacciatori, fiumi e nuotatori;</li>
+<li><b>Evoluzione</b>: il valore medio di ogni gene rispetto al valore iniziale, con la sua storia;</li>
+<li><b>Parametri</b>: {len(dashboard.PARAMS)} cursori per cambiare le regole mentre la simulazione gira (cibo, metabolismo, mutazioni,
+carnivori, tossine, batteriocine, incroci, fiumi, protozoi, apprendimento). Un parametro cambiato diventa giallo; la
+lineetta indica il valore iniziale; "Ripristina valori iniziali" torna a quelli di <code>config.py</code>. I cambi non vengono
+scritti in <code>config.py</code>.</li></ul>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>

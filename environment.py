@@ -130,6 +130,9 @@ class Environment:
             i, j = np.unravel_index(int(dens.argmax()), dens.shape)
             self.phage[i, j] += C.PHAGE_SEED
 
+        # COLONIE: batteriocine di ogni colonia (danno per tick a ogni batterio)
+        bact = w.colonies.chemistry(bac, ci, cj, k)
+
         # effetti sui singoli batteri
         temp, ph, toxin, waste, phage = self.temp, self.ph, self.toxin, self.waste, self.phage
         chemo, signal = self.chemo, self.signal
@@ -174,11 +177,17 @@ class Environment:
             dmg_tox = toxin[i, j] * C.TOXIN_DAMAGE * hurt * shield * k
             # 8) RIFIUTI
             dmg_waste = waste[i, j] * C.WASTE_DAMAGE * k
-            dmg = dmg_tox + dmg_waste
+            # BATTERIOCINE delle colonie rivali (i carnivori non ne sono colpiti)
+            dmg_bact = 0.0 if b.predator else (bact[idx] * (1.0 - 0.5 * g["resistance"]) * shield * k)
+            dmg = dmg_tox + dmg_waste + dmg_bact
             if dmg > 0:
                 b.energy -= dmg
                 if b.energy <= 0:
-                    b.die("tossine" if dmg_tox >= dmg_waste else "rifiuti")
+                    if dmg_bact >= max(dmg_tox, dmg_waste):
+                        b.die("batteriocine")
+                        w.colonies.bacteriocin_kills += 1
+                    else:
+                        b.die("tossine" if dmg_tox >= dmg_waste else "rifiuti")
                     continue
             # 9) FAGI: infezione, poi esplosione dopo PHAGE_LATENCY tick
             if b.infected:

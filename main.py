@@ -49,6 +49,8 @@ def main():
     clock = pygame.time.Clock()
     world = tools.load_world(args.carica) if args.carica else World()
     renderer = Renderer(screen)
+    from dashboard import Dashboard
+    dash = Dashboard(renderer)            # DASHBOARD (TAB)
     sounds = Sounds()
 
     paused = False
@@ -64,9 +66,25 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif dash.open and event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN,
+                                              pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION):
+                # con la dashboard aperta i comandi vanno a lei (SPAZIO resta la pausa)
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_SPACE:
+                        paused = not paused
+                    else:
+                        dash.key(event.key)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    dash.mouse_down(event.pos, world)
+                elif event.type == pygame.MOUSEBUTTONUP:
+                    dash.mouse_up()
+                elif event.type == pygame.MOUSEMOTION:
+                    dash.mouse_move(event.pos, world)
             elif event.type == pygame.KEYDOWN:
                 k = event.key
-                if k == pygame.K_F1 or getattr(event, "unicode", "") == "?":
+                if k == pygame.K_TAB:
+                    dash.open = True
+                elif k == pygame.K_F1 or getattr(event, "unicode", "") == "?":
                     renderer.show_help = not renderer.show_help
                 elif k == pygame.K_ESCAPE:
                     running = False
@@ -210,7 +228,7 @@ def main():
                     world.spawn(mx, my)
 
         # tasti tenuti premuti: A/D/W/Z spostano la vista (MAIUSC = più veloce)
-        keys = pygame.key.get_pressed()
+        keys = pygame.key.get_pressed() if not dash.open else pygame.key.ScancodeWrapper([0] * 512)
         step = C.PAN_SPEED * (4 if shift else 1)
         dx = (keys[pygame.K_d] - keys[pygame.K_a]) * step
         dy = (keys[pygame.K_z] - keys[pygame.K_w]) * step
@@ -251,6 +269,11 @@ def main():
         if renderer.follow and selected is not None and selected.alive:
             renderer.center_on(selected.x, selected.y)
 
+        if dash.open:
+            dash.draw(world)
+            pygame.display.flip()
+            clock.tick(C.FPS)
+            continue
         if turbo:
             screen.fill((6, 7, 12), (0, 0, C.VIEW_W, C.VIEW_H))
             renderer.big_text("MODALITÀ VELOCE (M per tornare)", C.VIEW_W // 2, C.VIEW_H // 2 - 60)

@@ -47,6 +47,10 @@ I segui un batterio con il suo diario · U suoni ·
 
 - **Cibo**: esiste solo nelle oasi (60, raggruppate in 5 zone fertili), il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
 - **Tipi di cibo**: zuccheri (verde, ×1), proteine (arancio, ×1.6, servono proteasi) e grassi (giallo, ×2.4, servono lipasi). I batteri imparano quale cibo rende di più e lo cercano.
+- **Colonie**: 5 colonie con nome, colore e specialità competono con le batteriocine, vanno in guerra, si alleano contro la più forte e si incrociano: gli ibridi fondano colonie e specie nuove.
+- **Fiumi**: separano le colonie; chi non sa nuotare annega; il nuoto si evolve (gene) e si impara attraversando.
+- **Protozoi**: amebe predatrici che arrivano dall'esterno; i batteri cacciatori le avvelenano e le uccidono da dentro.
+- **Dashboard** (TAB): panoramica, colonie, ecologia, evoluzione dei geni e parametri modificabili in tempo reale.
 - **Mangiare**: ogni tick il batterio preleva nutrienti dalla cella in cui si trova (più è grande, più mangia) e li trasforma in energia secondo il gene *efficienza*.
 - **Metabolismo**: costo fisso ∝ area, costo di movimento ∝ velocità², costo dei sensori, e un costo per i geni "di lusso" (velocità, efficienza).
 - **Muoversi**: il cervello riceve 29 sensi (naso, 8 occhi con attenzione, memoria, 2 celle di memoria lunga, voce sentita, sorpresa, ormoni) e decide rotazione, spinta, scatto e voce. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.

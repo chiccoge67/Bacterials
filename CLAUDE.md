@@ -47,6 +47,9 @@ al manuale a ogni modifica delle regole.
 - `tools.py` — salvataggio/caricamento (pickle compresso), esportazione CSV, modalità veloce senza grafica,
   campioni (`salvataggi/campioni/`) e arena
 - `sounds.py` — suoni sintetizzati con numpy (nessun file audio)
+- `colonies.py` — colonie, batteriocine, alleanze, guerre, incroci e ibridi
+- `predators.py` — protozoi (predatori esterni) e cacciatori di protozoi
+- `dashboard.py` — dashboard a schede (TAB) e parametri in tempo reale
 - `genera_manuale.py` → `manuale.html`
 
 ## Comandi
@@ -56,6 +59,7 @@ batteri · A/D/W/Z sposta la vista (Z = giù, tastiera italiana; MAIUSC veloce) 
 rotellina o E/Q zoom (Q non esce) · click sulla minimappa per centrare · click
 sinistro cibo/selezione · click destro nuovo batterio · C centra · F cibo ·
 S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce.
+TAB dashboard (5 schede, parametri live).
 Strumenti: F1/? elenco comandi · K salva · L carica · H grafici · B cervello ·
 V evento · 1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno ·
 X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
@@ -175,6 +179,27 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     grassi, `FOOD_KINDS`, griglia `World.food_kind`), energia diversa, geni
     enzimi `protease`/`lipase` con costo, gusti imparati (`Bacterium.taste`,
     `pref`) che pesano odore (`World.taste_at`) e piano di viaggio.
+
+26. Colonie (`colonies.py`): `COLONIES_START` = 5 colonie (3 nella zona
+    centrale, 2 in un'altra), ognuna con nome, colore, specialità (gene più
+    alto, `SPECIALTIES`), una specie a sé e `Bacterium.colony`. Batteriocine
+    (gene `bacteriocin`, un campo chimico per colonia in `Colonies.field`,
+    danno in `Environment.update`), rancore → guerra, alleanze contro la
+    colonia più forte (`_alliances`), incroci con il pilo (gene `pilus`,
+    `Bacterium.mate`, `Colonies.hybrid` alla divisione → colonia e specie
+    nuove, alleate delle madri per `HYBRID_GRACE` tick). `is_kin` richiede la
+    stessa colonia.
+27. Fiumi (`World._make_rivers`, griglie `river` e `flow`): passano tra le
+    case delle prime due colonie di ogni zona; corrente, annegamento (causa
+    "annegato"), gene `swim` + `river_skill` imparata attraversando
+    (`swim_power()`), occhi: fiume = muro per chi non nuota; `plan_trip`
+    evita oasi oltre il fiume. La colonia nuotatrice nasce sulla riva.
+28. Protozoi (`predators.py`): amebe che arrivano dal tick `PROTO_FIRST`,
+    fagocitosi, divisione; cacciatori (gene `hunter` ≥ 0.5) li avvelenano a
+    contatto o li infettano da dentro (escono `HUNTER_BURST` cacciatori).
+29. Dashboard (`dashboard.py`, tasto TAB): 5 schede; la scheda Parametri
+    scrive i valori direttamente nel modulo `config` (solo parametri letti
+    come `C.NOME` al momento dell'uso; non si salvano in config.py).
 
 ## Prossimi lavori
 
