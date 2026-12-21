@@ -1,0 +1,287 @@
+"""Genera manuale.html a partire dal codice.
+
+I valori numerici (parametri, geni, sensi del cervello) vengono letti
+direttamente da config.py e genome.py, quindi il manuale è sempre allineato
+alle regole in uso. Il testo descrittivo è in questo file: quando cambiamo il
+comportamento dei batteri, aggiorniamo anche il testo qui e la cronologia.
+
+Uso:  python genera_manuale.py
+"""
+import datetime
+import html
+import re
+from pathlib import Path
+
+import config as C
+import genome
+
+ROOT = Path(__file__).parent
+
+# Cronologia delle modifiche alle regole (più recente in alto)
+CRONOLOGIA = [
+    ("2026-12-21", "Prima versione: cibo con ricrescita e diffusione, cervello neurale a 8 sensi, "
+                   "metabolismo, crescita, scissione binaria con mutazioni, morte per fame o vecchiaia, "
+                   "riciclo dei corpi."),
+]
+
+GENI_DESCR = {
+    "max_speed": ("Velocità massima", "Quanto veloce può nuotare. Più alta = raggiunge prima il cibo, ma costa energia a ogni tick."),
+    "sense_radius": ("Raggio di percezione", "A che distanza il batterio \"annusa\" il cibo davanti, a sinistra e a destra. Costa energia proporzionalmente."),
+    "efficiency": ("Efficienza", "Quanta energia ricava da un'unità di nutriente. Più alta = più energia, ma ha un costo fisso di mantenimento."),
+    "division_size": ("Taglia di divisione", "Raggio a cui il batterio si divide. Piccola = si riproduce spesso con figlie fragili; grande = meno figlie ma più robuste."),
+    "max_age": ("Età massima", "Numero di tick dopo i quali il batterio muore di vecchiaia."),
+    "hue": ("Colore", "Solo estetico. Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
+}
+
+SENSI_DESCR = {
+    "cibo_qui": "Nutriente nella cella in cui si trova (0 = vuota, 1 = piena).",
+    "cibo_davanti": "Nutriente davanti, alla distanza di percezione, meno quello qui. Positivo = davanti c'è più cibo.",
+    "cibo_sinistra": "Come sopra, 45° a sinistra.",
+    "cibo_destra": "Come sopra, 45° a destra.",
+    "energia": "Energia attuale / 100 (massimo 2).",
+    "affollamento": "Numero di vicini entro 30 pixel / 6 (massimo 2).",
+    "dimensione": "Raggio attuale / taglia di divisione (1 = pronto a dividersi).",
+    "bias": "Costante 1: permette al cervello di avere comportamenti di base.",
+}
+
+
+def e(x):
+    return html.escape(str(x))
+
+
+def fmt(v):
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v)
+
+
+def parametri_da_config():
+    """Legge config.py e restituisce [(sezione, [(nome, valore, commento)])]."""
+    sezioni, corrente = [], None
+    testo = (ROOT / "config.py").read_text(encoding="utf-8")
+    for riga in testo.splitlines():
+        m = re.match(r"#\s*---\s*(.+?)\s*-*$", riga)
+        if m:
+            corrente = (m.group(1), [])
+            sezioni.append(corrente)
+            continue
+        m = re.match(r"([A-Z_]+)\s*=\s*([^#]+?)\s*(?:#\s*(.*))?$", riga)
+        if m and corrente is not None and hasattr(C, m.group(1)):
+            corrente[1].append((m.group(1), fmt(getattr(C, m.group(1))), m.group(3) or ""))
+    return [s for s in sezioni if s[1]]
+
+
+def tabella_parametri():
+    out = []
+    for titolo, righe in parametri_da_config():
+        out.append(f"<h3>{e(titolo)}</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>")
+        for nome, val, comm in righe:
+            out.append(f"<tr><td><code>{e(nome)}</code></td><td class=num>{e(val)}</td><td>{e(comm)}</td></tr>")
+        out.append("</table>")
+    return "\n".join(out)
+
+
+def tabella_geni():
+    out = ["<table><tr><th>Gene</th><th>Min</th><th>Max</th><th>Iniziale</th><th>Effetto</th></tr>"]
+    for nome, (lo, hi, mean) in C.GENES.items():
+        titolo, descr = GENI_DESCR.get(nome, (nome, ""))
+        out.append(f"<tr><td><b>{e(titolo)}</b><br><code>{e(nome)}</code></td>"
+                   f"<td class=num>{fmt(lo)}</td><td class=num>{fmt(hi)}</td>"
+                   f"<td class=num>{fmt(mean)}</td><td>{e(descr)}</td></tr>")
+    out.append("</table>")
+    return "\n".join(out)
+
+
+def tabella_sensi():
+    out = ["<table><tr><th>#</th><th>Senso</th><th>Cosa misura</th></tr>"]
+    for i, nome in enumerate(genome.INPUTS, 1):
+        out.append(f"<tr><td class=num>{i}</td><td><code>{e(nome)}</code></td><td>{e(SENSI_DESCR.get(nome, ''))}</td></tr>")
+    out.append("</table>")
+    return "\n".join(out)
+
+
+def cronologia():
+    return "\n".join(f"<tr><td class=num>{e(d)}</td><td>{e(t)}</td></tr>" for d, t in CRONOLOGIA)
+
+
+CSS = """
+:root{--bg:#0f1118;--panel:#181b25;--line:#2a2f3e;--text:#d9dee8;--dim:#8a91a3;--acc:#ffd98a;--blue:#6ec8ff;--green:#7ed26e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+nav{position:fixed;top:0;left:0;bottom:0;width:230px;background:var(--panel);border-right:1px solid var(--line);padding:24px 18px;overflow:auto}
+nav h1{font-size:20px;color:var(--acc);margin:0 0 4px;letter-spacing:.05em}nav .ver{color:var(--dim);font-size:13px;margin-bottom:18px}
+nav a{display:block;color:var(--text);text-decoration:none;padding:4px 8px;border-radius:6px;font-size:14px}nav a:hover{background:var(--line)}
+main{margin-left:230px;padding:32px 48px 80px;max-width:1050px}
+h2{color:var(--acc);border-bottom:1px solid var(--line);padding-bottom:6px;margin-top:48px}h3{color:var(--blue);margin-top:28px}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:14px}th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--dim);font-weight:600}td.num{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#232838;padding:1px 5px;border-radius:4px;font-size:.9em}
+.formula{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);border-left:3px solid var(--green);padding:10px 14px;margin:10px 0;white-space:pre-wrap}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0}
+ol.steps li{margin:6px 0}img{max-width:100%;border:1px solid var(--line);border-radius:8px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 6px;background:var(--panel);font-family:ui-monospace,Menlo,monospace;font-size:.9em}
+@media(max-width:800px){nav{position:static;width:auto}main{margin:0;padding:20px}}
+"""
+
+
+def genera():
+    oggi = datetime.date.today().isoformat()
+    pagina = f"""<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BACTERIALS – Manuale</title><style>{CSS}</style></head><body>
+<nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato {oggi}</div>
+<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#mondo">Il terreno di coltura</a>
+<a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
+<a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
+<main>
+<h2 id="panoramica">Panoramica</h2>
+<p>BACTERIALS simula una colonia di batteri in una piastra di coltura. Ogni batterio è un individuo con un
+<b>genoma</b> (tratti fisici) e un <b>cervello neurale</b> che decide come muoversi. Nessun comportamento
+"intelligente" è scritto a mano: quando un batterio si divide, le figlie ereditano geni e cervello con
+piccole <b>mutazioni casuali</b>, e la selezione naturale (chi mangia meglio si riproduce di più) fa emergere
+da sola le strategie più adatte.</p>
+<img src="docs/screenshot.png" alt="Schermata della simulazione">
+
+<h2 id="avvio">Avvio e comandi</h2>
+<div class=formula>pip install -r requirements.txt
+python main.py</div>
+<table><tr><th>Comando</th><th>Azione</th></tr>
+<tr><td><kbd>SPAZIO</kbd></td><td>Pausa / riprendi</td></tr>
+<tr><td><kbd>N</kbd></td><td>Avanza di un solo tick (in pausa)</td></tr>
+<tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Velocità della simulazione (1–20 tick per fotogramma)</td></tr>
+<tr><td>Click sinistro</td><td>Su un batterio: lo seleziona e ne mostra i dati. Altrove: aggiunge cibo</td></tr>
+<tr><td>Click destro</td><td>Aggiunge un nuovo batterio con genoma iniziale</td></tr>
+<tr><td><kbd>F</kbd></td><td>Mostra / nasconde i nutrienti</td></tr>
+<tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
+<tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
+<tr><td><kbd>ESC</kbd> / <kbd>Q</kbd></td><td>Esci</td></tr></table>
+
+<h2 id="mondo">Il terreno di coltura</h2>
+<p>La piastra misura {C.WORLD_W}×{C.WORLD_H} pixel ed è divisa in celle di {C.FOOD_CELL}×{C.FOOD_CELL}
+pixel, ognuna con una quantità di nutriente da 0 a {fmt(C.FOOD_MAX)}. Più una zona è verde, più è ricca.
+All'inizio il cibo è distribuito a macchie irregolari.</p>
+<p><b>Ricrescita.</b> A ogni tick ogni cella ricresce in modo <i>logistico</i>: lentamente quando è quasi vuota,
+velocemente a metà, di nuovo lentamente vicino al massimo. Un piccolo seme costante permette anche alle celle
+vuote di ripartire.</p>
+<div class=formula>cibo += {fmt(C.FOOD_REGROW)} × 4 × cibo × (1 − cibo/{fmt(C.FOOD_MAX)}) + {fmt(C.FOOD_SEED)}</div>
+<p><b>Diffusione.</b> Il nutriente si sparge verso le celle vicine (coefficiente {fmt(C.FOOD_DIFFUSION)}), così le zone
+spolpate vengono lentamente ricolonizzate dai bordi.</p>
+<p><b>Cibo extra.</b> Il click sinistro aggiunge una macchia di cibo con raggio {C.FOOD_CLICK_RADIUS} celle.</p>
+
+<h2 id="batterio">Il batterio</h2>
+<p>Ogni batterio è disegnato come un bastoncello (bacillo) orientato nella direzione in cui nuota.</p>
+<ul>
+<li><b>Colore</b>: dato dal gene <i>colore</i>; batteri imparentati hanno colori simili.</li>
+<li><b>Luminosità</b>: proporzionale all'energia rispetto al massimo. Un batterio scuro sta morendo di fame.</li>
+<li><b>Flagello</b>: la "coda". È più lungo quando il cervello sta spingendo forte.</li>
+<li><b>Nucleoide</b>: il puntino chiaro al centro.</li>
+<li><b>Dimensione</b>: il raggio, che cresce da {fmt(C.MIN_RADIUS)} fino alla taglia di divisione.</li>
+<li><b>Cerchietti grigi</b>: cadaveri recenti, svaniscono in {C.CORPSE_TICKS} tick.</li>
+</ul>
+<p>Ogni batterio ha: posizione, direzione, velocità, <b>energia</b>, <b>raggio</b>, <b>età</b>,
+<b>generazione</b> (quante divisioni lo separano dai fondatori), un genoma e un cervello.
+La colonia parte con {C.START_BACTERIA} batteri al centro della piastra; il tetto massimo è {C.MAX_BACTERIA}.</p>
+
+<h2 id="ciclo">Un tick di vita</h2>
+<p>A ogni tick (passo di simulazione) ogni batterio esegue, in ordine:</p>
+<ol class=steps>
+<li><b>Percepire</b> – legge i suoi 8 sensi.</li>
+<li><b>Pensare</b> – il cervello trasforma i sensi in due comandi: rotazione e spinta.</li>
+<li><b>Muoversi</b> – ruota (al massimo {fmt(C.MAX_TURN)} radianti per tick, più un piccolo tremolio casuale, il moto browniano) e accelera. L'attrito del liquido conserva il {fmt(C.FRICTION*100)}% della velocità a ogni tick. Sui bordi rimbalza.</li>
+<li><b>Mangiare</b> – preleva nutriente dalla cella sotto di sé.</li>
+<li><b>Consumare</b> – paga il costo del metabolismo.</li>
+<li><b>Crescere</b> – se ha energia in eccesso, aumenta il raggio.</li>
+<li><b>Morire</b> – se l'energia è finita o è troppo vecchio.</li>
+</ol>
+<p>Poi il mondo calcola gli urti e l'affollamento, fa dividere i batteri pronti, ricicla i morti e fa ricrescere il cibo.</p>
+
+<h2 id="energia">Energia e metabolismo</h2>
+<h3>Mangiare</h3>
+<div class=formula>prelievo  = min({fmt(C.EAT_RATE)} × raggio, cibo nella cella)
+energia  += prelievo × {fmt(C.FOOD_TO_ENERGY)} × efficienza</div>
+<p>I batteri più grandi mangiano più in fretta. L'energia ha un tetto che cresce con la taglia:</p>
+<div class=formula>energia massima = 20 + 3 × raggio²</div>
+<h3>Metabolismo (costo per tick)</h3>
+<div class=formula>costo = {fmt(C.BASE_METABOLISM)} × raggio²              (vivere: cresce con l'area)
+      + {fmt(C.MOVE_COST)} × velocità² × raggio      (nuotare)
+      + {fmt(C.SENSE_COST)} × raggio_percezione       (sensori)
+      + {fmt(C.SPEED_TRAIT_COST)} × velocità_max            (mantenere i flagelli)
+      + {fmt(C.EFFICIENCY_TRAIT_COST)} × efficienza              (mantenere gli enzimi)</div>
+<p>Questi costi creano dei <b>compromessi</b>: un batterio veloce trova più cibo ma consuma di più; uno grande
+mangia di più ma costa di più tenerlo in vita.</p>
+
+<h2 id="crescita">Crescita e divisione</h2>
+<h3>Crescita</h3>
+<p>Se l'energia supera {fmt(C.GROWTH_MIN_ENERGY)} e il batterio non ha ancora raggiunto la taglia di divisione,
+il raggio aumenta di {fmt(C.GROWTH_RATE)} per tick, al costo di {fmt(C.GROWTH_ENERGY_COST)} energia per pixel di raggio.</p>
+<h3>Divisione (scissione binaria)</h3>
+<p>Un batterio si divide quando sono vere tutte e tre le condizioni:</p>
+<ul><li>raggio ≥ taglia di divisione (gene);</li><li>energia ≥ {fmt(C.DIVISION_MIN_ENERGY)};</li>
+<li>sono passati almeno {C.DIVISION_COOLDOWN} tick dall'ultima divisione.</li></ul>
+<p>La madre scompare e nascono due figlie, una davanti e una dietro, che nuotano in direzioni opposte:</p>
+<div class=formula>energia figlia = (energia madre − {fmt(C.DIVISION_COST)}) / 2
+raggio figlia  = raggio madre / √2     (metà dell'area, minimo {fmt(C.MIN_RADIUS)})
+generazione    = generazione madre + 1</div>
+<p>Ogni figlia riceve una copia del genoma e del cervello <b>con mutazioni</b>.</p>
+
+<h2 id="morte">Morte</h2>
+<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i>.</li></ul>
+<p>Il corpo si decompone: il {fmt(C.DEATH_RECYCLE*100)}% della sua massa torna come nutriente nelle 9 celle intorno.</p>
+<div class=formula>nutriente restituito = {fmt(C.DEATH_RECYCLE)} × raggio² / 20</div>
+
+<h2 id="genoma">Il genoma</h2>
+<p>Ogni batterio porta questi geni. I fondatori li hanno vicini al valore iniziale, con piccole differenze casuali.</p>
+{tabella_geni()}
+
+<h2 id="mutazioni">Mutazioni ed evoluzione</h2>
+<p>Alla nascita, ogni gene ha il {fmt(C.MUTATION_RATE*100)}% di probabilità di mutare. La mutazione aggiunge un
+valore casuale (gaussiano) con ampiezza pari al {fmt(C.MUTATION_STRENGTH*100)}% dell'intervallo del gene; il
+risultato viene tenuto tra il minimo e il massimo.</p>
+<p>Anche il cervello muta: ogni peso della rete ha il {fmt(C.BRAIN_MUTATION_RATE*100)}% di probabilità di
+cambiare di un valore casuale con deviazione {fmt(C.BRAIN_MUTATION_STRENGTH)}.</p>
+<div class=box><b>Cosa si osserva.</b> Nelle prove la colonia si stabilizza in un equilibrio con il cibo, e nel giro
+di qualche migliaio di tick la velocità e l'efficienza medie salgono mentre la taglia di divisione scende: la
+selezione premia chi raggiunge il cibo prima e si riproduce più spesso. I valori medi sono nel pannello a destra.</div>
+
+<h2 id="cervello">Il cervello (AI)</h2>
+<p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti
+(attivazione tanh) → 2 uscite.</p>
+<h3>Ingressi (sensi)</h3>
+{tabella_sensi()}
+<h3>Uscite</h3>
+<table><tr><th>Uscita</th><th>Significato</th></tr>
+<tr><td><code>rotazione</code></td><td>Da −1 a +1, moltiplicata per la rotazione massima ({fmt(C.MAX_TURN)} rad). Negativa = sinistra.</td></tr>
+<tr><td><code>spinta</code></td><td>Da 0 a 1, moltiplicata per la velocità massima (gene).</td></tr></table>
+<h3>Istinto iniziale</h3>
+<p>I fondatori non partono da un cervello completamente casuale, altrimenti morirebbero tutti subito. Hanno un
+"istinto" minimo: <i>gira verso il lato con più cibo</i> e <i>nuota quando qui c'è poco cibo</i>, più un po' di
+rumore casuale. Da lì l'evoluzione può migliorare, cambiare o perfino stravolgere questo comportamento.</p>
+<p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
+
+<h2 id="interazioni">Interazioni tra batteri</h2>
+<ul><li><b>Urti</b>: due batteri non possono sovrapporsi; se succede si spingono via (forza {fmt(C.PUSH_STRENGTH)}).</li>
+<li><b>Affollamento</b>: ogni batterio conta i vicini entro 30 pixel e lo sente come ingresso del cervello.</li>
+<li><b>Competizione</b>: indiretta, perché tutti mangiano dallo stesso terreno.</li></ul>
+
+<h2 id="pannello">Il pannello</h2>
+<ul><li>Popolazione, cibo totale, nascite e morti (per fame e per età).</li>
+<li>Generazione massima raggiunta ed energia media.</li>
+<li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
+<li>Grafico storico: popolazione (blu) e cibo totale (verde).</li>
+<li>Scheda del batterio selezionato: generazione, età, energia, raggio, geni e decisioni dell'AI.</li></ul>
+
+<h2 id="parametri">Tutti i parametri</h2>
+<p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>
+{tabella_parametri()}
+
+<h2 id="cronologia">Cronologia delle regole</h2>
+<table><tr><th>Data</th><th>Modifica</th></tr>{cronologia()}</table>
+</main></body></html>
+"""
+    (ROOT / "manuale.html").write_text(pagina, encoding="utf-8")
+    print("Scritto", ROOT / "manuale.html")
+
+
+if __name__ == "__main__":
+    genera()

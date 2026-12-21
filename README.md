@@ -43,3 +43,9 @@ python main.py
 - `world.py` — terreno, popolazione, interazioni, statistiche
 - `render.py` — grafica e pannello
 - `main.py` — finestra e comandi
+
+## Manuale
+
+Apri `manuale.html` nel browser per la descrizione completa di batteri e regole.
+Dopo ogni modifica alle regole si rigenera con `python genera_manuale.py`
+(i valori numerici vengono letti da `config.py`).

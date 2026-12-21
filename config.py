@@ -12,7 +12,7 @@ l'energia è un numero astratto.
 WORLD_W = 1000            # larghezza dell'area di coltura (pixel)
 WORLD_H = 720             # altezza dell'area di coltura
 PANEL_W = 300             # pannello laterale con le statistiche
-FPS = 60
+FPS = 60                  # fotogrammi al secondo della finestra
 
 # --- Cibo (nutrienti nel terreno di coltura) ----------------------------------
 FOOD_CELL = 10            # lato di una cella della griglia dei nutrienti
