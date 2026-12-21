@@ -19,12 +19,17 @@ python main.py
 | N | un passo alla volta (in pausa) |
 | + / - | velocità del tempo |
 | ↑ / ↓ | velocità di movimento dei batteri |
+| A / D / W / Z | sposta la vista (sinistra, destra, su, giù); MAIUSC = veloce |
+| C | centra la vista sul batterio selezionato |
+| Click sulla minimappa | centra la vista su quel punto |
 | Click sinistro | aggiunge cibo, oppure seleziona un batterio |
 | Click destro | aggiunge un nuovo batterio |
 | F | mostra / nasconde i nutrienti |
 | S | mostra i raggi di percezione |
 | R | ricomincia |
 | ESC / Q | esci |
+
+Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la vista) e la minimappa in basso a destra mostra tutto il campo.
 
 ## Regole attuali (tutte in `config.py`)
 

@@ -9,14 +9,20 @@ l'energia è un numero astratto.
 """
 
 # --- Finestra e mondo ---------------------------------------------------------
-WORLD_W = 1000            # larghezza dell'area di coltura (pixel)
-WORLD_H = 720             # altezza dell'area di coltura
+WORLD_W = 30000           # larghezza del campo di gioco (pixel virtuali)
+WORLD_H = 20000           # altezza del campo di gioco
+VIEW_W = 1000             # larghezza della vista (finestra sul campo)
+VIEW_H = 720              # altezza della vista
 PANEL_W = 300             # pannello laterale con le statistiche
+PAN_SPEED = 18            # pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC
+MINIMAP_W = 300           # larghezza della minimappa (in basso a destra della vista)
+MINIMAP_H = 200           # altezza della minimappa
 FPS = 60                  # fotogrammi al secondo della finestra
 
 # --- Cibo (nutrienti nel terreno di coltura) ----------------------------------
-FOOD_CELL = 10            # lato di una cella della griglia dei nutrienti
-FOOD_MAX = 1.0            # quantità massima di nutriente per cella
+FOOD_CELL = 20            # lato di una cella della griglia dei nutrienti
+FOOD_MAX = 1.0            # densità massima di nutriente (per area di 10×10 pixel)
+FOOD_UPDATE_EVERY = 8     # ricrescita/diffusione calcolate ogni N tick (per velocità), con passo N
 FOOD_INITIAL = 0.55       # riempimento iniziale medio
 FOOD_REGROW = 0.0006      # ricrescita per tick (logistica: veloce a metà, lenta vicino a 0 e al massimo)
 FOOD_SEED = 0.0001        # piccola ricrescita "spontanea" anche nelle celle vuote
@@ -26,7 +32,7 @@ FOOD_CLICK_RADIUS = 5     # raggio (in celle) del cibo aggiunto col click
 
 # --- Popolazione --------------------------------------------------------------
 START_BACTERIA = 40
-MAX_BACTERIA = 900        # tetto di sicurezza per non bloccare il computer
+MAX_BACTERIA = 1500       # tetto di sicurezza per non bloccare il computer
 
 # --- Energia e metabolismo (MANGIARE) -----------------------------------------
 START_ENERGY = 60.0
@@ -99,7 +105,7 @@ PREY_SIZE_RATIO = 1.2             # da solo inghiotte prede fino a 1.2 volte il 
 PREDATION_EFFICIENCY = 0.8        # frazione dell'energia della preda che ottiene
 PREY_BIOMASS = 4.0                # energia extra per unità di raggio² della preda
 CARNIVORE_DIGEST = 60             # tick di digestione dopo un pasto (non può cacciare)
-SCENT_CELL = 20                   # griglia per "fiutare" prede e carnivori a distanza
+SCENT_CELL = 40                   # griglia per "fiutare" prede e carnivori a distanza
 # Intelligenza di branco
 COMM_RADIUS = 130                 # raggio entro cui i carnivori si scambiano informazioni
 PACK_RADIUS = 40                  # alleati entro questa distanza contano come "branco"

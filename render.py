@@ -29,7 +29,12 @@ class Renderer:
         self.show_food = True
         self.show_senses = False
         self._color_cache = {}
-        self._food_bg = None
+        self._mini_food = None
+        self._food_surf = None
+        self._food_key = None
+        self._mini_tick = 0
+        self.cam_x = self.cam_y = 0.0
+        self.center_on(C.WORLD_W / 2, C.WORLD_H / 2)
         # "granuli" di cibo: per ogni livello di nutriente una macchia di cella
         n = C.FOOD_CELL
         yy, xx = np.mgrid[:n, :n]
@@ -38,16 +43,79 @@ class Renderer:
         self._dots = np.stack([(d <= (n / 2) * np.sqrt(k / (self._levels - 1))).astype(np.float32)
                                for k in range(self._levels)])
 
+    # --- vista (camera) -----------------------------------------------------
+    def center_on(self, x, y):
+        self.cam_x = x - C.VIEW_W / 2
+        self.cam_y = y - C.VIEW_H / 2
+        self._clamp()
+
+    def pan(self, dx, dy):
+        self.cam_x += dx
+        self.cam_y += dy
+        self._clamp()
+
+    def _clamp(self):
+        self.cam_x = max(0.0, min(self.cam_x, C.WORLD_W - C.VIEW_W))
+        self.cam_y = max(0.0, min(self.cam_y, C.WORLD_H - C.VIEW_H))
+
+    def screen_to_world(self, sx, sy):
+        return sx + self.cam_x, sy + self.cam_y
+
+    # --- minimappa ------------------------------------------------------------
+    @property
+    def minimap_rect(self):
+        return pygame.Rect(C.VIEW_W - C.MINIMAP_W - 10, C.VIEW_H - C.MINIMAP_H - 10,
+                           C.MINIMAP_W, C.MINIMAP_H)
+
+    def minimap_to_world(self, sx, sy):
+        r = self.minimap_rect
+        return ((sx - r.x) / r.w * C.WORLD_W, (sy - r.y) / r.h * C.WORLD_H)
+
+    def draw_minimap(self, world):
+        r = self.minimap_rect
+        # sfondo: il cibo di tutto il campo, ricalcolato ogni tanto
+        if self._mini_food is None or world.tick - self._mini_tick >= 30 or world.tick < self._mini_tick:
+            gw, gh = world.food.shape
+            xs = (np.arange(r.w) * gw // r.w)
+            ys = (np.arange(r.h) * gh // r.h)
+            f = np.clip(world.food[np.ix_(xs, ys)] / C.FOOD_MAX, 0, 1)[..., None]
+            base = np.array((10, 12, 18), dtype=np.float32)
+            rich = np.array((25, 75, 32), dtype=np.float32)
+            self._mini_food = pygame.surfarray.make_surface((base + (rich - base) * f).astype(np.uint8))
+            self._mini_tick = world.tick
+        scr = self.screen
+        scr.blit(self._mini_food, r.topleft)
+        sx, sy = r.w / C.WORLD_W, r.h / C.WORLD_H
+        for b in world.bacteria:
+            col = CARN_COLOR if b.predator else VEG_COLOR
+            scr.fill(col, (r.x + int(b.x * sx), r.y + int(b.y * sy), 2, 2))
+        # la vista attuale
+        vr = pygame.Rect(r.x + int(self.cam_x * sx), r.y + int(self.cam_y * sy),
+                         max(2, int(C.VIEW_W * sx)), max(2, int(C.VIEW_H * sy)))
+        pygame.draw.rect(scr, (255, 255, 255), vr, 1)
+        pygame.draw.rect(scr, (90, 96, 120), r, 1)
+
     # --- terreno ------------------------------------------------------------
     def draw_food(self, world):
+        view = (0, 0, C.VIEW_W, C.VIEW_H)
         if not self.show_food:
-            self.screen.fill(BG, (0, 0, C.WORLD_W, C.WORLD_H))
+            self.screen.fill(BG, view)
             return
         # CIBO: ogni cella mostra un granulo verde, tanto più grande e
         # luminoso quanto più nutriente contiene, su un alone verde scuro.
-        f = np.clip(world.food / C.FOOD_MAX, 0, 1)
-        gw, gh = f.shape
+        # Si disegnano solo le celle visibili nella vista.
         n = C.FOOD_CELL
+        i0, j0 = int(self.cam_x // n), int(self.cam_y // n)
+        i1 = min(world.gw, int((self.cam_x + C.VIEW_W) // n) + 1)
+        j1 = min(world.gh, int((self.cam_y + C.VIEW_H) // n) + 1)
+        key = (i0, j0, world.tick // C.FOOD_UPDATE_EVERY, id(world.food))
+        if key == self._food_key and not world.food_dirty:
+            self.screen.set_clip(view)
+            self.screen.blit(self._food_surf, (i0 * n - self.cam_x, j0 * n - self.cam_y))
+            self.screen.set_clip(None)
+            return
+        f = np.clip(world.food[i0:i1, j0:j1] / C.FOOD_MAX, 0, 1)
+        gw, gh = f.shape
         lvl = (f * (self._levels - 1) + 0.5).astype(np.int32)
         mask = self._dots[lvl].transpose(0, 2, 1, 3).reshape(gw * n, gh * n)
         glow = np.repeat(np.repeat(f, n, 0), n, 1)
@@ -57,7 +125,11 @@ class Renderer:
         rgb = base + (halo - base) * glow[..., None]
         rgb += (grain - rgb) * (mask * (0.35 + 0.65 * glow))[..., None]
         surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
-        self.screen.blit(surf, (0, 0))
+        self._food_surf, self._food_key = surf, key
+        world.food_dirty = False
+        self.screen.set_clip(view)
+        self.screen.blit(surf, (i0 * n - self.cam_x, j0 * n - self.cam_y))
+        self.screen.set_clip(None)
 
     # --- batteri ------------------------------------------------------------
     def _color(self, hue, energy_frac, carnivore=False):
@@ -87,48 +159,62 @@ class Renderer:
 
     def draw_bacteria(self, world, selected):
         scr = self.screen
+        scr.set_clip((0, 0, C.VIEW_W, C.VIEW_H))
+        cx, cy = self.cam_x, self.cam_y
+        m = 120  # margine: disegna anche ciò che sta appena fuori dalla vista
+        x0, y0, x1, y1 = cx - m, cy - m, cx + C.VIEW_W + m, cy + C.VIEW_H + m
+
+        def visible(x, y):
+            return x0 < x < x1 and y0 < y < y1
+
         for (x, y, r, t) in world.corpses:
+            if not visible(x, y):
+                continue
             a = t / C.CORPSE_TICKS
             col = (int(60 + 40 * a), int(55 + 30 * a), int(50 + 25 * a))
-            pygame.draw.circle(scr, col, (int(x), int(y)), max(1, int(r * 0.8)), 1)
+            pygame.draw.circle(scr, col, (int(x - cx), int(y - cy)), max(1, int(r * 0.8)), 1)
 
         # collegamenti radio tra carnivori (chi ha ricevuto una segnalazione)
         for c in world.carnivores:
-            if c.alive and c.informer is not None and c.informer.alive:
-                pygame.draw.line(scr, (120, 40, 40), (c.x, c.y), (c.informer.x, c.informer.y), 1)
+            if (c.alive and c.informer is not None and c.informer.alive
+                    and (visible(c.x, c.y) or visible(c.informer.x, c.informer.y))):
+                pygame.draw.line(scr, (120, 40, 40), (c.x - cx, c.y - cy),
+                                 (c.informer.x - cx, c.informer.y - cy), 1)
 
         for b in world.bacteria:
+            if not visible(b.x, b.y):
+                continue
+            px, py = b.x - cx, b.y - cy
             ef = max(0.0, min(1.0, b.energy / b.max_energy))
             col = self._color(b.genome["hue"], ef, b.predator)
-            pts = self._rod(b.x, b.y, b.heading, b.radius)
+            pts = self._rod(px, py, b.heading, b.radius)
             pygame.draw.polygon(scr, col, pts)
-            # flagello: lunghezza proporzionale alla spinta
             # flagello: più lungo con la spinta e con lo scatto; fermo = corto
             tail = b.radius * (0.8 if b.resting else
                                1.5 + 2.5 * b.last_thrust * (1 + b.last_sprint))
             wig = math.sin(world.tick * 0.6 + b.id) * 0.5
-            tx = b.x - math.cos(b.heading + wig) * tail
-            ty = b.y - math.sin(b.heading + wig) * tail
-            bx = b.x - math.cos(b.heading) * b.radius * 1.4
-            by = b.y - math.sin(b.heading) * b.radius * 1.4
+            tx = px - math.cos(b.heading + wig) * tail
+            ty = py - math.sin(b.heading + wig) * tail
+            bx = px - math.cos(b.heading) * b.radius * 1.4
+            by = py - math.sin(b.heading) * b.radius * 1.4
             pygame.draw.line(scr, (col[0] // 2, col[1] // 2, col[2] // 2), (bx, by), (tx, ty), 1)
             # nucleoide
             pygame.draw.circle(scr, (min(255, col[0] + 50), min(255, col[1] + 50),
-                                     min(255, col[2] + 50)), (int(b.x), int(b.y)),
+                                     min(255, col[2] + 50)), (int(px), int(py)),
                                max(1, int(b.radius * 0.35)))
             if b.last_sprint > 0.6 and not b.resting:   # scia bianca = scatto
                 pygame.draw.line(scr, (235, 235, 235), (bx, by), (tx, ty), 2)
             if b.predator:   # bordo chiaro: si riconoscono meglio
                 pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
             if self.show_senses:
-                pygame.draw.circle(scr, (60, 70, 90), (int(b.x), int(b.y)),
+                pygame.draw.circle(scr, (60, 70, 90), (int(px), int(py)),
                                    int(b.genome["sense_radius"]), 1)
 
-        if selected is not None and selected.alive:
-            pygame.draw.circle(scr, (255, 255, 255), (int(selected.x), int(selected.y)),
-                               int(selected.radius * 1.8 + 4), 1)
-            pygame.draw.circle(scr, (90, 110, 150), (int(selected.x), int(selected.y)),
-                               int(selected.genome["sense_radius"]), 1)
+        if selected is not None and selected.alive and visible(selected.x, selected.y):
+            p = (int(selected.x - cx), int(selected.y - cy))
+            pygame.draw.circle(scr, (255, 255, 255), p, int(selected.radius * 1.8 + 4), 1)
+            pygame.draw.circle(scr, (90, 110, 150), p, int(selected.genome["sense_radius"]), 1)
+        scr.set_clip(None)
 
     # --- pannello -----------------------------------------------------------
     def _text(self, txt, x, y, color=TEXT, font=None):
@@ -137,15 +223,17 @@ class Renderer:
         return y + surf.get_height() + 2
 
     def draw_panel(self, world, selected, paused, speed, fps, move_scale=1.0):
-        x0 = C.WORLD_W
+        x0 = C.VIEW_W
         scr = self.screen
-        scr.fill(PANEL_BG, (x0, 0, C.PANEL_W, C.WORLD_H))
+        scr.fill(PANEL_BG, (x0, 0, C.PANEL_W, C.VIEW_H))
         x = x0 + 14
         y = 12
         y = self._text("BACTERIALS", x, y, (255, 230, 140), self.big)
         state = "PAUSA" if paused else f"velocità x{speed}"
         y = self._text(f"tick {world.tick}   {state}   {fps:.0f} fps", x, y, DIM)
         y = self._text(f"movimento batteri x{move_scale:.1f}", x, y, DIM)
+        y = self._text(f"vista x {self.cam_x:.0f}-{self.cam_x + C.VIEW_W:.0f}"
+                       f"  y {self.cam_y:.0f}-{self.cam_y + C.VIEW_H:.0f}", x, y, DIM)
         y += 6
 
         s = world.stats()
@@ -154,8 +242,7 @@ class Renderer:
         y = self._text(f"  Carnivori:   {s['carnivori']}", x, y, CARN_COLOR)
         y = self._text(f"Cibo totale:   {s['cibo']:.0f}", x, y, FOOD_COLOR)
         y = self._text(f"Nascite:       {s['nascite']}", x, y)
-        y = self._text(f"Morti (fame):  {s['morti_fame']}", x, y)
-        y = self._text(f"Morti (età):   {s['morti_vecchiaia']}", x, y)
+        y = self._text(f"Morti fame/età: {s['morti_fame']}/{s['morti_vecchiaia']}", x, y)
         y = self._text(f"Mangiati:      {s['morti_predati']}", x, y)
         y = self._text(f"Fermi/riposo:  {s['a_riposo']}", x, y)
         if s["popolazione"]:
@@ -169,7 +256,7 @@ class Renderer:
             y = self._text(f" taglia div.  {s['division_size']:.2f}", x, y)
             y = self._text(f" età massima  {s['max_age']:.0f}", x, y)
         y += 8
-        y = self._graph(world, x, y, C.PANEL_W - 28, 90)
+        y = self._graph(world, x, y, C.PANEL_W - 28, 64)
         y += 8
 
         if selected is not None:
@@ -196,12 +283,13 @@ class Renderer:
 
         help_lines = [
             "SPAZIO pausa · N passo · +/- tempo",
-            "SU/GIÙ velocità di movimento",
-            "Click sx: cibo / seleziona batterio",
-            "Click dx: nuovo batterio",
-            "F cibo on/off  S sensi  R reset",
+            "SU/GIÙ velocità · A D W Z vista",
+            "Click sx: cibo / seleziona",
+            "Click dx: nuovo batterio · C centra",
+            "Minimappa: click per spostarti",
+            "F cibo · S sensi · R reset",
         ]
-        y = C.WORLD_H - len(help_lines) * 17 - 8
+        y = C.VIEW_H - len(help_lines) * 17 - 8
         for line in help_lines:
             y = self._text(line, x, y, DIM)
 

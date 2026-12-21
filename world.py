@@ -7,7 +7,9 @@ import numpy as np
 
 import config as C
 from bacterium import Bacterium
+from genome import think_all
 
+FOOD_AREA = (C.FOOD_CELL / 10.0) ** 2  # una cella contiene FOOD_AREA "unità 10×10" di nutriente
 HASH_CELL = 48  # lato delle celle per la ricerca dei vicini (= portata della vista dei predatori)
 
 
@@ -22,14 +24,21 @@ class World:
 
     def reset(self):
         # Nutrienti: macchie irregolari, così il cibo non è uniforme
-        noise = np.random.rand(self.gw, self.gh)
-        for _ in range(6):
+        noise = np.random.rand(self.gw // 8 + 1, self.gh // 8 + 1)
+        for _ in range(3):
             noise = (noise + np.roll(noise, 1, 0) + np.roll(noise, -1, 0)
                      + np.roll(noise, 1, 1) + np.roll(noise, -1, 1)) / 5.0
+        noise = np.kron(noise, np.ones((8, 8)))[:self.gw, :self.gh]   # macchie grandi
+        fine = np.random.rand(self.gw, self.gh)
+        for _ in range(3):
+            fine = (fine + np.roll(fine, 1, 0) + np.roll(fine, -1, 0)
+                    + np.roll(fine, 1, 1) + np.roll(fine, -1, 1)) / 5.0
+        noise = noise * 0.7 + fine * 0.3
         noise = (noise - noise.min()) / (noise.max() - noise.min() + 1e-9)
-        self.food = np.clip(noise * 2 * C.FOOD_INITIAL, 0, C.FOOD_MAX)
+        self.food = np.clip(noise * 2 * C.FOOD_INITIAL, 0, C.FOOD_MAX).astype(np.float32)
 
         self.move_scale = getattr(self, "move_scale", C.MOVE_SCALE)
+        self.food_dirty = True     # il cibo è cambiato fuori dalla ricrescita (click)
         self.bacteria = []
         cx, cy = C.WORLD_W / 2, C.WORLD_H / 2
         for _ in range(C.START_BACTERIA):
@@ -80,27 +89,31 @@ class World:
 
     def eat(self, x, y, amount):
         c = self._cell(x, y)
-        taken = min(amount, float(self.food[c]))
-        self.food[c] -= taken
+        taken = min(amount, float(self.food[c]) * FOOD_AREA)
+        self.food[c] -= taken / FOOD_AREA
         return taken
 
     def add_food(self, x, y, amount=C.FOOD_CLICK_AMOUNT, radius=C.FOOD_CLICK_RADIUS):
         ci, cj = self._cell(x, y)
-        ii, jj = np.ogrid[:self.gw, :self.gh]
-        d2 = (ii - ci) ** 2 + (jj - cj) ** 2
-        mask = d2 <= radius * radius
-        self.food[mask] += amount * (1 - np.sqrt(d2[mask]) / (radius + 1))
-        np.clip(self.food, 0, C.FOOD_MAX, out=self.food)
+        i0, i1 = max(ci - radius, 0), min(ci + radius + 1, self.gw)
+        j0, j1 = max(cj - radius, 0), min(cj + radius + 1, self.gh)
+        ii, jj = np.ogrid[i0:i1, j0:j1]
+        d = np.sqrt((ii - ci) ** 2 + (jj - cj) ** 2)
+        patch = self.food[i0:i1, j0:j1]
+        patch += (amount * np.clip(1 - d / (radius + 1), 0, 1) * (d <= radius)).astype(np.float32)
+        np.clip(patch, 0, C.FOOD_MAX, out=patch)
+        self.food_dirty = True
 
     def _regrow(self):
         f = self.food
+        k = C.FOOD_UPDATE_EVERY   # passo multiplo: stessi tassi per tick
         # crescita logistica + seme spontaneo
-        f += C.FOOD_REGROW * 4 * f * (1 - f / C.FOOD_MAX) + C.FOOD_SEED
+        f += k * (C.FOOD_REGROW * 4 * f * (1 - f / C.FOOD_MAX) + C.FOOD_SEED)
         # diffusione verso le celle vicine
         if C.FOOD_DIFFUSION > 0:
             avg = (np.roll(f, 1, 0) + np.roll(f, -1, 0)
-                   + np.roll(f, 1, 1) + np.roll(f, -1, 1)) / 4.0
-            f += C.FOOD_DIFFUSION * (avg - f)
+                   + np.roll(f, 1, 1) + np.roll(f, -1, 1)) * 0.25
+            f += min(0.24, k * C.FOOD_DIFFUSION) * (avg - f)
         np.clip(f, 0, C.FOOD_MAX, out=f)
 
     # --- interazioni tra batteri -------------------------------------------
@@ -175,9 +188,14 @@ class World:
     # --- un passo di simulazione -------------------------------------------
     def step(self):
         self.tick += 1
-        self._update_scents()
-        for b in self.bacteria:
-            b.step(self)
+        if self.tick % 4 == 1 or self.tick == 1:
+            self._update_scents()   # gli odori cambiano lentamente
+        if self.bacteria:
+            # 1) tutti percepiscono, 2) tutti i cervelli pensano insieme, 3) tutti agiscono
+            X = np.array([b.sense(self) for b in self.bacteria])
+            decisions = think_all([b.genome.brain for b in self.bacteria], X).tolist()
+            for b, d in zip(self.bacteria, decisions):
+                b.step(self, d)
         self._neighbors_and_push()
         self._carnivore_radio()
 
@@ -198,10 +216,11 @@ class World:
                 survivors.append(b)
         self.bacteria = survivors
 
-        self._regrow()
+        if self.tick % C.FOOD_UPDATE_EVERY == 0:
+            self._regrow()
         self.corpses = [(x, y, r, t - 1) for (x, y, r, t) in self.corpses if t > 1]
         if self.tick % C.HISTORY_EVERY == 0:
-            self.history.append((len(self.bacteria), float(self.food.sum()),
+            self.history.append((len(self.bacteria), float(self.food.sum()) * FOOD_AREA,
                                  sum(1 for b in self.bacteria if b.predator)))
 
     def _on_death(self, b):
@@ -215,7 +234,7 @@ class World:
         i0, i1 = max(ci - 1, 0), min(ci + 2, self.gw)
         j0, j1 = max(cj - 1, 0), min(cj + 2, self.gh)
         n = (i1 - i0) * (j1 - j0)
-        self.food[i0:i1, j0:j1] += nutrient / n
+        self.food[i0:i1, j0:j1] += nutrient / n / FOOD_AREA
         np.clip(self.food[i0:i1, j0:j1], 0, C.FOOD_MAX, out=self.food[i0:i1, j0:j1])
 
     # --- utilità ------------------------------------------------------------
@@ -241,7 +260,7 @@ class World:
              "vegetariani": sum(1 for b in self.bacteria if not b.predator),
              "a_riposo": sum(1 for b in self.bacteria if b.resting),
              "carnivori_nati": self.predators_born,
-             "cibo": float(self.food.sum())}
+             "cibo": float(self.food.sum()) * FOOD_AREA}
         if n:
             s["gen_max"] = max(b.generation for b in self.bacteria)
             s["energia_media"] = sum(b.energy for b in self.bacteria) / n

@@ -18,7 +18,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 @media(max-width:800px){nav{position:static;width:auto}main{margin:0;padding:20px}}
 </style></head><body>
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato 2026-12-21</div>
-<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#mondo">Il terreno di coltura</a>
+<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Il terreno di coltura</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
@@ -40,6 +40,9 @@ python main.py</div>
 <tr><td><kbd>N</kbd></td><td>Avanza di un solo tick (in pausa)</td></tr>
 <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Velocità del tempo (1–20 tick per fotogramma)</td></tr>
 <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Velocità di movimento di tutti i batteri (da x0.1 a x3.0, passi di 0.1). Attenzione: nuotare più veloce costa più energia</td></tr>
+<tr><td><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>Z</kbd></td><td>Sposta la vista: A sinistra, D destra, W su, Z giù (tieni premuto; con <kbd>MAIUSC</kbd> 4 volte più veloce)</td></tr>
+<tr><td><kbd>C</kbd></td><td>Centra la vista sul batterio selezionato</td></tr>
+<tr><td>Click sulla minimappa</td><td>Centra la vista sul punto cliccato (tenendo premuto la vista segue il mouse)</td></tr>
 <tr><td>Click sinistro</td><td>Su un batterio: lo seleziona e ne mostra i dati. Altrove: aggiunge cibo</td></tr>
 <tr><td>Click destro</td><td>Aggiunge un nuovo batterio con genoma iniziale</td></tr>
 <tr><td><kbd>F</kbd></td><td>Mostra / nasconde i nutrienti</td></tr>
@@ -47,11 +50,25 @@ python main.py</div>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd> / <kbd>Q</kbd></td><td>Esci</td></tr></table>
 
+<h2 id="campo">Campo, vista e minimappa</h2>
+<p>Il campo di gioco è <b>30000×20000</b> pixel virtuali. Sullo schermo se ne vede una porzione di
+1000×720 pixel: la <b>vista</b>. Le sue coordinate attuali sono scritte in alto nel pannello.</p>
+<ul><li>Sposta la vista con <kbd>A</kbd> (sinistra), <kbd>D</kbd> (destra), <kbd>W</kbd> (su) e <kbd>Z</kbd> (giù):
+18 pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
+<li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
+<li>La <b>minimappa</b> (300×200, in basso a destra) mostra tutto il campo: il cibo in verde,
+i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
+Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
+<p>La colonia parte al centro del campo e si espande. Con un campo così grande il cibo non manca quasi mai: a
+limitare la popolazione è soprattutto il tetto di sicurezza di 1500 batteri (oltre il quale nessuno
+si divide), messo per mantenere la simulazione fluida.</p>
+
 <h2 id="mondo">Il terreno di coltura</h2>
-<p>La piastra misura 1000×720 pixel ed è divisa in celle di 10×10
-pixel, ognuna con una quantità di nutriente da 0 a 1. Sulla mappa ogni cella mostra un
+<p>Il campo è diviso in celle di 20×20
+pixel, ognuna con una densità di nutriente da 0 a 1 (per area di 10×10 pixel). Il cibo parte
+distribuito a grandi macchie, con zone ricche e zone povere. Sulla mappa ogni cella mostra un
 <b>granulo verde</b>: più è grande e luminoso, più nutriente contiene; le zone nere sono state spolpate.
-All'inizio il cibo è distribuito a macchie irregolari.</p>
+Per mantenere la simulazione veloce, ricrescita e diffusione vengono calcolate ogni 8 tick con un passo di 8 tick (il risultato medio è lo stesso).</p>
 <p><b>Ricrescita.</b> A ogni tick ogni cella ricresce in modo <i>logistico</i>: lentamente quando è quasi vuota,
 velocemente a metà, di nuovo lentamente vicino al massimo. Un piccolo seme costante permette anche alle celle
 vuote di ripartire.</p>
@@ -73,7 +90,7 @@ spolpate vengono lentamente ricolonizzate dai bordi.</p>
 </ul>
 <p>Ogni batterio ha: posizione, direzione, velocità, <b>energia</b>, <b>raggio</b>, <b>età</b>,
 <b>generazione</b> (quante divisioni lo separano dai fondatori), un genoma e un cervello.
-La colonia parte con 40 batteri al centro della piastra; il tetto massimo è 900.</p>
+La colonia parte con 40 batteri al centro del campo; il tetto massimo è 1500.</p>
 
 <h2 id="ciclo">Un tick di vita</h2>
 <p>A ogni tick (passo di simulazione) ogni batterio esegue, in ordine:</p>
@@ -250,14 +267,20 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 <h2 id="parametri">Tutti i parametri</h2>
 <p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>
 <h3>Finestra e mondo</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>WORLD_W</code></td><td class=num>1000</td><td>larghezza dell&#x27;area di coltura (pixel)</td></tr>
-<tr><td><code>WORLD_H</code></td><td class=num>720</td><td>altezza dell&#x27;area di coltura</td></tr>
+<tr><td><code>WORLD_W</code></td><td class=num>30000</td><td>larghezza del campo di gioco (pixel virtuali)</td></tr>
+<tr><td><code>WORLD_H</code></td><td class=num>20000</td><td>altezza del campo di gioco</td></tr>
+<tr><td><code>VIEW_W</code></td><td class=num>1000</td><td>larghezza della vista (finestra sul campo)</td></tr>
+<tr><td><code>VIEW_H</code></td><td class=num>720</td><td>altezza della vista</td></tr>
 <tr><td><code>PANEL_W</code></td><td class=num>300</td><td>pannello laterale con le statistiche</td></tr>
+<tr><td><code>PAN_SPEED</code></td><td class=num>18</td><td>pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC</td></tr>
+<tr><td><code>MINIMAP_W</code></td><td class=num>300</td><td>larghezza della minimappa (in basso a destra della vista)</td></tr>
+<tr><td><code>MINIMAP_H</code></td><td class=num>200</td><td>altezza della minimappa</td></tr>
 <tr><td><code>FPS</code></td><td class=num>60</td><td>fotogrammi al secondo della finestra</td></tr>
 </table>
 <h3>Cibo (nutrienti nel terreno di coltura)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>FOOD_CELL</code></td><td class=num>10</td><td>lato di una cella della griglia dei nutrienti</td></tr>
-<tr><td><code>FOOD_MAX</code></td><td class=num>1</td><td>quantità massima di nutriente per cella</td></tr>
+<tr><td><code>FOOD_CELL</code></td><td class=num>20</td><td>lato di una cella della griglia dei nutrienti</td></tr>
+<tr><td><code>FOOD_MAX</code></td><td class=num>1</td><td>densità massima di nutriente (per area di 10×10 pixel)</td></tr>
+<tr><td><code>FOOD_UPDATE_EVERY</code></td><td class=num>8</td><td>ricrescita/diffusione calcolate ogni N tick (per velocità), con passo N</td></tr>
 <tr><td><code>FOOD_INITIAL</code></td><td class=num>0.55</td><td>riempimento iniziale medio</td></tr>
 <tr><td><code>FOOD_REGROW</code></td><td class=num>0.0006</td><td>ricrescita per tick (logistica: veloce a metà, lenta vicino a 0 e al massimo)</td></tr>
 <tr><td><code>FOOD_SEED</code></td><td class=num>0.0001</td><td>piccola ricrescita &quot;spontanea&quot; anche nelle celle vuote</td></tr>
@@ -267,7 +290,7 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 </table>
 <h3>Popolazione</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>START_BACTERIA</code></td><td class=num>40</td><td></td></tr>
-<tr><td><code>MAX_BACTERIA</code></td><td class=num>900</td><td>tetto di sicurezza per non bloccare il computer</td></tr>
+<tr><td><code>MAX_BACTERIA</code></td><td class=num>1500</td><td>tetto di sicurezza per non bloccare il computer</td></tr>
 </table>
 <h3>Energia e metabolismo (MANGIARE)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>START_ENERGY</code></td><td class=num>60</td><td></td></tr>
@@ -327,7 +350,7 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 <tr><td><code>PREDATION_EFFICIENCY</code></td><td class=num>0.8</td><td>frazione dell&#x27;energia della preda che ottiene</td></tr>
 <tr><td><code>PREY_BIOMASS</code></td><td class=num>4</td><td>energia extra per unità di raggio² della preda</td></tr>
 <tr><td><code>CARNIVORE_DIGEST</code></td><td class=num>60</td><td>tick di digestione dopo un pasto (non può cacciare)</td></tr>
-<tr><td><code>SCENT_CELL</code></td><td class=num>20</td><td>griglia per &quot;fiutare&quot; prede e carnivori a distanza</td></tr>
+<tr><td><code>SCENT_CELL</code></td><td class=num>40</td><td>griglia per &quot;fiutare&quot; prede e carnivori a distanza</td></tr>
 <tr><td><code>COMM_RADIUS</code></td><td class=num>130</td><td>raggio entro cui i carnivori si scambiano informazioni</td></tr>
 <tr><td><code>PACK_RADIUS</code></td><td class=num>40</td><td>alleati entro questa distanza contano come &quot;branco&quot;</td></tr>
 <tr><td><code>PACK_SIZE_BONUS</code></td><td class=num>0.35</td><td>ogni alleato vicino permette prede più grandi (+35% raggio)</td></tr>
@@ -342,7 +365,8 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Più intelligenza nel movimento: il consumo dipende dalla velocità (costo ∝ velocità²), nuova uscita del cervello &quot;scatto&quot; per fuggire più veloci, i batteri rallentano con poca energia e si fermano; da fermi il metabolismo cala e recuperano energia. Istinto di fuga dai carnivori. I carnivori, più lenti, hanno un metabolismo più lento (70%).</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Campo di gioco virtuale di 30000×20000 pixel con vista scorrevole (A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di tutti i batteri vengono calcolati insieme per andare più veloci.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Più intelligenza nel movimento: il consumo dipende dalla velocità (costo ∝ velocità²), nuova uscita del cervello &quot;scatto&quot; per fuggire più veloci, i batteri rallentano con poca energia e si fermano; da fermi il metabolismo cala e recuperano energia. Istinto di fuga dai carnivori. I carnivori, più lenti, hanno un metabolismo più lento (70%).</td></tr>
 <tr><td class=num>2026-12-21</td><td>I carnivori vivono 3 volte più a lungo dei vegetariani. La ricrescita del cibo è dimezzata (e anche il seme spontaneo), quindi la colonia è più piccola e la carestia più frequente.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Carnivori: mutazione che trasforma un vegetariano in carnivoro, molto più probabile in carestia. I carnivori sono rossi, più lenti, si scambiano via radio la posizione delle prede, cacciano in branco prede più grandi e dividono il pasto. Nuovi sensi di pericolo per tutti. Frecce SU/GIÙ per la velocità di movimento. Cibo visibile come granuli verdi. Pannello con vegetariani e carnivori.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Prima versione: cibo con ricrescita e diffusione, cervello neurale a 8 sensi, metabolismo, crescita, scissione binaria con mutazioni, morte per fame o vecchiaia, riciclo dei corpi.</td></tr></table>

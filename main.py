@@ -12,7 +12,7 @@ from world import World
 def main():
     pygame.init()
     pygame.display.set_caption("BACTERIALS")
-    screen = pygame.display.set_mode((C.WORLD_W + C.PANEL_W, C.WORLD_H))
+    screen = pygame.display.set_mode((C.VIEW_W + C.PANEL_W, C.VIEW_H))
     clock = pygame.time.Clock()
     world = World()
     renderer = Renderer(screen)
@@ -45,14 +45,23 @@ def main():
                 elif event.key == pygame.K_r:
                     world.reset()
                     selected = None
+                    renderer.center_on(C.WORLD_W / 2, C.WORLD_H / 2)
+                elif event.key == pygame.K_c and selected is not None:
+                    renderer.center_on(selected.x, selected.y)
                 elif event.key == pygame.K_f:
                     renderer.show_food = not renderer.show_food
                 elif event.key == pygame.K_s:
                     renderer.show_senses = not renderer.show_senses
             elif event.type == pygame.MOUSEBUTTONDOWN:
-                mx, my = event.pos
-                if mx >= C.WORLD_W:
+                sx, sy = event.pos
+                if sx >= C.VIEW_W:
                     continue
+                if renderer.minimap_rect.collidepoint(sx, sy):
+                    # click sulla minimappa: centra la vista su quel punto
+                    if event.button == 1:
+                        renderer.center_on(*renderer.minimap_to_world(sx, sy))
+                    continue
+                mx, my = renderer.screen_to_world(sx, sy)
                 if event.button == 1:
                     hit = world.bacterium_at(mx, my)
                     if hit is not None:
@@ -62,6 +71,19 @@ def main():
                 elif event.button == 3:
                     world.spawn(mx, my)
 
+        # tasti tenuti premuti: A/D/W/Z spostano la vista (MAIUSC = più veloce)
+        keys = pygame.key.get_pressed()
+        step = C.PAN_SPEED * (4 if keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT] else 1)
+        dx = (keys[pygame.K_d] - keys[pygame.K_a]) * step
+        dy = (keys[pygame.K_z] - keys[pygame.K_w]) * step
+        if dx or dy:
+            renderer.pan(dx, dy)
+        # trascinando sulla minimappa la vista segue il mouse
+        if pygame.mouse.get_pressed()[0]:
+            mpos = pygame.mouse.get_pos()
+            if renderer.minimap_rect.collidepoint(mpos):
+                renderer.center_on(*renderer.minimap_to_world(*mpos))
+
         if not paused:
             for _ in range(speed):
                 world.step()
@@ -70,6 +92,7 @@ def main():
 
         renderer.draw_food(world)
         renderer.draw_bacteria(world, selected)
+        renderer.draw_minimap(world)
         renderer.draw_panel(world, selected, paused, speed, clock.get_fps(),
                             world.move_scale)
         pygame.display.flip()

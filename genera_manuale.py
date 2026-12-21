@@ -19,6 +19,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", f"Campo di gioco virtuale di {C.WORLD_W}×{C.WORLD_H} pixel con vista scorrevole "
+                   "(A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in "
+                   "basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di "
+                   "tutti i batteri vengono calcolati insieme per andare più veloci."),
     ("2026-12-21", "Più intelligenza nel movimento: il consumo dipende dalla velocità (costo ∝ velocità²), "
                    "nuova uscita del cervello \"scatto\" per fuggire più veloci, i batteri rallentano con poca "
                    "energia e si fermano; da fermi il metabolismo cala e recuperano energia. Istinto di fuga dai "
@@ -142,7 +146,7 @@ def genera():
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BACTERIALS – Manuale</title><style>{CSS}</style></head><body>
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato {oggi}</div>
-<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#mondo">Il terreno di coltura</a>
+<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Il terreno di coltura</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
@@ -164,6 +168,9 @@ python main.py</div>
 <tr><td><kbd>N</kbd></td><td>Avanza di un solo tick (in pausa)</td></tr>
 <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Velocità del tempo (1–20 tick per fotogramma)</td></tr>
 <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Velocità di movimento di tutti i batteri (da x0.1 a x3.0, passi di 0.1). Attenzione: nuotare più veloce costa più energia</td></tr>
+<tr><td><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>Z</kbd></td><td>Sposta la vista: A sinistra, D destra, W su, Z giù (tieni premuto; con <kbd>MAIUSC</kbd> 4 volte più veloce)</td></tr>
+<tr><td><kbd>C</kbd></td><td>Centra la vista sul batterio selezionato</td></tr>
+<tr><td>Click sulla minimappa</td><td>Centra la vista sul punto cliccato (tenendo premuto la vista segue il mouse)</td></tr>
 <tr><td>Click sinistro</td><td>Su un batterio: lo seleziona e ne mostra i dati. Altrove: aggiunge cibo</td></tr>
 <tr><td>Click destro</td><td>Aggiunge un nuovo batterio con genoma iniziale</td></tr>
 <tr><td><kbd>F</kbd></td><td>Mostra / nasconde i nutrienti</td></tr>
@@ -171,11 +178,25 @@ python main.py</div>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd> / <kbd>Q</kbd></td><td>Esci</td></tr></table>
 
+<h2 id="campo">Campo, vista e minimappa</h2>
+<p>Il campo di gioco è <b>{C.WORLD_W}×{C.WORLD_H}</b> pixel virtuali. Sullo schermo se ne vede una porzione di
+{C.VIEW_W}×{C.VIEW_H} pixel: la <b>vista</b>. Le sue coordinate attuali sono scritte in alto nel pannello.</p>
+<ul><li>Sposta la vista con <kbd>A</kbd> (sinistra), <kbd>D</kbd> (destra), <kbd>W</kbd> (su) e <kbd>Z</kbd> (giù):
+{C.PAN_SPEED} pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
+<li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
+<li>La <b>minimappa</b> ({C.MINIMAP_W}×{C.MINIMAP_H}, in basso a destra) mostra tutto il campo: il cibo in verde,
+i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
+Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
+<p>La colonia parte al centro del campo e si espande. Con un campo così grande il cibo non manca quasi mai: a
+limitare la popolazione è soprattutto il tetto di sicurezza di {C.MAX_BACTERIA} batteri (oltre il quale nessuno
+si divide), messo per mantenere la simulazione fluida.</p>
+
 <h2 id="mondo">Il terreno di coltura</h2>
-<p>La piastra misura {C.WORLD_W}×{C.WORLD_H} pixel ed è divisa in celle di {C.FOOD_CELL}×{C.FOOD_CELL}
-pixel, ognuna con una quantità di nutriente da 0 a {fmt(C.FOOD_MAX)}. Sulla mappa ogni cella mostra un
+<p>Il campo è diviso in celle di {C.FOOD_CELL}×{C.FOOD_CELL}
+pixel, ognuna con una densità di nutriente da 0 a {fmt(C.FOOD_MAX)} (per area di 10×10 pixel). Il cibo parte
+distribuito a grandi macchie, con zone ricche e zone povere. Sulla mappa ogni cella mostra un
 <b>granulo verde</b>: più è grande e luminoso, più nutriente contiene; le zone nere sono state spolpate.
-All'inizio il cibo è distribuito a macchie irregolari.</p>
+Per mantenere la simulazione veloce, ricrescita e diffusione vengono calcolate ogni {C.FOOD_UPDATE_EVERY} tick con un passo di {C.FOOD_UPDATE_EVERY} tick (il risultato medio è lo stesso).</p>
 <p><b>Ricrescita.</b> A ogni tick ogni cella ricresce in modo <i>logistico</i>: lentamente quando è quasi vuota,
 velocemente a metà, di nuovo lentamente vicino al massimo. Un piccolo seme costante permette anche alle celle
 vuote di ripartire.</p>
@@ -197,7 +218,7 @@ spolpate vengono lentamente ricolonizzate dai bordi.</p>
 </ul>
 <p>Ogni batterio ha: posizione, direzione, velocità, <b>energia</b>, <b>raggio</b>, <b>età</b>,
 <b>generazione</b> (quante divisioni lo separano dai fondatori), un genoma e un cervello.
-La colonia parte con {C.START_BACTERIA} batteri al centro della piastra; il tetto massimo è {C.MAX_BACTERIA}.</p>
+La colonia parte con {C.START_BACTERIA} batteri al centro del campo; il tetto massimo è {C.MAX_BACTERIA}.</p>
 
 <h2 id="ciclo">Un tick di vita</h2>
 <p>A ogni tick (passo di simulazione) ogni batterio esegue, in ordine:</p>

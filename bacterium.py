@@ -121,7 +121,8 @@ class Bacterium:
         ]
 
     # --- un passo di vita ---------------------------------------------------
-    def step(self, world):
+    def step(self, world, decision):
+        """decision = (rotazione, spinta, scatto) calcolata dal cervello."""
         g = self.genome
         self.age += 1
         if self.cooldown > 0:
@@ -130,7 +131,7 @@ class Bacterium:
             self.digest -= 1
 
         # 1) PENSARE: il cervello decide rotazione e spinta
-        turn, thrust, sprint = g.brain.think(self.sense(world))
+        turn, thrust, sprint = decision
         self.last_turn, self.last_thrust, self.last_sprint = turn, thrust, sprint
 
         # 2) MUOVERSI (con un po' di moto browniano)

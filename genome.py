@@ -2,6 +2,8 @@
 import math
 import random
 
+import numpy as np
+
 import config as C
 
 # Ingressi del cervello (sensi del batterio)
@@ -33,8 +35,8 @@ class Brain:
     def __init__(self, w1=None, w2=None):
         if w1 is None:
             w1, w2 = self._instinct()
-        self.w1 = w1  # N_HID x N_IN
-        self.w2 = w2  # N_OUT x N_HID
+        self.w1 = np.asarray(w1, dtype=np.float64)  # N_HID x N_IN
+        self.w2 = np.asarray(w2, dtype=np.float64)  # N_OUT x N_HID
 
     @staticmethod
     def _instinct():
@@ -76,19 +78,28 @@ class Brain:
         return w1, w2
 
     def think(self, x):
-        h = [math.tanh(sum(w * v for w, v in zip(row, x))) for row in self.w1]
-        o = [sum(w * v for w, v in zip(row, h)) for row in self.w2]
-        turn = math.tanh(o[0])                   # -1..1
-        thrust = max(0.0, math.tanh(o[1]))       # 0..1  (0 = fermo)
-        sprint = 1.0 / (1.0 + math.exp(-o[2]))   # 0..1  (scatto)
-        return turn, thrust, sprint
+        """Un solo cervello (usato per prove); la simulazione usa think_all."""
+        out = think_all([self], np.asarray([x]))
+        return tuple(out[0])
 
     def mutated(self):
         def mut(m):
-            return [[w + random.gauss(0, C.BRAIN_MUTATION_STRENGTH)
-                     if random.random() < C.BRAIN_MUTATION_RATE else w
-                     for w in row] for row in m]
+            mask = np.random.rand(*m.shape) < C.BRAIN_MUTATION_RATE
+            return m + mask * np.random.normal(0, C.BRAIN_MUTATION_STRENGTH, m.shape)
         return Brain(mut(self.w1), mut(self.w2))
+
+
+def think_all(brains, X):
+    """Fa "pensare" tutti i batteri insieme (molto più veloce con numpy).
+    X: matrice (N, ingressi). Restituisce (N, 3): rotazione, spinta, scatto."""
+    W1 = np.stack([b.w1 for b in brains])
+    W2 = np.stack([b.w2 for b in brains])
+    h = np.tanh(np.einsum("nij,nj->ni", W1, X))
+    o = np.einsum("nij,nj->ni", W2, h)
+    turn = np.tanh(o[:, 0])                       # -1..1
+    thrust = np.maximum(0.0, np.tanh(o[:, 1]))    # 0..1  (0 = fermo)
+    sprint = 1.0 / (1.0 + np.exp(-o[:, 2]))       # 0..1  (scatto)
+    return np.stack([turn, thrust, sprint], axis=1)
 
 
 class Genome:
