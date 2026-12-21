@@ -19,6 +19,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Oasi e deserti: il cibo esiste solo in oasi sparse. Il cibo mangiato non ricresce sul posto ma "
+                   "nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area "
+                   "diversa. I batteri nel deserto seguono il profumo delle oasi. Tolte la ricrescita logistica "
+                   "e la diffusione del cibo."),
     ("2026-12-21", f"Campo di gioco virtuale di {C.WORLD_W}×{C.WORLD_H} pixel con vista scorrevole "
                    "(A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in "
                    "basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di "
@@ -146,7 +150,7 @@ def genera():
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BACTERIALS – Manuale</title><style>{CSS}</style></head><body>
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato {oggi}</div>
-<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Il terreno di coltura</a>
+<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
@@ -185,24 +189,37 @@ python main.py</div>
 {C.PAN_SPEED} pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
 <li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
 <li>La <b>minimappa</b> ({C.MINIMAP_W}×{C.MINIMAP_H}, in basso a destra) mostra tutto il campo: il cibo in verde,
-i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
+le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
 Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
-<p>La colonia parte al centro del campo e si espande. Con un campo così grande il cibo non manca quasi mai: a
-limitare la popolazione è soprattutto il tetto di sicurezza di {C.MAX_BACTERIA} batteri (oltre il quale nessuno
-si divide), messo per mantenere la simulazione fluida.</p>
+<p>La colonia parte al centro del campo, in un'oasi, e si espande migrando da un'oasi all'altra. Per
+mantenere la simulazione fluida c'è un tetto di sicurezza di {C.MAX_BACTERIA} batteri (oltre il quale nessuno si divide).</p>
 
-<h2 id="mondo">Il terreno di coltura</h2>
-<p>Il campo è diviso in celle di {C.FOOD_CELL}×{C.FOOD_CELL}
-pixel, ognuna con una densità di nutriente da 0 a {fmt(C.FOOD_MAX)} (per area di 10×10 pixel). Il cibo parte
-distribuito a grandi macchie, con zone ricche e zone povere. Sulla mappa ogni cella mostra un
-<b>granulo verde</b>: più è grande e luminoso, più nutriente contiene; le zone nere sono state spolpate.
-Per mantenere la simulazione veloce, ricrescita e diffusione vengono calcolate ogni {C.FOOD_UPDATE_EVERY} tick con un passo di {C.FOOD_UPDATE_EVERY} tick (il risultato medio è lo stesso).</p>
-<p><b>Ricrescita.</b> A ogni tick ogni cella ricresce in modo <i>logistico</i>: lentamente quando è quasi vuota,
-velocemente a metà, di nuovo lentamente vicino al massimo. Un piccolo seme costante permette anche alle celle
-vuote di ripartire.</p>
-<div class=formula>cibo += {fmt(C.FOOD_REGROW)} × 4 × cibo × (1 − cibo/{fmt(C.FOOD_MAX)}) + {fmt(C.FOOD_SEED)}</div>
-<p><b>Diffusione.</b> Il nutriente si sparge verso le celle vicine (coefficiente {fmt(C.FOOD_DIFFUSION)}), così le zone
-spolpate vengono lentamente ricolonizzate dai bordi.</p>
+<h2 id="mondo">Il terreno: oasi e deserti</h2>
+<p>Il campo è diviso in celle di {C.FOOD_CELL}×{C.FOOD_CELL} pixel, ognuna con una densità di nutriente da 0 a
+{fmt(C.FOOD_MAX)} (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo verde</b>: più è grande e
+luminoso, più nutriente contiene.</p>
+<h3>Oasi e deserti</h3>
+<p>Il cibo esiste solo nelle <b>oasi</b>: {C.OASIS_COUNT} zone circolari con raggio da {C.OASIS_RADIUS[0]} a
+{C.OASIS_RADIUS[1]} pixel, più ricche al centro e più povere ai bordi. Tutto il resto è <b>deserto</b>: lì il cibo
+non c'è e non cresce mai. All'inizio le oasi sono piene tra il {fmt(C.OASIS_START_FILL[0]*100)}% e il
+{fmt(C.OASIS_START_FILL[1]*100)}%; la colonia nasce in un'oasi piena al centro del campo.</p>
+<h3>Il cibo ricresce altrove</h3>
+<p>Il cibo mangiato <b>non ricresce dove è stato mangiato</b>. In tutto il campo ricrescono
+{fmt(C.FOOD_REGROW_TOTAL)} unità di cibo per tick, e vanno tutte nell'oasi <b>con meno batteri</b> (a parità, la più
+vuota). Quindi dove la colonia mangia il cibo finisce, e intanto cresce in un'oasi lontana: i batteri devono
+migrare per sopravvivere.</p>
+<h3>Le oasi si seccano e rinascono</h3>
+<ul><li>Un'oasi nuova è "giovane" finché non si riempie al {fmt(C.OASIS_MATURE*100)}%; poi diventa matura.</li>
+<li>Un'oasi matura svuotata sotto il {fmt(C.OASIS_DEPLETED*100)}% <b>si secca</b>: diventa deserto e non ricresce più.</li>
+<li>Al suo posto nasce una nuova oasi, vuota, in un'area diversa: a una distanza da {C.OASIS_JUMP[0]} a
+{C.OASIS_JUMP[1]} pixel da quella seccata. Essendo senza batteri, riceve la ricrescita e si riempie.</li></ul>
+<h3>Attraversare il deserto: il profumo delle oasi</h3>
+<p>I sensi normali arrivano a poche decine di pixel. Quando un batterio è nel deserto e intorno non sente
+nessun cibo, segue il <b>profumo delle oasi</b> (chemiotassi a lunga distanza): la direzione in cui c'è più
+cibo, sommando tutte le oasi pesate per quantità di cibo diviso la distanza al quadrato. Questo profumo
+entra negli stessi sensi "cibo davanti/sinistra/destra", quindi il cervello lo usa senza bisogno di nuovi
+ingressi. Attraversare il deserto resta rischioso: chi finisce l'energia può fermarsi a riposare e ripartire,
+ma molti muoiono prima di arrivare.</p>
 <p><b>Cibo extra.</b> Il click sinistro aggiunge una macchia di cibo con raggio {C.FOOD_CLICK_RADIUS} celle.</p>
 
 <h2 id="batterio">Il batterio</h2>

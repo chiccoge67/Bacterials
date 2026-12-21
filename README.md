@@ -33,7 +33,7 @@ Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la 
 
 ## Regole attuali (tutte in `config.py`)
 
-- **Cibo**: il terreno è una griglia di nutrienti che ricresce (crescita logistica) e si diffonde.
+- **Cibo**: esiste solo nelle oasi, il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
 - **Mangiare**: ogni tick il batterio preleva nutrienti dalla cella in cui si trova (più è grande, più mangia) e li trasforma in energia secondo il gene *efficienza*.
 - **Metabolismo**: costo fisso ∝ area, costo di movimento ∝ velocità², costo dei sensori, e un costo per i geni "di lusso" (velocità, efficienza).
 - **Muoversi**: il cervello riceve 10 sensi e decide rotazione, spinta e scatto. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.

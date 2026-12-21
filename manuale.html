@@ -18,7 +18,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 @media(max-width:800px){nav{position:static;width:auto}main{margin:0;padding:20px}}
 </style></head><body>
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato 2026-12-21</div>
-<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Il terreno di coltura</a>
+<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
@@ -57,24 +57,37 @@ python main.py</div>
 18 pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
 <li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
 <li>La <b>minimappa</b> (300×200, in basso a destra) mostra tutto il campo: il cibo in verde,
-i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
+le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
 Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
-<p>La colonia parte al centro del campo e si espande. Con un campo così grande il cibo non manca quasi mai: a
-limitare la popolazione è soprattutto il tetto di sicurezza di 1500 batteri (oltre il quale nessuno
-si divide), messo per mantenere la simulazione fluida.</p>
+<p>La colonia parte al centro del campo, in un'oasi, e si espande migrando da un'oasi all'altra. Per
+mantenere la simulazione fluida c'è un tetto di sicurezza di 1500 batteri (oltre il quale nessuno si divide).</p>
 
-<h2 id="mondo">Il terreno di coltura</h2>
-<p>Il campo è diviso in celle di 20×20
-pixel, ognuna con una densità di nutriente da 0 a 1 (per area di 10×10 pixel). Il cibo parte
-distribuito a grandi macchie, con zone ricche e zone povere. Sulla mappa ogni cella mostra un
-<b>granulo verde</b>: più è grande e luminoso, più nutriente contiene; le zone nere sono state spolpate.
-Per mantenere la simulazione veloce, ricrescita e diffusione vengono calcolate ogni 8 tick con un passo di 8 tick (il risultato medio è lo stesso).</p>
-<p><b>Ricrescita.</b> A ogni tick ogni cella ricresce in modo <i>logistico</i>: lentamente quando è quasi vuota,
-velocemente a metà, di nuovo lentamente vicino al massimo. Un piccolo seme costante permette anche alle celle
-vuote di ripartire.</p>
-<div class=formula>cibo += 0.0006 × 4 × cibo × (1 − cibo/1) + 0.0001</div>
-<p><b>Diffusione.</b> Il nutriente si sparge verso le celle vicine (coefficiente 0.02), così le zone
-spolpate vengono lentamente ricolonizzate dai bordi.</p>
+<h2 id="mondo">Il terreno: oasi e deserti</h2>
+<p>Il campo è diviso in celle di 20×20 pixel, ognuna con una densità di nutriente da 0 a
+1 (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo verde</b>: più è grande e
+luminoso, più nutriente contiene.</p>
+<h3>Oasi e deserti</h3>
+<p>Il cibo esiste solo nelle <b>oasi</b>: 120 zone circolari con raggio da 500 a
+1300 pixel, più ricche al centro e più povere ai bordi. Tutto il resto è <b>deserto</b>: lì il cibo
+non c'è e non cresce mai. All'inizio le oasi sono piene tra il 50% e il
+100%; la colonia nasce in un'oasi piena al centro del campo.</p>
+<h3>Il cibo ricresce altrove</h3>
+<p>Il cibo mangiato <b>non ricresce dove è stato mangiato</b>. In tutto il campo ricrescono
+30 unità di cibo per tick, e vanno tutte nell'oasi <b>con meno batteri</b> (a parità, la più
+vuota). Quindi dove la colonia mangia il cibo finisce, e intanto cresce in un'oasi lontana: i batteri devono
+migrare per sopravvivere.</p>
+<h3>Le oasi si seccano e rinascono</h3>
+<ul><li>Un'oasi nuova è "giovane" finché non si riempie al 50%; poi diventa matura.</li>
+<li>Un'oasi matura svuotata sotto il 10% <b>si secca</b>: diventa deserto e non ricresce più.</li>
+<li>Al suo posto nasce una nuova oasi, vuota, in un'area diversa: a una distanza da 1500 a
+4000 pixel da quella seccata. Essendo senza batteri, riceve la ricrescita e si riempie.</li></ul>
+<h3>Attraversare il deserto: il profumo delle oasi</h3>
+<p>I sensi normali arrivano a poche decine di pixel. Quando un batterio è nel deserto e intorno non sente
+nessun cibo, segue il <b>profumo delle oasi</b> (chemiotassi a lunga distanza): la direzione in cui c'è più
+cibo, sommando tutte le oasi pesate per quantità di cibo diviso la distanza al quadrato. Questo profumo
+entra negli stessi sensi "cibo davanti/sinistra/destra", quindi il cervello lo usa senza bisogno di nuovi
+ingressi. Attraversare il deserto resta rischioso: chi finisce l'energia può fermarsi a riposare e ripartire,
+ma molti muoiono prima di arrivare.</p>
 <p><b>Cibo extra.</b> Il click sinistro aggiunge una macchia di cibo con raggio 5 celle.</p>
 
 <h2 id="batterio">Il batterio</h2>
@@ -280,11 +293,19 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 <h3>Cibo (nutrienti nel terreno di coltura)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>FOOD_CELL</code></td><td class=num>20</td><td>lato di una cella della griglia dei nutrienti</td></tr>
 <tr><td><code>FOOD_MAX</code></td><td class=num>1</td><td>densità massima di nutriente (per area di 10×10 pixel)</td></tr>
-<tr><td><code>FOOD_UPDATE_EVERY</code></td><td class=num>8</td><td>ricrescita/diffusione calcolate ogni N tick (per velocità), con passo N</td></tr>
-<tr><td><code>FOOD_INITIAL</code></td><td class=num>0.55</td><td>riempimento iniziale medio</td></tr>
-<tr><td><code>FOOD_REGROW</code></td><td class=num>0.0006</td><td>ricrescita per tick (logistica: veloce a metà, lenta vicino a 0 e al massimo)</td></tr>
-<tr><td><code>FOOD_SEED</code></td><td class=num>0.0001</td><td>piccola ricrescita &quot;spontanea&quot; anche nelle celle vuote</td></tr>
-<tr><td><code>FOOD_DIFFUSION</code></td><td class=num>0.02</td><td>quanto i nutrienti si spargono verso le celle vicine</td></tr>
+<tr><td><code>FOOD_UPDATE_EVERY</code></td><td class=num>8</td><td>la ricrescita viene calcolata ogni N tick (per velocità)</td></tr>
+</table>
+<h3>Oasi e deserti</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>OASIS_COUNT</code></td><td class=num>120</td><td>numero di oasi presenti nel campo (costante)</td></tr>
+<tr><td><code>OASIS_RADIUS</code></td><td class=num>(500, 1300)</td><td>raggio minimo e massimo di un&#x27;oasi (pixel)</td></tr>
+<tr><td><code>OASIS_SPACING</code></td><td class=num>0.75</td><td>distanza minima tra centri = 0.75 × somma dei raggi (si toccano appena)</td></tr>
+<tr><td><code>OASIS_START_FILL</code></td><td class=num>(0.5, 1.0)</td><td>riempimento iniziale delle oasi (min, max)</td></tr>
+<tr><td><code>FOOD_REGROW_TOTAL</code></td><td class=num>30</td><td>cibo che ricresce in tutto il campo per tick (unità 10×10)</td></tr>
+<tr><td><code>OASIS_MATURE</code></td><td class=num>0.5</td><td>un&#x27;oasi nuova diventa &quot;matura&quot; quando è piena al 50%</td></tr>
+<tr><td><code>OASIS_DEPLETED</code></td><td class=num>0.1</td><td>un&#x27;oasi matura sotto il 10% si secca</td></tr>
+<tr><td><code>OASIS_JUMP</code></td><td class=num>(1500, 4000)</td><td>la nuova oasi nasce a questa distanza (min, max) da quella seccata</td></tr>
+<tr><td><code>FOOD_SMELL_CELL</code></td><td class=num>250</td><td>griglia del &quot;profumo&quot; delle oasi (chemiotassi a lunga distanza)</td></tr>
+<tr><td><code>FOOD_SMELL_RANGE</code></td><td class=num>600</td><td>oltre questa distanza il profumo di un&#x27;oasi si attenua col quadrato</td></tr>
 <tr><td><code>FOOD_CLICK_AMOUNT</code></td><td class=num>1</td><td>cibo aggiunto con il click sinistro</td></tr>
 <tr><td><code>FOOD_CLICK_RADIUS</code></td><td class=num>5</td><td>raggio (in celle) del cibo aggiunto col click</td></tr>
 </table>
@@ -365,7 +386,8 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Campo di gioco virtuale di 30000×20000 pixel con vista scorrevole (A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di tutti i batteri vengono calcolati insieme per andare più veloci.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Oasi e deserti: il cibo esiste solo in oasi sparse. Il cibo mangiato non ricresce sul posto ma nell&#x27;oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un&#x27;area diversa. I batteri nel deserto seguono il profumo delle oasi. Tolte la ricrescita logistica e la diffusione del cibo.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Campo di gioco virtuale di 30000×20000 pixel con vista scorrevole (A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di tutti i batteri vengono calcolati insieme per andare più veloci.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Più intelligenza nel movimento: il consumo dipende dalla velocità (costo ∝ velocità²), nuova uscita del cervello &quot;scatto&quot; per fuggire più veloci, i batteri rallentano con poca energia e si fermano; da fermi il metabolismo cala e recuperano energia. Istinto di fuga dai carnivori. I carnivori, più lenti, hanno un metabolismo più lento (70%).</td></tr>
 <tr><td class=num>2026-12-21</td><td>I carnivori vivono 3 volte più a lungo dei vegetariani. La ricrescita del cibo è dimezzata (e anche il seme spontaneo), quindi la colonia è più piccola e la carestia più frequente.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Carnivori: mutazione che trasforma un vegetariano in carnivoro, molto più probabile in carestia. I carnivori sono rossi, più lenti, si scambiano via radio la posizione delle prede, cacciano in branco prede più grandi e dividono il pasto. Nuovi sensi di pericolo per tutti. Frecce SU/GIÙ per la velocità di movimento. Cibo visibile come granuli verdi. Pannello con vegetariani e carnivori.</td></tr>

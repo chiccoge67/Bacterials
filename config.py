@@ -22,11 +22,23 @@ FPS = 60                  # fotogrammi al secondo della finestra
 # --- Cibo (nutrienti nel terreno di coltura) ----------------------------------
 FOOD_CELL = 20            # lato di una cella della griglia dei nutrienti
 FOOD_MAX = 1.0            # densità massima di nutriente (per area di 10×10 pixel)
-FOOD_UPDATE_EVERY = 8     # ricrescita/diffusione calcolate ogni N tick (per velocità), con passo N
-FOOD_INITIAL = 0.55       # riempimento iniziale medio
-FOOD_REGROW = 0.0006      # ricrescita per tick (logistica: veloce a metà, lenta vicino a 0 e al massimo)
-FOOD_SEED = 0.0001        # piccola ricrescita "spontanea" anche nelle celle vuote
-FOOD_DIFFUSION = 0.02     # quanto i nutrienti si spargono verso le celle vicine
+FOOD_UPDATE_EVERY = 8     # la ricrescita viene calcolata ogni N tick (per velocità)
+
+# --- Oasi e deserti -------------------------------------------------------------
+# Il cibo esiste solo nelle OASI; tutto il resto del campo è DESERTO.
+# Il cibo mangiato NON ricresce dove è stato mangiato: ricresce in un'altra oasi,
+# quella dove ci sono meno batteri. Un'oasi svuotata si secca e diventa deserto,
+# e al suo posto ne nasce una nuova in un punto lontano del campo.
+OASIS_COUNT = 120         # numero di oasi presenti nel campo (costante)
+OASIS_RADIUS = (500, 1300) # raggio minimo e massimo di un'oasi (pixel)
+OASIS_SPACING = 0.75      # distanza minima tra centri = 0.75 × somma dei raggi (si toccano appena)
+OASIS_START_FILL = (0.5, 1.0)  # riempimento iniziale delle oasi (min, max)
+FOOD_REGROW_TOTAL = 30.0  # cibo che ricresce in tutto il campo per tick (unità 10×10)
+OASIS_MATURE = 0.5        # un'oasi nuova diventa "matura" quando è piena al 50%
+OASIS_DEPLETED = 0.1      # un'oasi matura sotto il 10% si secca
+OASIS_JUMP = (1500, 4000) # la nuova oasi nasce a questa distanza (min, max) da quella seccata
+FOOD_SMELL_CELL = 250     # griglia del "profumo" delle oasi (chemiotassi a lunga distanza)
+FOOD_SMELL_RANGE = 600    # oltre questa distanza il profumo di un'oasi si attenua col quadrato
 FOOD_CLICK_AMOUNT = 1.0   # cibo aggiunto con il click sinistro
 FOOD_CLICK_RADIUS = 5     # raggio (in celle) del cibo aggiunto col click
 

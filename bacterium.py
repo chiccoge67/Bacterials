@@ -84,6 +84,15 @@ class Bacterium:
         danger = 0.0 if self.predator else world.danger_at(self.x, self.y)
 
         ahead, left, right = probe(0.0), probe(-math.pi / 4), probe(math.pi / 4)
+        if here < 0.03 and abs(ahead) + abs(left) + abs(right) < 0.03:
+            # nel DESERTO non c'è cibo da sentire vicino: segue il "profumo"
+            # lontano delle oasi (chemiotassi a lunga distanza)
+            sx, sy = world.smell_dir(self.x, self.y)
+            rel = math.atan2(sy, sx) - self.heading
+            rel = (rel + math.pi) % (2 * math.pi) - math.pi
+            ahead = 0.3 * max(0.0, math.cos(rel))
+            left = 0.3 * max(0.0, -math.sin(rel))
+            right = 0.3 * max(0.0, math.sin(rel))
         if self.predator:
             # Un carnivoro punta la preda che vede lui; se non ne vede, quella
             # che gli ha segnalato un compagno via radio (COMM_RADIUS).

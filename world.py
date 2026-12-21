@@ -13,6 +13,46 @@ FOOD_AREA = (C.FOOD_CELL / 10.0) ** 2  # una cella contiene FOOD_AREA "unità 10
 HASH_CELL = 48  # lato delle celle per la ricerca dei vicini (= portata della vista dei predatori)
 
 
+class Oasis:
+    """Una zona di cibo circolare. Il profilo (1 al centro, 0 al bordo) dice
+    quanto nutriente può contenere ogni cella."""
+
+    def __init__(self, world, x, y, r, fill):
+        self.world = world
+        self.x, self.y, self.r = x, y, r
+        n = C.FOOD_CELL
+        self.i0, self.j0 = max(int((x - r) // n), 0), max(int((y - r) // n), 0)
+        self.i1 = min(int((x + r) // n) + 1, world.gw)
+        self.j1 = min(int((y + r) // n) + 1, world.gh)
+        ii = (np.arange(self.i0, self.i1) + 0.5) * n
+        jj = (np.arange(self.j0, self.j1) + 0.5) * n
+        d = np.sqrt((ii[:, None] - x) ** 2 + (jj[None, :] - y) ** 2) / r
+        self.profile = (np.clip(1 - d * d, 0, 1) ** 0.5 * C.FOOD_MAX).astype(np.float32)
+        self.capacity = float(self.profile.sum())
+        self.mature = fill >= C.OASIS_MATURE
+        self.bacteria = 0
+        if fill > 0:
+            patch = self.patch()
+            np.maximum(patch, self.profile * fill, out=patch)
+        self.update_fill()
+
+    def patch(self):
+        return self.world.food[self.i0:self.i1, self.j0:self.j1]
+
+    def update_fill(self):
+        self.fill = float(np.minimum(self.patch(), self.profile).sum()) / self.capacity
+
+    def grow(self, units):
+        """Aggiunge `units` di cibo (unità 10×10), dove c'è più spazio libero."""
+        patch = self.patch()
+        room = np.maximum(self.profile - patch, 0)
+        total = float(room.sum())
+        if total <= 0:
+            return
+        add = min(1.0, units / FOOD_AREA / total)
+        patch += room * add
+
+
 class World:
     VIEW = HASH_CELL  # portata della vista ravvicinata dei predatori
     def __init__(self):
@@ -23,19 +63,17 @@ class World:
         self.reset()
 
     def reset(self):
-        # Nutrienti: macchie irregolari, così il cibo non è uniforme
-        noise = np.random.rand(self.gw // 8 + 1, self.gh // 8 + 1)
-        for _ in range(3):
-            noise = (noise + np.roll(noise, 1, 0) + np.roll(noise, -1, 0)
-                     + np.roll(noise, 1, 1) + np.roll(noise, -1, 1)) / 5.0
-        noise = np.kron(noise, np.ones((8, 8)))[:self.gw, :self.gh]   # macchie grandi
-        fine = np.random.rand(self.gw, self.gh)
-        for _ in range(3):
-            fine = (fine + np.roll(fine, 1, 0) + np.roll(fine, -1, 0)
-                    + np.roll(fine, 1, 1) + np.roll(fine, -1, 1)) / 5.0
-        noise = noise * 0.7 + fine * 0.3
-        noise = (noise - noise.min()) / (noise.max() - noise.min() + 1e-9)
-        self.food = np.clip(noise * 2 * C.FOOD_INITIAL, 0, C.FOOD_MAX).astype(np.float32)
+        # Il campo è deserto, tranne le oasi
+        self.food = np.zeros((self.gw, self.gh), dtype=np.float32)
+        self.oases = []
+        self.oases_dried = 0
+        # la prima oasi è al centro, dove nasce la colonia
+        self._new_oasis(C.WORLD_W / 2, C.WORLD_H / 2, fill=1.0, radius=C.OASIS_RADIUS[1])
+        while len(self.oases) < C.OASIS_COUNT:
+            self._new_oasis(fill=random.uniform(*C.OASIS_START_FILL))
+        self.smell_w = C.WORLD_W // C.FOOD_SMELL_CELL
+        self.smell_h = C.WORLD_H // C.FOOD_SMELL_CELL
+        self._update_food_smell()
 
         self.move_scale = getattr(self, "move_scale", C.MOVE_SCALE)
         self.food_dirty = True     # il cibo è cambiato fuori dalla ricrescita (click)
@@ -104,17 +142,78 @@ class World:
         np.clip(patch, 0, C.FOOD_MAX, out=patch)
         self.food_dirty = True
 
+    # --- oasi ---------------------------------------------------------------
+    def _new_oasis(self, x=None, y=None, fill=0.0, radius=None, near=None):
+        """Crea un'oasi. Senza posizione ne sceglie una a caso che non si
+        sovrapponga troppo alle altre; con `near` nasce a una distanza
+        OASIS_JUMP da quel punto (un'area diversa ma raggiungibile)."""
+        r = radius or random.uniform(*C.OASIS_RADIUS)
+        if x is None:
+            for _ in range(300):
+                if near:
+                    a, d = random.uniform(0, 2 * math.pi), random.uniform(*C.OASIS_JUMP)
+                    x = min(max(near[0] + math.cos(a) * d, r), C.WORLD_W - r)
+                    y = min(max(near[1] + math.sin(a) * d, r), C.WORLD_H - r)
+                else:
+                    x = random.uniform(r, C.WORLD_W - r)
+                    y = random.uniform(r, C.WORLD_H - r)
+                if all(math.hypot(x - o.x, y - o.y) > C.OASIS_SPACING * (r + o.r)
+                       for o in self.oases):
+                    break
+        self.oases.append(Oasis(self, x, y, r, fill))
+
     def _regrow(self):
-        f = self.food
-        k = C.FOOD_UPDATE_EVERY   # passo multiplo: stessi tassi per tick
-        # crescita logistica + seme spontaneo
-        f += k * (C.FOOD_REGROW * 4 * f * (1 - f / C.FOOD_MAX) + C.FOOD_SEED)
-        # diffusione verso le celle vicine
-        if C.FOOD_DIFFUSION > 0:
-            avg = (np.roll(f, 1, 0) + np.roll(f, -1, 0)
-                   + np.roll(f, 1, 1) + np.roll(f, -1, 1)) * 0.25
-            f += min(0.24, k * C.FOOD_DIFFUSION) * (avg - f)
-        np.clip(f, 0, C.FOOD_MAX, out=f)
+        """Il cibo ricresce in UN'ALTRA oasi: quella con meno batteri (a parità,
+        la più vuota). Le oasi mature svuotate si seccano e rinascono altrove."""
+        ox = np.array([o.x for o in self.oases])
+        oy = np.array([o.y for o in self.oases])
+        orr = np.array([o.r for o in self.oases])
+        counts = np.zeros(len(self.oases), dtype=int)
+        if self.bacteria:
+            bx = np.array([b.x for b in self.bacteria])
+            by = np.array([b.y for b in self.bacteria])
+            inside = (bx[:, None] - ox) ** 2 + (by[:, None] - oy) ** 2 < orr ** 2
+            counts = inside.sum(axis=0)
+        for o, n in zip(self.oases, counts):
+            o.bacteria = int(n)
+            o.update_fill()
+            if o.fill >= C.OASIS_MATURE:
+                o.mature = True
+        # oasi esaurite: si seccano (diventano deserto) e ne nasce una lontano
+        for o in [o for o in self.oases if o.mature and o.fill < C.OASIS_DEPLETED]:
+            self.oases.remove(o)
+            self.oases_dried += 1
+            self._new_oasis(near=(o.x, o.y))
+        # ricrescita: tutta nell'oasi meno frequentata e più vuota
+        target = min(self.oases, key=lambda o: (o.bacteria, o.fill))
+        target.grow(C.FOOD_REGROW_TOTAL * C.FOOD_UPDATE_EVERY)
+        self.food_dirty = True
+        if self.tick % (C.FOOD_UPDATE_EVERY * 4) == 0:
+            self._update_food_smell()
+
+    def _update_food_smell(self):
+        """Profumo delle oasi: per ogni zona del campo, la direzione in cui c'è
+        più cibo (somma delle oasi pesate per cibo / distanza²). Permette ai
+        batteri nel deserto di orientarsi verso le oasi (chemiotassi)."""
+        cx = (np.arange(self.smell_w) + 0.5) * C.FOOD_SMELL_CELL
+        cy = (np.arange(self.smell_h) + 0.5) * C.FOOD_SMELL_CELL
+        gx = np.zeros((self.smell_w, self.smell_h))
+        gy = np.zeros((self.smell_w, self.smell_h))
+        for o in self.oases:
+            dx = o.x - cx[:, None]
+            dy = o.y - cy[None, :]
+            d = np.sqrt(dx * dx + dy * dy) + 1e-6
+            w = o.fill * o.capacity / (np.maximum(d, C.FOOD_SMELL_RANGE) ** 2)
+            gx += w * dx / d
+            gy += w * dy / d
+        norm = np.sqrt(gx * gx + gy * gy) + 1e-9
+        self.smell_dx, self.smell_dy = gx / norm, gy / norm
+
+    def smell_dir(self, x, y):
+        """Direzione (unitaria) verso il cibo più "profumato"."""
+        i = min(max(int(x // C.FOOD_SMELL_CELL), 0), self.smell_w - 1)
+        j = min(max(int(y // C.FOOD_SMELL_CELL), 0), self.smell_h - 1)
+        return self.smell_dx[i, j], self.smell_dy[i, j]
 
     # --- interazioni tra batteri -------------------------------------------
     def _neighbors_and_push(self):
