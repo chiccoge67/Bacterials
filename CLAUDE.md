@@ -120,7 +120,9 @@ Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
 - Equilibrio a lungo termine: fino a ~6000 tick vegetariani e carnivori
   convivono (semi 2, 5, 7). Dopo, i carnivori calano molto (da ~280 a 10–40)
   e nel seme 5 calano anche i vegetariani (colonia lontana dalle oasi piene,
-  molti in letargo o spore). Serve una sessione di taratura dedicata.
+  molti in letargo o spore). Chicco ha deciso di NON tarare: "lasciamo che
+  le cose evolvano naturalmente". Non correggere l'equilibrio a mano se non
+  lo chiede lui.
 
 ## Note tecniche
 
