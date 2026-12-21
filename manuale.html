@@ -21,7 +21,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -181,7 +181,7 @@ generazione    = generazione madre + 1</div>
 <h2 id="morte">Morte</h2>
 <ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× 5 per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
-<p>Negli altri casi resta un <b>cadavere</b> sul campo per 500 tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a>).
+<p>Negli altri casi resta un <b>cadavere</b> sul campo per 500 tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a>).
 Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle intorno:</p>
 <div class=formula>nutriente restituito = 0.6 × raggio² / 20 × (energia rimasta / energia iniziale del cadavere)</div>
 
@@ -270,6 +270,29 @@ Non serve la pausa di digestione.</li>
 e metà; i carnivori si dividono tra predatori e saprofagi, e le diete si spostano verso gli estremi (più batteri
 vicino a 0 e a 1 che a metà).</div>
 
+<h2 id="cannibali">Cannibali</h2>
+<p>Un <b>cannibale</b> è un carnivoro che può mangiare anche gli altri carnivori, come se fossero prede.</p>
+<h3>Come nasce</h3>
+<p>Quando un carnivoro si divide, ogni figlia carnivora può diventare cannibale:</p>
+<div class=formula>5%  se i carnivori sono in difficoltà (odore di prede vegetariane &lt; 0.05 dove si divide la madre)
+0.1%  in condizioni normali</div>
+<p>La mutazione è ereditaria; una figlia di cannibale torna carnivoro normale con probabilità 1%.
+Predatore o saprofago dipende sempre dal gene dieta: esistono predatori cannibali e saprofagi cannibali.</p>
+<h3>Priorità ai vegetariani</h3>
+<ul><li>Se un cannibale vede una preda vegetariana, punta quella, anche se c'è un carnivoro più vicino.</li>
+<li>Solo se non vede vegetariani punta il carnivoro più vicino (o un cadavere, se è saprofago).</li>
+<li>Tra le segnalazioni radio dei compagni, un cannibale sceglie una preda vegetariana se ce n'è almeno una;
+i carnivori normali ignorano le segnalazioni di carnivori da inseguire.</li>
+<li>Per catturare un carnivoro valgono le stesse regole di taglia e di digestione delle prede normali.</li></ul>
+<h3>Difendersi</h3>
+<p>I carnivori normali usano i sensi di pericolo per l'<b>odore dei cannibali</b> (i vegetariani per l'odore di
+tutti i carnivori), quindi l'istinto di fuga funziona anche per loro. I cannibali non temono nessuno.</p>
+<p>Sulla mappa i cannibali hanno il <b>bordo giallo</b>; sulla minimappa sono punti gialli. Il pannello conta i
+cannibali e la scheda del batterio selezionato dice "CANNIBALE" e se sta puntando un carnivoro.</p>
+<div class=box><b>Cosa si osserva.</b> Nelle prove i primi cannibali compaiono intorno ai 2.000 tick, quando i carnivori
+sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il 3-5% dei carnivori), ma in
+8.000 tick hanno mangiato circa 460 carnivori: tengono a freno la popolazione dei carnivori senza sostituirla.</div>
+
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: 10 ingressi → 6 neuroni nascosti
 (attivazione tanh) → 3 uscite.</p>
@@ -282,8 +305,8 @@ vicino a 0 e a 1 che a metà).</div>
 <tr><td class=num>5</td><td><code>energia</code></td><td>Energia attuale / 100 (massimo 2).</td></tr>
 <tr><td class=num>6</td><td><code>affollamento</code></td><td>Numero di vicini entro 30 pixel / 6 (massimo 2).</td></tr>
 <tr><td class=num>7</td><td><code>dimensione</code></td><td>Raggio attuale / taglia di divisione (1 = pronto a dividersi).</td></tr>
-<tr><td class=num>8</td><td><code>pericolo_qui</code></td><td>Odore di carnivori nella zona (0 = nessuno, 1 = molti).</td></tr>
-<tr><td class=num>9</td><td><code>pericolo_lato</code></td><td>Odore di carnivori a destra meno a sinistra: serve per imparare a scappare dal lato giusto.</td></tr>
+<tr><td class=num>8</td><td><code>pericolo_qui</code></td><td>Odore di pericolo nella zona (0 = nessuno, 1 = molto): per i vegetariani i carnivori, per i carnivori i cannibali.</td></tr>
+<tr><td class=num>9</td><td><code>pericolo_lato</code></td><td>Odore di pericolo a destra meno a sinistra: serve per imparare a scappare dal lato giusto.</td></tr>
 <tr><td class=num>10</td><td><code>bias</code></td><td>Costante 1: permette al cervello di avere comportamenti di base.</td></tr>
 </table>
 <h3>Uscite</h3>
@@ -302,7 +325,7 @@ vicino a 0 e a 1 che a metà).</div>
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
-<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a>.</li>
+<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
 1.5 volte il suo raggio (è un bastoncello). Quando due batteri si toccano vengono separati del tutto
 e perdono la velocità diretta uno contro l'altro. Se è un carnivoro che tocca una preda che può mangiare, la inghiotte.</li>
@@ -429,6 +452,10 @@ traffico defluisce invece di creare ingorghi.</li>
 <tr><td><code>DIET_MIN_SKILL</code></td><td class=num>0.1</td><td>resa minima (con la specializzazione opposta) di prede o cadaveri</td></tr>
 <tr><td><code>DIET_EXPONENT</code></td><td class=num>2</td><td>&gt;1: conviene specializzarsi (un &quot;tuttofare&quot; a metà rende poco in entrambi)</td></tr>
 <tr><td><code>DIET_SPLIT</code></td><td class=num>0.5</td><td>dieta &lt; 0.5 = predatore, &gt;= 0.5 = saprofago (solo per conteggi e colori)</td></tr>
+<tr><td><code>CANNIBAL_MUTATION_BASE</code></td><td class=num>0.001</td><td>probabilità per figlia di un carnivoro in condizioni normali</td></tr>
+<tr><td><code>CANNIBAL_MUTATION_STRESS</code></td><td class=num>0.05</td><td>probabilità quando i carnivori sono in difficoltà (poche prede intorno)</td></tr>
+<tr><td><code>CANNIBAL_PREY_SCARCE</code></td><td class=num>0.05</td><td>sotto questo &quot;odore di prede&quot; i carnivori sono in difficoltà</td></tr>
+<tr><td><code>CANNIBAL_REVERT</code></td><td class=num>0.01</td><td>probabilità che un cannibale torni carnivoro normale</td></tr>
 <tr><td><code>COMM_RADIUS</code></td><td class=num>130</td><td>raggio entro cui i carnivori si scambiano informazioni</td></tr>
 <tr><td><code>PACK_RADIUS</code></td><td class=num>40</td><td>alleati entro questa distanza contano come &quot;branco&quot;</td></tr>
 <tr><td><code>PACK_SIZE_BONUS</code></td><td class=num>0.35</td><td>ogni alleato vicino permette prede più grandi (+35% raggio)</td></tr>
@@ -443,7 +470,8 @@ traffico defluisce invece di creare ingorghi.</li>
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Cadaveri: restano sul campo per CORPSE_TICKS tick con la loro energia e sono cibo per i carnivori; poi si decompongono in nutrienti. Nuovo gene dieta: i carnivori si specializzano in predatori (rosso vivo) o saprofagi (rosso scuro). Dopo un urto il batterio sceglie la direzione più libera invece di una casuale, così il traffico defluisce.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Cannibali: quando i carnivori sono in difficoltà (poche prede intorno) alcune figlie mutano in cannibali, che mangiano anche gli altri carnivori ma danno sempre la priorità alle prede vegetariane. I carnivori sentono l&#x27;odore dei cannibali come pericolo.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Cadaveri: restano sul campo per CORPSE_TICKS tick con la loro energia e sono cibo per i carnivori; poi si decompongono in nutrienti. Nuovo gene dieta: i carnivori si specializzano in predatori (rosso vivo) o saprofagi (rosso scuro). Dopo un urto il batterio sceglie la direzione più libera invece di una casuale, così il traffico defluisce.</td></tr>
 <tr><td class=num>2026-12-21</td><td>I carnivori non mangiano più i nutrienti delle oasi: vivono solo di prede (scelta di Chicco per evitare che dominassero la colonia).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Carnivori: vita 5 volte più lunga e metabolismo più basso del 90% (10% di un vegetariano). Coda dei batteri lunga 2 pixel. Due occhi animati per ogni batterio: guardano dove il batterio sta per girare (i carnivori fissano la preda) e ogni tanto sbattono le palpebre.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Zoom avanti/indietro (rotellina centrata sul mouse, tasti E/Q) con disegno contestuale: da vicino forma, flagello e nucleoide, da lontano solo punti colorati. Urti veri: i batteri non si sovrappongono più e dopo un urto girano in una direzione casuale. ESC per uscire (Q ora è zoom).</td></tr>

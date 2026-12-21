@@ -103,8 +103,9 @@ def think_all(brains, X):
 
 
 class Genome:
-    def __init__(self, genes=None, brain=None, predator=False):
+    def __init__(self, genes=None, brain=None, predator=False, cannibal=False):
         self.predator = predator
+        self.cannibal = predator and cannibal   # solo un carnivoro può essere cannibale
         if genes is None:
             genes = {}
             for name, (lo, hi, mean) in C.GENES.items():
@@ -116,7 +117,7 @@ class Genome:
     def __getitem__(self, name):
         return self.genes[name]
 
-    def mutated(self, starving=False):
+    def mutated(self, starving=False, hard_times=False):
         """Copia del genoma con mutazioni casuali (usata alla divisione).
         starving=True se la madre si divide in una zona senza cibo."""
         child = {}
@@ -129,9 +130,18 @@ class Genome:
                 value = _clamp(value, lo, hi)
             child[name] = value
         predator = self.predator
+        cannibal = self.cannibal
         if predator:
             if random.random() < C.CARNIVORE_REVERT:
                 predator = False
+            # CANNIBALI: la mutazione è più probabile quando i carnivori sono
+            # in difficoltà (poche prede vegetariane intorno)
+            if cannibal:
+                if random.random() < C.CANNIBAL_REVERT:
+                    cannibal = False
+            else:
+                p = C.CANNIBAL_MUTATION_STRESS if hard_times else C.CANNIBAL_MUTATION_BASE
+                cannibal = random.random() < p
         else:
             p = C.CARNIVORE_MUTATION_STRESS if starving else C.CARNIVORE_MUTATION_BASE
             if random.random() < p:
@@ -139,4 +149,4 @@ class Genome:
                 # il nuovo carnivoro nasce già con una dieta a caso: da subito
                 # più cacciatore o più saprofago
                 child["diet"] = random.random()
-        return Genome(child, self.brain.mutated(), predator)
+        return Genome(child, self.brain.mutated(), predator, cannibal)

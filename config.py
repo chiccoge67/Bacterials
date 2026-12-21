@@ -133,6 +133,11 @@ SCAVENGE_RATE = 0.8       # energia che un carnivoro stacca da un cadavere per t
 DIET_MIN_SKILL = 0.1      # resa minima (con la specializzazione opposta) di prede o cadaveri
 DIET_EXPONENT = 2.0       # >1: conviene specializzarsi (un "tuttofare" a metà rende poco in entrambi)
 DIET_SPLIT = 0.5          # dieta < 0.5 = predatore, >= 0.5 = saprofago (solo per conteggi e colori)
+# Cannibali: carnivori che mangiano anche altri carnivori
+CANNIBAL_MUTATION_BASE = 0.001    # probabilità per figlia di un carnivoro in condizioni normali
+CANNIBAL_MUTATION_STRESS = 0.05   # probabilità quando i carnivori sono in difficoltà (poche prede intorno)
+CANNIBAL_PREY_SCARCE = 0.05       # sotto questo "odore di prede" i carnivori sono in difficoltà
+CANNIBAL_REVERT = 0.01            # probabilità che un cannibale torni carnivoro normale
 # Intelligenza di branco
 COMM_RADIUS = 130                 # raggio entro cui i carnivori si scambiano informazioni
 PACK_RADIUS = 40                  # alleati entro questa distanza contano come "branco"

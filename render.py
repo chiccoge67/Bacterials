@@ -15,6 +15,7 @@ POP_COLOR = (110, 200, 255)
 FOOD_COLOR = (120, 210, 110)
 CARN_COLOR = (235, 60, 50)
 SCAV_COLOR = (150, 30, 50)
+CANN_BORDER = (255, 215, 60)
 CORPSE_COLOR = (150, 140, 125)
 VEG_COLOR = (110, 200, 255)
 
@@ -108,7 +109,8 @@ class Renderer:
         scr.blit(self._mini_food, r.topleft)
         sx, sy = r.w / C.WORLD_W, r.h / C.WORLD_H
         for b in world.bacteria:
-            col = (SCAV_COLOR if b.scavenger else CARN_COLOR) if b.predator else VEG_COLOR
+            col = ((CANN_BORDER if b.cannibal else SCAV_COLOR if b.scavenger else CARN_COLOR)
+                   if b.predator else VEG_COLOR)
             scr.fill(col, (r.x + int(b.x * sx), r.y + int(b.y * sy), 2, 2))
         # la vista attuale
         vr = pygame.Rect(r.x + int(self.cam_x * sx), r.y + int(self.cam_y * sy),
@@ -287,7 +289,9 @@ class Renderer:
                 continue
             pts = self._rod(px, py, b.heading, r)
             pygame.draw.polygon(scr, col, pts)
-            if b.predator:   # bordo chiaro: si riconoscono meglio
+            if b.cannibal:   # cannibale: bordo giallo
+                pygame.draw.polygon(scr, CANN_BORDER, pts, max(1, int(z)))
+            elif b.predator:   # bordo chiaro: si riconoscono meglio
                 pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
             if r < 3.5:
                 continue     # lontano: niente dettagli
@@ -342,7 +346,8 @@ class Renderer:
         y = self._text(f"Popolazione:   {s['popolazione']}", x, y, TEXT)
         y = self._text(f"  Vegetariani: {s['vegetariani']}", x, y, VEG_COLOR)
         y = self._text(f"  Carnivori:   {s['carnivori']}", x, y, CARN_COLOR)
-        y = self._text(f"    predatori {s['predatori']} · saprofagi {s['saprofagi']}", x, y, CARN_COLOR)
+        y = self._text(f"    pred {s['predatori']} · sapr {s['saprofagi']} · cann {s['cannibali']}",
+                       x, y, CARN_COLOR)
         y = self._text(f"Cibo totale:   {s['cibo']:.0f}", x, y, FOOD_COLOR)
         y = self._text(f"Nascite:       {s['nascite']}", x, y)
         y = self._text(f"Morti fame/età/pred: {s['morti_fame']}/{s['morti_vecchiaia']}"
@@ -366,7 +371,8 @@ class Renderer:
         if selected is not None:
             b = selected
             g = b.genome
-            kind = (("SAPROFAGO" if b.scavenger else "PREDATORE") + f" dieta {b.genome['diet']:.2f}"
+            kind = (("SAPROFAGO" if b.scavenger else "PREDATORE")
+                    + (" CANNIBALE" if b.cannibal else "")
                     if b.predator else "vegetariano")
             title = f"#{b.id} {kind}" + ("" if b.alive else f" (morto: {b.cause})")
             y = self._text(title, x, y, (255, 255, 255))
@@ -382,9 +388,11 @@ class Renderer:
             y = self._text(f" {mode} consumo {b.metabolism():.2f}", x, y)
             if b.predator:
                 state = ("mangia un cadavere" if getattr(b.target, "corpse", False) else
+                         "punta un carnivoro" if b.target is not None and b.target.predator else
                          "vede una preda" if b.target is not None else
                          "segue compagno" if b.shared is not None else "esplora")
-                y = self._text(f" prede {b.kills} branco {b.pack} {state}", x, y)
+                y = self._text(f" dieta {b.genome['diet']:.2f} prede {b.kills} branco {b.pack}", x, y)
+                y = self._text(f" {state}", x, y)
             y += 6
 
         help_lines = [

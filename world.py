@@ -103,6 +103,7 @@ class World:
             self.bacteria.append(Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d))
         self.corpses = []       # cadaveri sul campo (Corpse)
         self.corpses_eaten = 0
+        self.cannibalized = 0
         self.tick = 0
         self.carnivores = []
         self.births = 0
@@ -111,6 +112,7 @@ class World:
         self.history = deque(maxlen=C.HISTORY_LEN)  # (popolazione, cibo totale, predatori)
         self.prey_scent = np.zeros((self.sw, self.sh))
         self.danger_scent = np.zeros((self.sw, self.sh))
+        self.cannibal_scent = np.zeros((self.sw, self.sh))
 
     # --- cibo ---------------------------------------------------------------
     def _cell(self, x, y):
@@ -130,20 +132,28 @@ class World:
     def prey_at(self, x, y):
         return float(self.prey_scent[self._scent_cell(x, y)])
 
+    def cannibal_at(self, x, y):
+        return float(self.cannibal_scent[self._scent_cell(x, y)])
+
     def danger_at(self, x, y):
         return float(self.danger_scent[self._scent_cell(x, y)])
 
     def _update_scents(self):
         prey = np.zeros((self.sw, self.sh))
         danger = np.zeros((self.sw, self.sh))
+        cann = np.zeros((self.sw, self.sh))
         for b in self.bacteria:
-            (danger if b.predator else prey)[self._scent_cell(b.x, b.y)] += b.radius * b.radius
-        for g in (prey, danger):
+            c = self._scent_cell(b.x, b.y)
+            (danger if b.predator else prey)[c] += b.radius * b.radius
+            if b.cannibal:
+                cann[c] += b.radius * b.radius
+        for g in (prey, danger, cann):
             for _ in range(2):  # l'odore si spande nelle celle vicine
                 g[:] = (2 * g + np.roll(g, 1, 0) + np.roll(g, -1, 0)
                         + np.roll(g, 1, 1) + np.roll(g, -1, 1)) / 6.0
         self.prey_scent = np.clip(prey / 8.0, 0, 1)
         self.danger_scent = np.clip(danger / 8.0, 0, 1)
+        self.cannibal_scent = np.clip(cann / 8.0, 0, 1)
 
     def eat(self, x, y, amount):
         c = self._cell(x, y)
@@ -244,6 +254,7 @@ class World:
             b.neighbors = 0
             b.target = None
             b.target_d2 = HASH_CELL * HASH_CELL
+            b.alt, b.alt_d2 = None, HASH_CELL * HASH_CELL   # carnivoro più vicino (per i cannibali)
             b.pack = 0
             b.bumped = False
             b.crowd = []
@@ -268,6 +279,8 @@ class World:
                         a.crowd.append(b)
                     if a.predator and not b.predator and d2 < a.target_d2:
                         a.target, a.target_d2 = b, d2   # preda più vicina
+                    elif a.cannibal and b.predator and d2 < a.alt_d2:
+                        a.alt, a.alt_d2 = b, d2         # carnivoro più vicino
                     if a.predator and b.predator and d2 < C.PACK_RADIUS ** 2:
                         a.pack += 1
                     # raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
@@ -335,10 +348,13 @@ class World:
     def _carnivores_and_corpses(self):
         """Ogni carnivoro sceglie il bersaglio secondo la sua dieta: i predatori
         preferiscono le prede vive, i saprofagi i cadaveri. Chi tocca un
-        cadavere ne mangia un pezzo."""
+        cadavere ne mangia un pezzo. I cannibali puntano un altro carnivoro
+        solo se non vedono prede vegetariane (priorità ai vegetariani)."""
         for a in self.bacteria:
             if not a.predator or not a.alive:
                 continue
+            if a.cannibal and a.target is None and a.alt is not None and a.alt.alive:
+                a.target, a.target_d2 = a.alt, a.alt_d2
             gx, gy = int(a.x // HASH_CELL), int(a.y // HASH_CELL)
             best, best_d2 = None, HASH_CELL * HASH_CELL
             for dx in (-1, 0, 1):
@@ -366,17 +382,33 @@ class World:
         COMM_RADIUS: chi non vede nulla si dirige verso la preda segnalata."""
         carn = [b for b in self.bacteria if b.predator]
         self.carnivores = carn
-        scouts = [b for b in carn if b.target is not None]
-        r2 = C.COMM_RADIUS ** 2
+        R = C.COMM_RADIUS
+        r2 = R * R
+        grid = defaultdict(list)   # chi ha un bersaglio, diviso in celle grandi R
+        for b in carn:
+            if b.target is not None:
+                grid[(int(b.x // R), int(b.y // R))].append(b)
         for c in carn:
             c.shared = c.informer = None
             if c.target is not None:
                 continue
             best = r2
+            veg_found = False
+            gx, gy = int(c.x // R), int(c.y // R)
+            scouts = [s for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                      for s in grid.get((gx + dx, gy + dy), ())]
             for s in scouts:
+                t = s.target
+                if t.predator and not c.cannibal:
+                    continue          # un carnivoro normale non insegue altri carnivori
                 d2 = (s.x - c.x) ** 2 + (s.y - c.y) ** 2
-                if d2 < best:
-                    best, c.shared, c.informer = d2, s.target, s
+                is_veg = not t.predator and not getattr(t, "corpse", False)
+                # i cannibali preferiscono una preda vegetariana segnalata
+                if c.cannibal and veg_found and not is_veg:
+                    continue
+                if (c.cannibal and is_veg and not veg_found) or d2 < best:
+                    best, c.shared, c.informer = d2, t, s
+                    veg_found = veg_found or is_veg
 
     def _meal(self, hunter, gain):
         """Il cacciatore tiene una parte del pasto e divide il resto con i
@@ -415,7 +447,8 @@ class World:
                 population -= 1
             elif b.can_divide() and population < C.MAX_BACTERIA:
                 starving = self.food_at(b.x, b.y) < C.STARVATION_FOOD
-                daughters = b.divide(starving)
+                hard = b.predator and self.prey_at(b.x, b.y) < C.CANNIBAL_PREY_SCARCE
+                daughters = b.divide(starving, hard)
                 self.predators_born += sum(1 for d in daughters if d.predator and not b.predator)
                 survivors.extend(daughters)
                 self.births += 2
@@ -433,6 +466,8 @@ class World:
 
     def _on_death(self, b):
         self.deaths[b.cause] = self.deaths.get(b.cause, 0) + 1
+        if b.cause == "predato" and b.predator:
+            self.cannibalized += 1
         if b.cause == "predato":
             return  # mangiato: niente cadavere, l'energia è andata al predatore
         self.corpses.append(Corpse(b))
@@ -482,6 +517,8 @@ class World:
              "carnivori": sum(1 for b in self.bacteria if b.predator),
              "predatori": sum(1 for b in self.bacteria if b.predator and not b.scavenger),
              "saprofagi": sum(1 for b in self.bacteria if b.scavenger),
+             "cannibali": sum(1 for b in self.bacteria if b.cannibal),
+             "carnivori_mangiati": self.cannibalized,
              "cadaveri": len(self.corpses),
              "cadaveri_mangiati": self.corpses_eaten,
              "vegetariani": sum(1 for b in self.bacteria if not b.predator),

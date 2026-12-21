@@ -52,6 +52,10 @@ class Bacterium:
         return self.genome["max_age"] * k
 
     @property
+    def cannibal(self):
+        return self.genome.cannibal
+
+    @property
     def predator(self):
         return self.genome.predator
 
@@ -82,8 +86,11 @@ class Bacterium:
             a = self.heading + angle
             return fn(self.x + math.cos(a) * r, self.y + math.sin(a) * r) - base
 
-        # i carnivori non sono cacciati: per loro il pericolo è sempre 0
-        danger = 0.0 if self.predator else world.danger_at(self.x, self.y)
+        # pericolo: per i vegetariani tutti i carnivori, per i carnivori normali
+        # i cannibali; un cannibale non teme nessuno
+        danger_fn = (world.danger_at if not self.predator else
+                     world.cannibal_at if not self.cannibal else (lambda x, y: 0.0))
+        danger = danger_fn(self.x, self.y)
 
         ahead, left, right = probe(0.0), probe(-math.pi / 4), probe(math.pi / 4)
         if here < 0.03 and abs(ahead) + abs(left) + abs(right) < 0.03:
@@ -126,8 +133,7 @@ class Bacterium:
             min(self.neighbors / 6.0, 2.0),
             self.radius / self.genome["division_size"],
             danger,
-            0.0 if self.predator else
-            probe(math.pi / 4, world.danger_at, 0) - probe(-math.pi / 4, world.danger_at, 0),
+            probe(math.pi / 4, danger_fn, 0) - probe(-math.pi / 4, danger_fn, 0),
             1.0,
         ]
 
@@ -222,7 +228,9 @@ class Bacterium:
     def can_eat(self, prey):
         # in branco si possono catturare prede più grandi
         ratio = C.PREY_SIZE_RATIO + C.PACK_SIZE_BONUS * self.pack
-        return (self.predator and self.alive and prey.alive and not prey.predator
+        # i cannibali possono mangiare anche altri carnivori
+        return (self.predator and self.alive and prey.alive and prey is not self
+                and (not prey.predator or self.cannibal)
                 and not getattr(prey, "corpse", False)
                 and self.digest == 0
                 and prey.radius <= self.radius * ratio)
@@ -253,7 +261,7 @@ class Bacterium:
                 and self.radius >= self.genome["division_size"]
                 and self.energy >= C.DIVISION_MIN_ENERGY)
 
-    def divide(self, starving=False):
+    def divide(self, starving=False, hard_times=False):
         """Scissione binaria: due figlie con metà energia e metà area ciascuna.
         Ogni figlia riceve una copia del genoma che può mutare (di più se c'è
         carestia: starving=True)."""
@@ -263,7 +271,7 @@ class Bacterium:
         daughters = []
         for sign in (1, -1):
             d = Bacterium(self.x + sign * ox, self.y + sign * oy,
-                          genome=self.genome.mutated(starving), energy=energy,
+                          genome=self.genome.mutated(starving, hard_times), energy=energy,
                           radius=radius, generation=self.generation + 1,
                           heading=self.heading + (0 if sign > 0 else math.pi))
             d.cooldown = C.DIVISION_COOLDOWN
