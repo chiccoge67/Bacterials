@@ -19,6 +19,8 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Finestra di gioco ridimensionata: all'avvio occupa il 90% della larghezza e il 75% dell'altezza "
+                   "dello schermo, centrata."),
     ("2026-12-21", "Altre 10 idee di intelligenza: cervello ricorrente con 2 celle di memoria, attenzione sui raggi "
                    "degli occhi, modello degli altri (si mira dove l'altro sta andando), cultura (il sapere imparato "
                    "passa a figlie e giovani senza i geni), specializzazione nel biofilm (raccoglitori, riproduttori, "
@@ -290,8 +292,10 @@ python main.py</div>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
 <h2 id="campo">Campo, vista e minimappa</h2>
-<p>Il campo di gioco è <b>{C.WORLD_W}×{C.WORLD_H}</b> pixel virtuali. Sullo schermo se ne vede una porzione di
-{C.VIEW_W}×{C.VIEW_H} pixel: la <b>vista</b>. Le sue coordinate attuali sono scritte in alto nel pannello.</p>
+<p>Il campo di gioco è <b>{C.WORLD_W}×{C.WORLD_H}</b> pixel virtuali. Sullo schermo se ne vede una porzione:
+la <b>vista</b>, cioè tutta la finestra tranne il pannello a destra. All'avvio la finestra occupa il
+{fmt(round(C.WINDOW_W_FRAC*100))}% della larghezza e il {fmt(round(C.WINDOW_H_FRAC*100))}% dell'altezza dello schermo
+(su uno schermo 1920×1080 la vista è {int(1920*C.WINDOW_W_FRAC)-C.PANEL_W}×{int(1080*C.WINDOW_H_FRAC)} pixel). Le sue coordinate attuali sono scritte in alto nel pannello.</p>
 <ul><li>Sposta la vista con <kbd>A</kbd> (sinistra), <kbd>D</kbd> (destra), <kbd>W</kbd> (su) e <kbd>Z</kbd> (giù):
 {C.PAN_SPEED} pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
 <li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>

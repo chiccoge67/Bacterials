@@ -32,7 +32,7 @@ python main.py
 | Rotellina, E / Q | zoom avanti / indietro |
 | ESC | esci |
 
-Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la vista) e la minimappa in basso a destra mostra tutto il campo.
+Il campo di gioco è 30000×20000 pixel: la finestra (all'avvio il 90% della larghezza e il 75% dell'altezza dello schermo) ne mostra una porzione (la vista) e la minimappa in basso a destra mostra tutto il campo.
 
 Senza grafica: `python main.py --veloce 20000 --seme 3` (alla fine salva ed esporta i CSV).
 

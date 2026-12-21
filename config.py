@@ -11,8 +11,10 @@ l'energia è un numero astratto.
 # --- Finestra e mondo ---------------------------------------------------------
 WORLD_W = 30000           # larghezza del campo di gioco (pixel virtuali)
 WORLD_H = 20000           # altezza del campo di gioco
-VIEW_W = 1000             # larghezza della vista (finestra sul campo)
-VIEW_H = 720              # altezza della vista
+VIEW_W = 1000             # larghezza della vista (usata solo se non si conosce lo schermo)
+VIEW_H = 720              # altezza della vista (idem)
+WINDOW_W_FRAC = 0.90      # all'avvio la finestra occupa il 90% della larghezza dello schermo...
+WINDOW_H_FRAC = 0.75      # ...e il 75% dell'altezza (la vista è la finestra meno il pannello)
 PANEL_W = 300             # pannello laterale con le statistiche
 PAN_SPEED = 18            # pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC
 ZOOM_MIN = 0.033          # zoom minimo (vedi tutto il campo)

@@ -150,6 +150,11 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     sotto 0.1); gioco dei giovani vicino ad adulti parenti; indice di
     intelligenza (`World._measure_iq`, 100 = prima misura). Ora 29 ingressi.
 
+21. Finestra: all'avvio occupa il 90% della larghezza e il 75% dell'altezza
+    dello schermo (`WINDOW_W_FRAC`, `WINDOW_H_FRAC`), centrata; `main.py`
+    ricalcola `C.VIEW_W`/`C.VIEW_H` prima di aprirla (VIEW_W/H in config sono
+    solo il ripiego). Tutto il disegno legge `C.VIEW_W`/`C.VIEW_H` al momento.
+
 ## Prossimi lavori
 
 Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.

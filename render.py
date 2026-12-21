@@ -869,7 +869,7 @@ class Renderer:
                        f"  bugie {s['falsi_allarmi']}", x, y, (200, 170, 255))
         y = self._text(f"  falchi {s['falchi']} lotte {s['lotte']} agguati {s['catture_agguato']}",
                        x, y, (200, 170, 255))
-        qi = "in misura" if s["qi"] is None else f"{s['qi']:.0f}"
+        qi = "..." if s["qi"] is None else f"{s['qi']:.0f}"
         y = self._text(f"QI colonia {qi}  scambi {s['scambi']} orti {s['orti']}", x, y, (255, 200, 120))
         y = self._text(f"Morti fame {s['morti_fame']}  età {s['morti_vecchiaia']}", x, y)
         y = self._text(f"      pred {s['morti_predati']}  sete {s['morti_sete']}", x, y)

@@ -69,8 +69,10 @@ python main.py</div>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
 <h2 id="campo">Campo, vista e minimappa</h2>
-<p>Il campo di gioco è <b>30000×20000</b> pixel virtuali. Sullo schermo se ne vede una porzione di
-1000×720 pixel: la <b>vista</b>. Le sue coordinate attuali sono scritte in alto nel pannello.</p>
+<p>Il campo di gioco è <b>30000×20000</b> pixel virtuali. Sullo schermo se ne vede una porzione:
+la <b>vista</b>, cioè tutta la finestra tranne il pannello a destra. All'avvio la finestra occupa il
+90% della larghezza e il 75% dell'altezza dello schermo
+(su uno schermo 1920×1080 la vista è 1428×810 pixel). Le sue coordinate attuali sono scritte in alto nel pannello.</p>
 <ul><li>Sposta la vista con <kbd>A</kbd> (sinistra), <kbd>D</kbd> (destra), <kbd>W</kbd> (su) e <kbd>Z</kbd> (giù):
 18 pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
 <li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
@@ -784,8 +786,10 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <h3>Finestra e mondo</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>WORLD_W</code></td><td class=num>30000</td><td>larghezza del campo di gioco (pixel virtuali)</td></tr>
 <tr><td><code>WORLD_H</code></td><td class=num>20000</td><td>altezza del campo di gioco</td></tr>
-<tr><td><code>VIEW_W</code></td><td class=num>1000</td><td>larghezza della vista (finestra sul campo)</td></tr>
-<tr><td><code>VIEW_H</code></td><td class=num>720</td><td>altezza della vista</td></tr>
+<tr><td><code>VIEW_W</code></td><td class=num>1000</td><td>larghezza della vista (usata solo se non si conosce lo schermo)</td></tr>
+<tr><td><code>VIEW_H</code></td><td class=num>720</td><td>altezza della vista (idem)</td></tr>
+<tr><td><code>WINDOW_W_FRAC</code></td><td class=num>0.9</td><td>all&#x27;avvio la finestra occupa il 90% della larghezza dello schermo...</td></tr>
+<tr><td><code>WINDOW_H_FRAC</code></td><td class=num>0.75</td><td>...e il 75% dell&#x27;altezza (la vista è la finestra meno il pannello)</td></tr>
 <tr><td><code>PANEL_W</code></td><td class=num>300</td><td>pannello laterale con le statistiche</td></tr>
 <tr><td><code>PAN_SPEED</code></td><td class=num>18</td><td>pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC</td></tr>
 <tr><td><code>ZOOM_MIN</code></td><td class=num>0.033</td><td>zoom minimo (vedi tutto il campo)</td></tr>
@@ -1129,7 +1133,8 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Altre 10 idee di intelligenza: cervello ricorrente con 2 celle di memoria, attenzione sui raggi degli occhi, modello degli altri (si mira dove l&#x27;altro sta andando), cultura (il sapere imparato passa a figlie e giovani senza i geni), specializzazione nel biofilm (raccoglitori, riproduttori, difensori), costruzione di muri e orti, scambio di informazioni e alleanze, evoluzione dei sensi (occhi, udito, olfatto), gioco dei giovani, indice di intelligenza (QI) nel pannello.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Finestra di gioco ridimensionata: all&#x27;avvio occupa il 90% della larghezza e il 75% dell&#x27;altezza dello schermo, centrata.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Altre 10 idee di intelligenza: cervello ricorrente con 2 celle di memoria, attenzione sui raggi degli occhi, modello degli altri (si mira dove l&#x27;altro sta andando), cultura (il sapere imparato passa a figlie e giovani senza i geni), specializzazione nel biofilm (raccoglitori, riproduttori, difensori), costruzione di muri e orti, scambio di informazioni e alleanze, evoluzione dei sensi (occhi, udito, olfatto), gioco dei giovani, indice di intelligenza (QI) nel pannello.</td></tr>
 <tr><td class=num>2026-12-21</td><td>AI avanzata (10 idee): occhi veri a 8 raggi, linguaggio che evolve (uscita voce), previsione del futuro con sorpresa e curiosità intrinseca, pianificazione del viaggio verso l&#x27;oasi, ormoni ed emozioni (fame, paura, sazietà), sonno che consolida i ricordi, fiducia e reputazione negli allarmi, falchi e colombe per il cibo conteso, finta morte e trappole vicino alle pozze, allevamento con il mouse (6/7) e arena dei campioni (O/P).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Strumenti: salvataggio e caricamento (K/L), grafici storici (H), cervello del selezionato (B), eventi ambientali (V o a caso), pennelli da dio (1-5), regioni isolate (X), modalità veloce (M e --veloce), esportazione CSV (J), segui un batterio con diario (I), suoni (U), elenco comandi (F1 o ?).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Intelligenza (10 idee): memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma (neuroni e connessioni), imitazione dei vicini in forma, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità ed esplorazione.</td></tr>

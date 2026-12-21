@@ -36,8 +36,15 @@ def main():
     from sounds import Sounds
     from world import World
 
+    os.environ.setdefault("SDL_VIDEO_CENTERED", "1")   # finestra al centro dello schermo
     pygame.init()
     pygame.display.set_caption("BACTERIALS")
+    # FINESTRA: una frazione dello schermo (WINDOW_W_FRAC × WINDOW_H_FRAC);
+    # la vista sul campo è tutto quello che resta a sinistra del pannello
+    info = pygame.display.Info()
+    if info.current_w > 0 and info.current_h > 0:
+        C.VIEW_W = max(400, int(info.current_w * C.WINDOW_W_FRAC) - C.PANEL_W)
+        C.VIEW_H = max(400, int(info.current_h * C.WINDOW_H_FRAC))
     screen = pygame.display.set_mode((C.VIEW_W + C.PANEL_W, C.VIEW_H))
     clock = pygame.time.Clock()
     world = tools.load_world(args.carica) if args.carica else World()
@@ -59,7 +66,7 @@ def main():
                 running = False
             elif event.type == pygame.KEYDOWN:
                 k = event.key
-                if k == pygame.K_F1 or event.unicode == "?":
+                if k == pygame.K_F1 or getattr(event, "unicode", "") == "?":
                     renderer.show_help = not renderer.show_help
                 elif k == pygame.K_ESCAPE:
                     running = False
