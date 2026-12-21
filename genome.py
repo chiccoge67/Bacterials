@@ -292,18 +292,26 @@ class Genome:
     def __getitem__(self, name):
         return self.genes[name]
 
-    def mutated(self, starving=False, hard_times=False):
+    def mutated(self, starving=False, hard_times=False, rate=1.0):
         """Copia del genoma con mutazioni casuali (usata alla divisione).
         starving=True se la madre si divide in una zona senza cibo."""
         child = {}
         for name, value in self.genes.items():
             lo, hi, _ = C.GENES[name]
-            if random.random() < C.MUTATION_RATE:
+            if random.random() < C.MUTATION_RATE * rate:
                 value += random.gauss(0, (hi - lo) * C.MUTATION_STRENGTH)
                 if name == "hue":
                     value %= 1.0
                 value = _clamp(value, lo, hi)
             child[name] = value
+        # TRASPOSONI e DUPLICAZIONE GENICA (rari)
+        if random.random() < C.TRANSPOSON * rate:
+            name = random.choice([n for n in C.GENES if n != "hue"])
+            child[name] = C.GENES[name][0]
+        if random.random() < C.GENE_DUP * rate:
+            name = random.choice([n for n in C.GENES if n != "hue"])
+            lo, hi, _ = C.GENES[name]
+            child[name] = _clamp(child[name] + C.GENE_DUP_BOOST * (hi - lo), lo, hi)
         predator = self.predator
         cannibal = self.cannibal
         if predator:

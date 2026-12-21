@@ -14,6 +14,8 @@ Difese dei batteri:
     moltiplicati (come Legionella dentro le amebe).
 """
 import math
+
+import numpy as np
 import random
 from collections import defaultdict
 
@@ -39,6 +41,7 @@ class Protozoan:
         self.phase = random.uniform(0, 6.3)   # per disegnare gli pseudopodi
         self.hit = False           # colpito dai cacciatori
         self.goal = None           # zona abitata verso cui si dirige
+        self.cyst = False          # CISTI: chiuso in attesa di tempi migliori
 
     @property
     def radius(self):
@@ -59,9 +62,15 @@ class Protozoa:
     def _arrive(self, n):
         """Arrivano dal bordo del campo, vicino alle zone abitate."""
         w = self.world
-        for _ in range(n):
+        # arrivano in zone diverse: ognuno vicino a una colonia diversa
+        by_col = {}
+        for b in w.bacteria:
+            by_col.setdefault(b.colony, []).append(b)
+        cols = list(by_col)
+        random.shuffle(cols)
+        for k in range(n):
             if w.bacteria:
-                b = random.choice(w.bacteria)
+                b = random.choice(by_col[cols[k % len(cols)]])
                 tx, ty = b.x, b.y
             else:
                 tx, ty = C.WORLD_W / 2, C.WORLD_H / 2
@@ -75,8 +84,30 @@ class Protozoa:
             self.arrived += 1
         w.colonies._note(f"arrivano {n} protozoi dall'esterno")
 
+    def _smell(self):
+        """CACCIATORI: fiutano i protozoi da lontano e partono verso il più vicino."""
+        w = self.world
+        if not self.list:
+            return
+        hs = [b for b in w.bacteria if not b.predator and not b.dormant and b.hunt_t == 0
+              and b.genome["hunter"] >= C.HUNTER_MIN and b.energy > C.HUNTER_SMELL_ENERGY * b.max_energy]
+        if not hs:
+            return
+        px = np.array([p.x for p in self.list])
+        py = np.array([p.y for p in self.list])
+        hx = np.array([b.x for b in hs])
+        hy = np.array([b.y for b in hs])
+        d2 = (hx[:, None] - px[None, :]) ** 2 + (hy[:, None] - py[None, :]) ** 2
+        near = d2.argmin(axis=1)
+        dmin = d2[np.arange(len(hs)), near]
+        for b, j, d in zip(hs, near, dmin):
+            if d < C.HUNTER_SMELL ** 2:
+                b.hunt_x, b.hunt_y, b.hunt_t = px[j], py[j], C.HUNTER_SMELL_EVERY + 1
+
     def step(self):
         w = self.world
+        if w.tick % C.HUNTER_SMELL_EVERY == 0:
+            self._smell()
         if w.tick >= self.next_arrival and not getattr(w, "arena", False):
             if w.tick == C.PROTO_FIRST or self.next_arrival == C.PROTO_FIRST:
                 self._arrive(C.PROTO_START)
@@ -112,6 +143,7 @@ class Protozoa:
                 if hunter and d2 < hv2 and not b.dormant:
                     # il cacciatore punta il protozoo
                     b.heading = math.atan2(-dy, -dx)
+                    b.hunt_x, b.hunt_y, b.hunt_t = p.x, p.y, C.HUNTER_CHASE_TICKS
                 elif d2 < C.PROTO_VIEW ** 2 and not b.predator and not b.dormant:
                     # gli altri danno l'allarme e scappano
                     if b.alarm < C.PROTO_ALARM:
@@ -128,8 +160,22 @@ class Protozoa:
                         b.energy = min(b.max_energy, b.energy + dmg * C.HUNTER_GAIN)
                     if p.digest == 0:
                         self._bite(p, b, hunter)
-                elif d2 < best_d and not (hunter and p.infected):
-                    best, best_d = b, d2
+                elif not (hunter and p.infected):
+                    # PASCOLO SELETTIVO: preferisce le prede piccole
+                    score = d2 * (b.radius / C.GRAZE_SMALL)
+                    if score < best_d:
+                        best, best_d = b, score
+            # CISTI: affamato si chiude e aspetta; si riapre se sente prede
+            if p.cyst:
+                p.energy -= C.PROTO_METABOLISM * C.CYST_METAB
+                if best is not None:
+                    p.cyst = False
+                elif p.energy <= 0:
+                    self._die(p)
+                continue
+            if p.energy < C.CYST_ENERGY and best is None and p.age > 200:
+                p.cyst = True
+                continue
             # movimento: verso la preda più vicina, altrimenti a zonzo
             if best is not None:
                 want = math.atan2(best.y - p.y, best.x - p.x)
@@ -148,7 +194,8 @@ class Protozoa:
                     p.heading += max(-0.08, min(0.08, diff)) + random.gauss(0, 0.1)
                 else:
                     p.heading += random.gauss(0, 0.2)
-            sp = C.PROTO_SPEED * w.move_scale * (0.5 if p.infected else 1.0)
+            sp = C.PROTO_SPEED * w.move_scale * (0.5 if p.infected else 1.0) * (
+                C.PROTO_SATED_SLOW if p.digest else 1.0)           # sazio rallenta
             p.vx = p.vx * 0.8 + math.cos(p.heading) * sp * 0.2
             p.vy = p.vy * 0.8 + math.sin(p.heading) * sp * 0.2
             p.x = min(max(p.x + p.vx, r), C.WORLD_W - r)
@@ -183,6 +230,10 @@ class Protozoa:
             return                              # il biofilm resiste
         if b.spore and random.random() < 0.5:
             return                              # la spora è dura
+        if b.filament and random.random() < C.FILAMENT_GRAZE:
+            return                              # troppo lungo da inghiottire
+        if b.neighbors >= C.MICROCOLONY and random.random() < C.MICROCOLONY_GRAZE:
+            return                              # microcolonia compatta
         p.digest = C.PROTO_DIGEST
         if hunter and not p.infected and random.random() < C.HUNTER_SURVIVE * b.genome["hunter"]:
             # inghiottito ma vivo: infetta il protozoo e lo ucciderà da dentro
@@ -195,6 +246,7 @@ class Protozoa:
         p.energy += (max(b.energy, 0) + C.PREY_BIOMASS * b.radius ** 2) * C.PROTO_GAIN
         p.eaten += 1
         self.bacteria_eaten += 1
+        w.add_food(p.x, p.y, C.EGESTION, radius=1)    # ANELLO MICROBICO
         b.die("protozoo")
 
     def _burst(self, p):

@@ -139,6 +139,12 @@ GENES = {
     "pilus":         (0.0, 1.0, 0.3),    # COLONIE: pilo sessuale, voglia di incrociarsi (coniugazione) con altre colonie
     "swim":          (0.0, 1.0, 0.05),   # FIUMI: capacità di nuotare controcorrente senza annegare
     "hunter":        (0.0, 1.0, 0.05),   # PREDATORI ESTERNI: vegetariani che cacciano i protozoi (tipo Bdellovibrio)
+    "aerobic":       (0.0, 1.0, 0.5),    # BIOLOGIA: 1 = respira ossigeno (rende di più), 0 = fermenta (vive senza ossigeno)
+    "photo":         (0.0, 1.0, 0.03),   # BIOLOGIA: fotosintesi (energia dalla luce del giorno, come i cianobatteri)
+    "siderophore":   (0.0, 1.0, 0.3),    # BIOLOGIA: siderofori, molecole che catturano il ferro (bene pubblico)
+    "mutator":       (0.0, 1.0, 0.05),   # BIOLOGIA: ceppo mutatore (corregge male il DNA: figli più diversi)
+    "pigment":       (0.0, 1.0, 0.1),    # BIOLOGIA: pigmenti che proteggono dai raggi UV di mezzogiorno
+    "magneto":       (0.0, 1.0, 0.05),   # BIOLOGIA: magnetosomi, bussola interna per viaggiare dritto
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -612,11 +618,19 @@ RIVERS = 2                # fiumi: ognuno separa le prime due colonie di una zon
 RIVER_WIDTH = 160         # larghezza del fiume (pixel)
 RIVER_MEANDER = 900       # ampiezza delle anse
 RIVER_FLOW = 0.6          # velocità della corrente (pixel per tick) per chi non nuota
-RIVER_COST = 1.6          # energia persa per tick in acqua da chi non sa nuotare (× (1 − swim)²)
+RIVER_COST = 1.6          # energia persa per tick in acqua da chi non sa nuotare (× (1 − nuoto/SWIM_FULL)²)
+SWIM_FULL = 0.8           # con nuoto effettivo da qui in su in acqua non si fatica più
 SWIM_COST = 0.02          # costo per tick dei flagelli da nuotatore (× gene swim)
 SWIM_SAFE = 0.5           # sopra questo gene il fiume non fa paura (gli occhi lo vedono come acqua, non come muro)
 RIVER_LEARN = 0.5         # IMPARARE A NUOTARE: nuoto effettivo = gene swim + questo × abilità imparata
 RIVER_SKILL_GAIN = 0.35   # abilità guadagnata a ogni attraversamento riuscito (massimo 1)
+RIVER_LOOK_EVERY = 25     # ogni quanti tick un nuotatore guarda se c'è un fiume vicino
+RIVER_LOOK = 220          # ...entro questa distanza
+RIVER_VENTURE = 0.3       # probabilità di partire per attraversarlo
+RIVER_VENTURE_ENERGY = 0.8    # solo se ha almeno l'80% di energia
+RIVER_VENTURE_TICKS = 350     # e nuota dritto per questi tick
+RIVER_VENTURE_THRUST = 0.7    # spinta minima durante la traversata
+RIVER_VENTURE_AFTER = 40      # tick di rotta ancora dopo essere arrivato sull'altra riva
 RIVER_PLAN_PENALTY = 0.05 # chi non sa nuotare non pianifica viaggi oltre il fiume (punteggio × questo)
 
 # --- Predatori esterni (protozoi) --------------------------------------------------
@@ -646,9 +660,146 @@ PROTO_NUTRIENT = 0.8      # nutrienti liberati per cella (raggio 4 celle) quando
 # CACCIATORI DI PROTOZOI (gene hunter, solo vegetariani)
 HUNTER_MIN = 0.5          # sopra questo gene il vegetariano è un cacciatore di protozoi
 HUNTER_VIEW = 220         # distanza a cui un cacciatore punta un protozoo
-HUNTER_DAMAGE = 2.5       # energia tolta al protozoo per tick di contatto (× gene)
+HUNTER_DAMAGE = 6.0       # energia tolta al protozoo per tick di contatto (× gene)
+HUNTER_CHASE_TICKS = 10  # il cacciatore che vede un protozoo lo insegue (rinnovato finché lo vede)
+HUNTER_SMELL = 2500       # i cacciatori fiutano i protozoi fino a questa distanza e vanno a cercarli
+HUNTER_SMELL_EVERY = 20   # ogni quanti tick fiutano
+HUNTER_SMELL_ENERGY = 0.4 # solo se hanno almeno il 40% di energia
+HUNTER_THRUST = 0.8       # spinta minima dell'inseguimento
 HUNTER_GAIN = 0.6         # frazione del danno che il cacciatore guadagna in energia
 HUNTER_SURVIVE = 0.9      # probabilità (× gene) di sopravvivere se inghiottito: infetta il protozoo
 HUNTER_INFECT_TICKS = 300 # il protozoo infettato muore dopo questi tick e libera nuovi cacciatori
 HUNTER_BURST = 3          # cacciatori che escono dal protozoo morto
 HUNTER_COST = 0.02        # costo per tick (× gene)
+
+# --- Biologia reale (le migliorie della notte, biology.py) -------------------------
+# 1) CICLO CELLULARE
+LAG_TICKS = 50            # fase di latenza: una figlia appena nata cresce più piano per questi tick
+LAG_GROWTH = 0.7          # ...al 70%
+ASYM_SPLIT = 0.06         # divisione asimmetrica: una figlia riceve fino al 6% di energia in più dell'altra
+POLE_AGING = 0.04         # polo vecchio: ogni generazione con il polo vecchio accorcia la vita del 4%...
+POLE_AGING_MAX = 0.3      # ...fino al 30%
+SENESCENCE_START = 0.8    # dopo l'80% della vita il metabolismo cresce (vecchiaia)...
+SENESCENCE_COST = 0.5     # ...fino a +50% alla fine
+FILAMENT_DAMAGE = 0.15    # sopra questo danno per tick (tossine, batteriocine, UV) la cellula si allunga e non si divide
+FILAMENT_TICKS = 150      # durata della filamentazione (risposta SOS)
+DIV_WATER_MIN = 0.25      # con meno acqua di così non ci si divide
+CONTACT_INHIBIT = 7       # con 7 o più vicini a contatto non ci si divide (manca lo spazio)
+COSTLY_GENES = ("toxin", "resistance", "phage_res", "bacteriocin", "hunter", "photo", "siderophore", "pigment")
+GENOME_COST = 0.8         # costo della divisione in più per ogni gene "costoso" sopra 0.6 (copiare il DNA costa)
+PERSISTER_RATE = 0.01     # cellule persistenti: l'1% delle figlie nasce "addormentata" (scommessa sul futuro)
+PERSISTER_TICKS = 400     # una persistente si sveglia dopo questi tick
+PERSISTER_METAB = 0.2     # e intanto consuma il 20%; tossine, batteriocine e antibiotici non la toccano
+EPIGENETIC = 0.5          # le figlie ereditano metà della paura e della fame della madre
+PLASMID_LOSS = 0.02       # senza nemici intorno il gene delle batteriocine (plasmide) cala di tanto a ogni controllo
+GROWTH_LAW = 0.08         # legge di crescita: con cibo ricco ci si divide più grandi (fino a +8%)
+# 2) METABOLISMO
+MONOD_K = 0.25            # cinetica di Monod: si mangia ∝ cibo / (K + cibo)
+DIAUXIE_TICKS = 60        # diauxia: cambiando tipo di cibo serve tempo per cambiare enzimi...
+DIAUXIE_FACTOR = 0.5      # ...e intanto si digerisce al 50%
+CATABOLITE_SAVE = 0.6     # repressione da catabolita: mangiando zuccheri gli altri enzimi costano il 60% in meno
+RESERVE_MAX = 0.3         # riserve (glicogeno): fino al 30% dell'energia massima
+RESERVE_IN = 0.85         # sopra l'85% di energia il surplus va nelle riserve
+RESERVE_OUT = 0.3         # sotto il 30% si usano le riserve
+RESERVE_RATE = 0.5        # energia spostata per tick da/verso le riserve
+AEROBIC_YIELD = 0.6       # respirazione: resa in più (× gene aerobico × ossigeno)
+FERMENT_YIELD = 0.75      # fermentazione: resa base senza ossigeno
+O2_DAMAGE = 0.05          # danno per tick agli anaerobi stretti (gene < 0.2) in pieno ossigeno
+ACETATE_MAKE = 0.5        # i fermentatori producono acetato (× cibo mangiato)
+ACETATE_GAIN = 0.03       # energia per tick dall'acetato (cross-feeding, solo chi respira)
+ACETATE_ACID = 0.02       # l'acetato acidifica (pH più basso)
+ACETATE_DECAY = 0.9
+OVERFLOW_FOOD = 0.85      # metabolismo di trabocco: con cibo oltre l'85% anche chi respira fa un po' di acetato
+PHOTO_GAIN = 0.12         # fotosintesi: energia per tick in piena luce (× gene)
+PHOTO_COST = 0.02         # costo dei pigmenti fotosintetici (× gene)
+Q10 = 1.5                 # metabolismo e crescita ×1.5 ogni "10 gradi" (0.5 di temperatura nel campo 0..1)
+STRINGENT_HUNGER = 0.7    # risposta stringente: con fame sopra 0.7 e poco cibo...
+STRINGENT_METAB = 0.8     # ...il metabolismo scende all'80% (ma si cresce meno)
+SHRINK_RATE = 0.004       # autofagia: affamato si rimpicciolisce per ricavare energia
+SHRINK_ENERGY = 0.6       # ...ricavando questa energia per tick
+MAINTENANCE_LOW = 0.08    # sotto l'8% di energia si consuma solo il 60% (modalità risparmio)
+MAINTENANCE_METAB = 0.6
+IRON_BASE = 0.35          # ferro disponibile medio (limita la crescita)
+IRON_MIN_GROWTH = 0.6     # senza ferro si cresce al 60%
+IRON_GAIN_SID = 1.5       # i siderofori nella cella moltiplicano il ferro catturato
+SIDEROPHORE_COST = 0.02   # costo per tick (× gene): chi non li fa (imbroglione) risparmia
+EXOENZYME_SHARE = 0.4     # esoenzimi: fino al 40% della digestione arriva dagli enzimi dei vicini
+TEMP_ENZYME = 0.3         # gli enzimi rendono meno lontano dalla temperatura preferita
+COLD_SPEED = 0.35         # al freddo (temperatura 0) si nuota il 35% più piano
+# 3) OSSIGENO, LUCE, STAGIONI
+O2_DIFFUSION = 2          # passi di diffusione dell'ossigeno
+O2_SUPPLY = 0.08          # ossigeno che entra dall'aria per aggiornamento
+O2_CONSUME = 0.004        # ossigeno consumato per batterio che respira
+O2_RIVER = 0.3            # i fiumi ossigenano
+O2_PHOTO = 0.01           # i fotosintetici producono ossigeno
+DAY_LENGTH = 2400         # durata di un giorno (tick)
+NIGHT_DARK = 0.35         # di notte la vista si scurisce fino al 35%
+SEASON_LENGTH = 12000     # durata di un anno (4 stagioni)
+SEASON_TEMP = 0.15        # escursione della temperatura tra estate e inverno
+SEASON_REGROW = 0.35      # il cibo ricresce ±35% tra estate e inverno
+POND_SEASON = 0.2         # le pozze si allargano in inverno e si restringono in estate (±20%)
+DEW_WATER = 0.002         # rugiada: all'alba un po' d'acqua per tutti
+UV_DAMAGE = 0.03          # UV a mezzogiorno: danno per tick (× (1 − pigmento))
+UV_MUTATION = 2.0         # e mutazioni più frequenti nelle figlie (× questo, al massimo)
+PIGMENT_COST = 0.01
+RIVER_COOL = 0.1          # l'acqua dei fiumi è più fresca
+# 4) MOVIMENTO
+TUMBLE_NOISE = 2.5        # corsa e capriola: quando il cibo cala la direzione cambia 2.5 volte di più
+SWARM_SPEED = 1.3         # sciame: con quorum e tanto cibo si nuota il 30% più veloci
+SWARM_FOOD = 0.5
+MAGNETO_STRAIGHT = 0.8    # magnetotassi: la bussola toglie fino all'80% delle deviazioni casuali
+MAGNETO_COST = 0.01
+TAXIS_TURN = 0.04         # aerotassi, termotassi e chemorepulsione: spinta di virata per tick
+BROWNIAN_SMALL = 0.5      # i batteri piccoli sono sballottati di più (fino a +50%)
+EPS_SLOW = 0.75           # nel biofilm di altre colonie si nuota al 75%
+FATIGUE_RATE = 0.01       # fatica: lo scatto prolungato stanca...
+FATIGUE_RECOVER = 0.005   # ...e si recupera piano
+DISPERSAL_CROWD = 5       # figlie nate tra 5 o più vicini partono in direzione opposta alla folla
+# 5) SEGNALI
+NECROMONE_DECAY = 0.85    # segnali di morte: i cadaveri liberano un odore di pericolo
+NECROMONE_AVOID = 0.5     # sopra questo valore i vegetariani si allontanano
+NECROMONE_PER_DEATH = 1.0
+QUENCH_GENE = "pilus"     # (nessun gene nuovo: chi ha il pilo alto degrada anche i segnali altrui)
+# 6) GENETICA
+MUTATOR_BOOST = 4.0       # il gene mutatore moltiplica la probabilità di mutazione fino a ×5
+LETHAL_MUTATION = 0.15    # con molte mutazioni una figlia su ... può non essere vitale (× mutatore)
+HGT_FOREIGN = 0.3         # i geni passano meno tra colonie diverse (ricombinazione difficile)
+CRISPR_PROTECT = 0.2      # memoria CRISPR: chi è sopravvissuto a un fago si infetta 5 volte meno (anche le figlie)
+TRANSDUCTION = 0.3        # i fagi trasportano geni dall'ospite morto ai nuovi infetti
+HYBRID_FAR_PENALTY = 0.15 # ibridi tra genitori molto diversi: metabolismo +15% (incompatibilità)
+HYBRID_FAR_DIFF = 0.12    # differenza media dei geni oltre cui i genitori sono "molto diversi"
+# 7) STRESS
+HEAT_SHOCK = 0.35         # scarto di temperatura oltre cui scatta lo shock termico...
+HEAT_SHOCK_METAB = 1.25   # ...che costa il 25% in più ma protegge dalle tossine
+HEAT_SHOCK_PROTECT = 0.5
+DRY_SPORE = 1.5           # senz'acqua la probabilità di diventare spora aumenta
+STARVE_SPORE = 1.5
+COLD_DORMANCY = 0.12      # sotto questa temperatura si rallenta tutto (metabolismo ×0.6)
+# 8) EVENTI NUOVI (tasto V o a caso)
+RAIN_TICKS = 400          # pioggia: tutti bevono e le pozze si allargano...
+RAIN_PONDS = 1.3          # ...del 30%
+HEATWAVE_TICKS = 1200     # ondata di calore...
+HEATWAVE_HOT = 0.2        # ...+0.2 di temperatura
+BLOOM_OASES = 4           # fioritura: tante oasi si riempiono di colpo
+METAL_RADIUS = 6          # metalli pesanti: zona inquinata (celle di 200 px)...
+METAL_TOXIN = 6.0         # ...con questa tossina
+# 9) GRUPPO, PREDATORI, AMBIENTE
+ALLEE_MIN = 6             # effetto Allee: le colonie con meno membri crescono più piano...
+ALLEE_GROWTH = 0.8        # ...all'80%
+BIOFILM_WATER = 0.5       # nel biofilm l'acqua si perde la metà (canali d'acqua nella matrice)
+BIOFILM_CROWD_SHIELD = 0.03   # ogni vicino nel biofilm protegge un po' di più (fino a ...)
+BIOFILM_CROWD_MAX = 0.3
+COLICIN_BURST = 8.0       # suicidio altruista: chi produce molte batteriocine morendo ne libera tante
+GRAZE_SMALL = 7.0         # i protozoi preferiscono le prede piccole (raggio di riferimento)
+FILAMENT_GRAZE = 0.7      # un filamento è troppo lungo da inghiottire nel 70% dei casi
+MICROCOLONY = 5           # con 5 o più vicini...
+MICROCOLONY_GRAZE = 0.3   # ...il morso del protozoo fallisce nel 30% dei casi
+CYST_ENERGY = 120.0       # un protozoo affamato si chiude in una cisti...
+CYST_METAB = 0.2          # ...consuma il 20%, non si muove, e si riapre se sente prede vicine
+EGESTION = 0.15           # i protozoi restituiscono un po' di nutrienti per ogni boccone (anello microbico)
+PROTO_SATED_SLOW = 0.5    # un protozoo sazio rallenta
+FROZEN_DRINK = 0.3        # in pieno inverno le pozze gelano: si beve al 30%
+CIRCADIAN_REST = 0.7      # di notte i fotosintetici riposano (metabolismo al 70%)
+TRANSPOSON = 0.003        # trasposone: un gene a caso si spegne (va al minimo) in una figlia su ~300
+GENE_DUP = 0.003          # duplicazione genica: un gene a caso si rafforza
+GENE_DUP_BOOST = 0.15     # ...di questa frazione dell'intervallo

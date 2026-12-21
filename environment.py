@@ -40,6 +40,13 @@ class Environment:
         self.eh = C.WORLD_H // C.ENV_CELL
         self.reset()
 
+    def __setstate__(self, state):
+        """Salvataggi vecchi: aggiunge i campi nati dopo."""
+        self.__dict__.update(state)
+        for k, v in (("transduce", {}), ("transductions", 0), ("crispr_new", 0)):
+            if not hasattr(self, k):
+                setattr(self, k, v)
+
     def reset(self):
         shape = (self.ew, self.eh)
         self.chemo = np.zeros(shape)
@@ -54,6 +61,9 @@ class Environment:
         self.ph = self.ph_base.copy()
         self.hgt = 0                     # geni passati per contatto
         self.infections = 0
+        self.transduce = {}              # TRASDUZIONE: gene portato dai fagi di ogni cella
+        self.transductions = 0
+        self.crispr_new = 0
         self.next_outbreak = C.PHAGE_OUTBREAK_EVERY
 
     def _landscape(self):
@@ -130,6 +140,9 @@ class Environment:
             i, j = np.unravel_index(int(dens.argmax()), dens.shape)
             self.phage[i, j] += C.PHAGE_SEED
 
+        # BIOLOGIA REALE: ossigeno, acetato, ferro, luce, stagioni
+        bio = w.bio
+        bio.update(bac, ci, cj, k)
         # COLONIE: batteriocine di ogni colonia (danno per tick a ogni batterio)
         bact = w.colonies.chemistry(bac, ci, cj, k)
 
@@ -165,21 +178,34 @@ class Environment:
             b.biofilm = b.settle >= C.BIOFILM_TICKS
             if b.biofilm != was:
                 b.log(w.tick, "entra nel biofilm" if b.biofilm else "lascia il biofilm")
-            shield = C.BIOFILM_SHIELD if b.biofilm else 1.0
+            # (più vicini nel biofilm = matrice più fitta = più protezione)
+            shield = (C.BIOFILM_SHIELD * (1.0 - min(C.BIOFILM_CROWD_MAX, C.BIOFILM_CROWD_SHIELD * b.neighbors))
+                      if b.biofilm else 1.0)
             if not b.dormant:
                 w.social(b)            # imitazione e falsi allarmi
             if b.dormant:
                 # in letargo il batterio è una "cellula persistente": tossine,
                 # rifiuti e fagi non lo colpiscono finché non si risveglia
                 continue
+            dmg_bio = bio.cell(b, i, j, k)       # ossigeno, UV, fotosintesi, Q10...
             # 6) TOSSINE: chi le produce è immune alle sue; gli altri resistono col gene
             hurt = max(0.0, 1.0 - g["resistance"] - g["toxin"])
+            if b.persister:
+                hurt = 0.0                      # le persistenti non sentono tossine
+            elif b.heat_shock:
+                hurt *= C.HEAT_SHOCK_PROTECT    # le proteine dello shock termico proteggono
             dmg_tox = toxin[i, j] * C.TOXIN_DAMAGE * hurt * shield * k
             # 8) RIFIUTI
             dmg_waste = waste[i, j] * C.WASTE_DAMAGE * k
             # BATTERIOCINE delle colonie rivali (i carnivori non ne sono colpiti)
-            dmg_bact = 0.0 if b.predator else (bact[idx] * (1.0 - 0.5 * g["resistance"]) * shield * k)
-            dmg = dmg_tox + dmg_waste + dmg_bact
+            dmg_bact = 0.0 if (b.predator or b.persister) else (
+                bact[idx] * (1.0 - 0.5 * g["resistance"]) * shield * k)
+            dmg = dmg_tox + dmg_waste + dmg_bact + dmg_bio
+            # FILAMENTAZIONE (risposta SOS): con un forte danno smette di dividersi
+            if dmg_tox + dmg_bact + dmg_bio > C.FILAMENT_DAMAGE * k and not b.filament:
+                b.filament = C.FILAMENT_TICKS
+                b.stressed = C.FILAMENT_TICKS
+                b.log(w.tick, "danneggiato: si allunga in un filamento (risposta SOS)")
             if dmg > 0:
                 b.energy -= dmg
                 if b.energy <= 0:
@@ -195,14 +221,30 @@ class Environment:
                 if b.infected <= 0:
                     b.die("fago")
                     self.phage[i, j] += C.PHAGE_BURST
+                    # TRASDUZIONE: i fagi nuovi portano con sé un gene dell'ospite
+                    name = random.choice(HGT_GENES)
+                    self.transduce[(i, j)] = (name, g[name])
                     continue
             elif phage[i, j] > 0.5:
                 p = C.PHAGE_INFECT * phage[i, j] * (1.0 - g["phage_res"]) * shield
+                if b.crispr:
+                    p *= C.CRISPR_PROTECT          # MEMORIA CRISPR
                 if random.random() < p:
+                    self.phage[i, j] = max(0.0, self.phage[i, j] - 1)
+                    if random.random() < 0.5 * g["phage_res"]:
+                        # CRISPR: taglia il DNA del fago e se ne ricorda per sempre
+                        if not b.crispr:
+                            b.crispr = True
+                            self.crispr_new += 1
+                            b.log(w.tick, "sconfigge un fago e se lo ricorda (CRISPR)")
+                        continue
                     b.infected = C.PHAGE_LATENCY
                     b.log(w.tick, "viene infettato da un fago")
-                    self.phage[i, j] = max(0.0, self.phage[i, j] - 1)
                     self.infections += 1
+                    t = self.transduce.get((i, j))
+                    if t is not None and random.random() < C.TRANSDUCTION:
+                        g.genes[t[0]] = t[1]
+                        self.transductions += 1
 
 
 class SpeciesTree:

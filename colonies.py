@@ -291,6 +291,9 @@ class Colonies:
         brain.blend(mg.brain)
         d.genome = Genome(genes, brain, d.genome.predator, d.genome.cannibal)
         d.hybrid = True
+        # INCOMPATIBILITÀ: genitori molto diversi -> ibrido meno efficiente
+        diff = sum(abs(d.genome[n] - mg[n]) / (C.GENES[n][1] - C.GENES[n][0]) for n in C.GENES) / len(C.GENES)
+        d.hybrid_far = diff > C.HYBRID_FAR_DIFF
         self.hybrids += 1
         old = d.colony
         parents = (old, mcol)

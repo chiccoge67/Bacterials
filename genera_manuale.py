@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import config as C
+import biology
 import dashboard
 import genome
 
@@ -20,6 +21,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", f"Biologia reale: {len(biology.MIGLIORIE)} regole numerate prese dai batteri veri (ossigeno, luce, "
+                   "stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, "
+                   "fermentazione, diauxia, ...). Sesta scheda della dashboard, nuove mappe ed eventi; i nuotatori "
+                   "esplorano i fiumi per colonizzare l'altra riva; cacciatori di protozoi più velenosi."),
     ("2026-12-22", "Dashboard (tasto TAB) con 5 schede e parametri modificabili in tempo reale."),
     ("2026-12-22", "Predatori esterni: protozoi (amebe) che arrivano dall'esterno e inghiottono i batteri; batteri "
                    "cacciatori di protozoi (gene cacciatore) che li avvelenano e li uccidono da dentro."),
@@ -112,6 +117,12 @@ CRONOLOGIA = [
 ]
 
 GENI_DESCR = {
+    "aerobic": ("Aerobico", "Quanto usa l'ossigeno: alto = resa migliore dove c'è ossigeno, ma soffre dove manca; basso = fermenta (resa minore, produce acetato)."),
+    "photo": ("Fotosintesi", "Ricava un po' di energia dalla luce di giorno; costa mantenere i pigmenti."),
+    "siderophore": ("Sideroforo", "Produce molecole che catturano il ferro; il ferro raccolto aiuta a crescere anche i vicini (che possono approfittarne)."),
+    "mutator": ("Mutatore", "Ripara male il DNA: muta di più (utile quando l'ambiente cambia, dannoso quando è stabile)."),
+    "pigment": ("Pigmento", "Protegge dai raggi UV di mezzogiorno; costa un poco."),
+    "magneto": ("Magnetosomi", "Piccole calamite interne: il batterio tiene meglio la direzione (meno vagabondaggio casuale)."),
     "max_speed": ("Velocità massima", "Quanto veloce può nuotare. Più alta = raggiunge prima il cibo, ma costa energia a ogni tick."),
     "sense_radius": ("Raggio di percezione", "A che distanza il batterio \"annusa\" il cibo davanti, a sinistra e a destra. Costa energia proporzionalmente."),
     "efficiency": ("Efficienza", "Quanta energia ricava da un'unità di nutriente. Più alta = più energia, ma ha un costo fisso di mantenimento."),
@@ -235,6 +246,19 @@ def tabella_sensi():
     return "\n".join(out)
 
 
+def elenco_migliorie():
+    out, gruppo = [], None
+    for n, (g, t, d) in enumerate(biology.MIGLIORIE, 1):
+        if g != gruppo:
+            if gruppo is not None:
+                out.append("</ol>")
+            out.append(f"<h3>{e(g)}</h3><ol start='{n}'>")
+            gruppo = g
+        out.append(f"<li><b>{e(t)}</b>: {e(d)}</li>")
+    out.append("</ol>")
+    return "\n".join(out)
+
+
 def cronologia():
     return "\n".join(f"<tr><td class=num>{e(d)}</td><td>{e(t)}</td></tr>" for d, t in CRONOLOGIA)
 
@@ -267,7 +291,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -985,16 +1009,31 @@ Il gene costa {fmt(C.HUNTER_COST)} per tick × gene, quindi conviene solo dove c
 
 <h3>Dashboard e parametri in tempo reale</h3>
 <p>Il tasto <kbd>TAB</kbd> apre la <b>dashboard</b> a tutto schermo; la simulazione intanto continua (<kbd>SPAZIO</kbd> la mette
-in pausa). Schede (click, frecce ←/→ o tasti 1-5):</p>
+in pausa). Schede (click, frecce ←/→ o tasti 1-6):</p>
 <ul><li><b>Panoramica</b>: i numeri principali e i grafici di popolazione, colonie, specie e intelligenza;</li>
 <li><b>Colonie</b>: tabella con membri, picco, specialità, alleanze (+) e guerre (×), la storia di ogni colonia e i fatti
 importanti (alleanze, guerre, ibridi, estinzioni, arrivo dei protozoi);</li>
 <li><b>Ecologia</b>: cause di morte, tipi di cibo e gusti, protozoi e cacciatori, fiumi e nuotatori;</li>
 <li><b>Evoluzione</b>: il valore medio di ogni gene rispetto al valore iniziale, con la sua storia;</li>
+<li><b>Biologia</b>: l'elenco delle migliorie biologiche (vedi sotto) con i contatori in diretta (ossigeno, stagione,
+persistenti, sciamatori, fotosintetici...);</li>
 <li><b>Parametri</b>: {len(dashboard.PARAMS)} cursori per cambiare le regole mentre la simulazione gira (cibo, metabolismo, mutazioni,
 carnivori, tossine, batteriocine, incroci, fiumi, protozoi, apprendimento). Un parametro cambiato diventa giallo; la
 lineetta indica il valore iniziale; "Ripristina valori iniziali" torna a quelli di <code>config.py</code>. I cambi non vengono
 scritti in <code>config.py</code>.</li></ul>
+
+<h2 id="biologia">Biologia reale: le migliorie numerate</h2>
+<p>Oltre alle grandi novità qui sopra, il file <code>biology.py</code> aggiunge {len(biology.MIGLIORIE)} regole prese da quello che
+succede davvero ai batteri. Sono calcolate su griglie a grana grossa ogni {C.ENV_UPDATE_EVERY} tick (ossigeno, acetato, ferro,
+siderofori, esoenzimi, segnali di morte, luce e stagioni) e poi applicate a ogni batterio come fattori su metabolismo,
+crescita, velocità e resa del cibo. Nuove mappe con il tasto <kbd>T</kbd>: ossigeno, acetato, ferro, segnali di morte.
+Nuovi geni: <i>aerobico</i>, <i>fotosintesi</i>, <i>sideroforo</i>, <i>mutatore</i>, <i>pigmento</i>, <i>magneto</i>.
+Nuovi eventi (tasto <kbd>V</kbd>): pioggia, ondata di calore, fioritura, metalli pesanti. Il giorno e la notte scuriscono la
+vista; l'orologio e la stagione sono in alto.</p>
+<p>I nuotatori ora <b>esplorano</b> i fiumi: ogni {C.RIVER_LOOK_EVERY} tick un nuotatore in forze (energia sopra
+{fmt(round(C.RIVER_VENTURE_ENERGY*100))}%) guarda entro {C.RIVER_LOOK} pixel e, con probabilità {fmt(C.RIVER_VENTURE)}, si avventura verso
+il fiume per {C.RIVER_VENTURE_TICKS} tick per colonizzare l'altra riva.</p>
+{elenco_migliorie()}
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>

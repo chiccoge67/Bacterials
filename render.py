@@ -46,7 +46,7 @@ SPORE_COLOR = (165, 130, 75)
 INFECT_COLOR = (200, 90, 240)
 # mappe dell'ambiente (tasto T)
 OVERLAYS = ["nessuna", "temperatura", "pH", "tossine", "rifiuti", "fagi", "quorum", "nutrienti diffusi",
-            "colonie (batteriocine)"]
+            "colonie (batteriocine)", "ossigeno", "acetato", "ferro", "segnali di morte"]
 
 
 class Renderer:
@@ -154,9 +154,11 @@ class Renderer:
         for px, py, pr in world.ponds:
             pygame.draw.circle(scr, POND_COLOR, (r.x + int(px * sx), r.y + int(py * sy)),
                                max(1, int(pr * sx)))
+        cols = world.colonies.list
         for b in world.bacteria:
+            # (vegetariani: il colore della loro colonia)
             col = ((CANN_BORDER if b.cannibal else SCAV_COLOR if b.scavenger else CARN_COLOR)
-                   if b.predator else VEG_COLOR)
+                   if b.predator else self._color(cols[b.colony].hue, 1.0) if b.colony < len(cols) else VEG_COLOR)
             scr.fill(col, (r.x + int(b.x * sx), r.y + int(b.y * sy), 2, 2))
         for p in world.protozoa.list:
             scr.fill(PROTO_EDGE, (r.x + int(p.x * sx) - 1, r.y + int(p.y * sy) - 1, 4, 4))
@@ -357,6 +359,11 @@ class Renderer:
             if rr < 3:
                 pygame.draw.circle(scr, PROTO_COLOR, (int(cxs), int(cys)), 3)
                 continue
+            if getattr(p, "cyst", False):
+                # CISTI: un guscio rotondo e spesso
+                pygame.draw.circle(scr, PROTO_INFECTED, (int(cxs), int(cys)), int(rr * 0.7))
+                pygame.draw.circle(scr, PROTO_EDGE, (int(cxs), int(cys)), int(rr * 0.7), max(2, int(4 * z)))
+                continue
             pts = []
             for k in range(18):
                 th = k * (2 * math.pi / 18)
@@ -452,8 +459,13 @@ class Renderer:
                 size = 3 if b.predator else 2
                 scr.fill(col, (int(px) - 1, int(py) - 1, size, size))
                 continue
-            pts = self._rod(px, py, b.heading, r)
+            # FILAMENTO (risposta SOS): la cellula si allunga; PERSISTENTE: più scura
+            pts = self._rod(px, py, b.heading, r, 3.0 if b.filament else 1.5)
+            if b.persister:
+                col = (col[0] // 2, col[1] // 2, col[2] // 2)
             pygame.draw.polygon(scr, col, pts)
+            if b.swarmer and r >= 3:   # SCIAMATORE: flagelli in più (bordo chiaro)
+                pygame.draw.polygon(scr, (230, 255, 230), pts, 1)
             if b.cannibal:   # cannibale: bordo giallo
                 pygame.draw.polygon(scr, CANN_BORDER, pts, max(1, int(z)))
             elif b.predator:   # bordo chiaro: si riconoscono meglio
@@ -572,6 +584,15 @@ class Renderer:
             cols = np.array([self._color(c.hue, 1.0) for c in self._world.colonies.list] + [(0, 0, 0)], float)
             v = np.clip(val / 15.0, 0, 1)[..., None] * 0.8
             return cols[top] * v, True
+        bio = self._world.bio
+        if kind == "ossigeno":
+            return ramp(bio.oxygen, (40, 0, 30), (90, 200, 255)), False
+        if kind == "acetato":
+            return ramp(bio.acetate / 3.0, (0, 0, 0), (255, 170, 60)), True
+        if kind == "ferro":
+            return ramp(bio.iron, (20, 20, 20), (200, 90, 50)), False
+        if kind == "segnali di morte":
+            return ramp(bio.necromone / 3.0, (0, 0, 0), (255, 60, 60)), True
         if kind == "quorum":
             return ramp(env.signal / (2 * C.QUORUM_THRESHOLD), (0, 0, 0), (0, 200, 220)), True
         return ramp(env.chemo / C.FOOD_MAX, (0, 0, 0), (60, 255, 90)), True
@@ -658,6 +679,16 @@ class Renderer:
             if sp["parent"] in ypos:
                 pygame.draw.line(scr, (110, 115, 135), (X(sp["born"]), ypos[sp["parent"]]),
                                  (X(sp["born"]), y), 1)
+            hy = sp.get("hybrid")
+            if hy:
+                # IBRIDO: × all'inizio e una linea tratteggiata verso l'altra specie madre
+                bx_ = X(sp["born"])
+                pygame.draw.line(scr, (255, 180, 220), (bx_ - 4, y - 4), (bx_ + 4, y + 4), 2)
+                pygame.draw.line(scr, (255, 180, 220), (bx_ - 4, y + 4), (bx_ + 4, y - 4), 2)
+                if hy[1] in ypos:
+                    y2 = ypos[hy[1]]
+                    for k_ in range(min(y, y2), max(y, y2), 6):
+                        pygame.draw.line(scr, (255, 180, 220), (bx_, k_), (bx_, k_ + 3), 1)
             if sp["alive"] and row >= 9:
                 self._text(f"S{sid} {sp['alive']}", X(end) + 6, y - 8, col)
 
@@ -690,6 +721,20 @@ class Renderer:
         """Messaggio temporaneo, evento in corso e pennello attivo."""
         scr = self.screen
         y = C.VIEW_H - 26
+        # NOTTE: la vista si scurisce; orologio e stagione in alto a destra
+        bio = world.bio
+        dark = int(255 * C.NIGHT_DARK * (1.0 - bio.light))
+        if dark > 3 and not getattr(self, "turbo", False):
+            if getattr(self, "_night", None) is None or self._night.get_size() != (C.VIEW_W, C.VIEW_H):
+                self._night = pygame.Surface((C.VIEW_W, C.VIEW_H))
+                self._night.fill((0, 0, 20))
+            self._night.set_alpha(dark)
+            scr.blit(self._night, (0, 0))
+        day = world.tick // C.DAY_LENGTH + 1
+        hour = (world.tick % C.DAY_LENGTH) * 24 // C.DAY_LENGTH
+        clock = f"giorno {day}  {hour:02d}:00  {bio.season_name()}"
+        img = self.font.render(clock, True, (255, 230, 140) if bio.light > 0 else (150, 170, 230))
+        scr.blit(img, (C.VIEW_W - img.get_width() - 12, 8))
         if world.event is not None:
             ev = world.event
             txt = f"EVENTO: {ev['nome'].upper()}  ({ev['ticks']} tick)"
@@ -1005,7 +1050,13 @@ class Renderer:
                                     ("caccia protozoi", not b.predator and g["hunter"] >= C.HUNTER_MIN),
                                     ("nuotatore", b.swim_power() >= C.SWIM_SAFE),
                                     (f"fiumi passati {b.crossed}", b.crossed),
-                                    ("in acqua", b.river_in is not None)) if on]
+                                    ("in acqua", b.river_in is not None),
+                                    ("persistente", b.persister), ("filamento SOS", b.filament),
+                                    ("sciamatore", b.swarmer), ("shock termico", b.heat_shock),
+                                    ("CRISPR", b.crispr), ("ibrido lontano", b.hybrid_far),
+                                    ("respira" if g["aerobic"] > 0.5 else "fermenta", True),
+                                    ("fotosintetico", g["photo"] > 0.5),
+                                    (f"riserva {b.reserve:.0f}", b.reserve > 1)) if on]
             tags += mind
             y = self._text(f" cervello {int(br.active.sum())}n {br.size}c cur {g['curiosity']:.2f}"
                            f" camo {g['camo']:.2f}", x, y)

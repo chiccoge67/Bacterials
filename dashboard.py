@@ -14,7 +14,7 @@ import pygame
 
 import config as C
 
-TABS = ["Panoramica", "Colonie", "Ecologia", "Evoluzione", "Parametri"]
+TABS = ["Panoramica", "Colonie", "Ecologia", "Evoluzione", "Biologia", "Parametri"]
 BG = (12, 14, 22)
 CARD = (24, 28, 42)
 EDGE = (60, 70, 100)
@@ -76,7 +76,7 @@ class Dashboard:
             self.tab = (self.tab + 1) % len(TABS)
         elif k in (pygame.K_LEFT, pygame.K_PAGEUP):
             self.tab = (self.tab - 1) % len(TABS)
-        elif pygame.K_1 <= k <= pygame.K_5:
+        elif pygame.K_1 <= k <= pygame.K_6:
             self.tab = k - pygame.K_1
 
     def mouse_down(self, pos, world):
@@ -157,7 +157,7 @@ class Dashboard:
         W, H = scr.get_size()
         scr.fill(BG)
         self._t("BACTERIALS · DASHBOARD", 16, 10, ACCENT, self.r.big)
-        self._t(f"tick {world.tick}   (TAB chiude · ←/→ o 1-5 cambiano scheda · la simulazione continua)",
+        self._t(f"tick {world.tick}   (TAB chiude · ←/→ o 1-6 cambiano scheda · la simulazione continua)",
                 330, 14, DIM)
         self._tabs = []
         x = 16
@@ -170,7 +170,7 @@ class Dashboard:
             x += w + 6
         area = pygame.Rect(16, 76, W - 32, H - 92)
         s = world.stats()
-        [self._overview, self._colonies, self._ecology, self._evolution, self._params][self.tab](world, s, area)
+        [self._overview, self._colonies, self._ecology, self._evolution, self._biology, self._params][self.tab](world, s, area)
 
     # --- schede ------------------------------------------------------------------
     def _overview(self, world, s, a):
@@ -322,6 +322,56 @@ class Dashboard:
                 pygame.draw.lines(self.r.screen, SERIES[i % len(SERIES)], False, pts, 1)
         self._t("la lineetta bianca è il valore iniziale; a destra la storia del gene", r.x, r.bottom - 10, DIM,
                 self.r.small)
+
+    def _biology(self, world, s, a):
+        from biology import MIGLIORIE
+        side = 360
+        r = self._card(a.x, a.y, a.w - side - 10, a.h, f"Biologia reale: {len(MIGLIORIE)} regole prese dai batteri veri")
+        groups = []
+        for grp, title, _ in MIGLIORIE:
+            if not groups or groups[-1][0] != grp:
+                groups.append((grp, []))
+            groups[-1][1].append(title)
+        ncol = 3
+        colw = r.w // ncol
+        lh = self.r.small.get_linesize()
+        total = sum(len(t) + 2 for _, t in groups)
+        per = (total + ncol - 1) // ncol
+        col, row, num = 0, 0, 1
+        for grp, titles in groups:
+            if row + len(titles) + 1 > per and row > 0 and col < ncol - 1:
+                col, row = col + 1, 0
+            x = r.x + col * colw
+            self._t(grp, x, r.y + row * lh, ACCENT, self.r.small)
+            row += 1
+            for t in titles:
+                self._t(f"{num:3d}. {t}", x, r.y + row * lh, TXT, self.r.small)
+                row += 1
+                num += 1
+            row += 1
+        r2 = self._card(a.right - side, a.y, side, a.h, "Adesso nella colonia")
+        y = r2.y
+        for line in (f"{s['stagione']}  luce {s['luce'] * 100:.0f}%",
+                     f"ossigeno medio {s['ossigeno']:.2f}",
+                     f"acetato totale {s['acetato']:.0f}",
+                     f"respirano {s['aerobi']}  fermentano {s['popolazione'] - s['aerobi']}",
+                     f"fotosintetici {s['fotosintetici']}",
+                     f"persistenti {s['persistenti']}",
+                     f"filamenti (SOS) {s['filamenti']}",
+                     f"sciamatori {s['sciamatori']}",
+                     f"shock termico {s['shock_termico']}",
+                     f"memoria CRISPR {s['con_crispr']}",
+                     f"geni portati dai fagi {s['trasduzioni']}",
+                     f"figlie non vitali {s['non_vitali']}",
+                     f"riserva media {s['riserva_media']:.1f}",
+                     f"mutatore medio {s.get('mutator', 0):.2f}",
+                     f"pigmento medio {s.get('pigment', 0):.2f}",
+                     f"siderofori medi {s.get('siderophore', 0):.2f}",
+                     f"magnetosomi medi {s.get('magneto', 0):.2f}"):
+            y = self._t(line, r2.x, y)
+        self._chart(pygame.Rect(r2.x, y + 8, r2.w, r2.bottom - y - 10), list(world.history_full),
+                    ["aerobi", "fotosintetici", "persistenti"], ["aerobi", "foto", "pers"],
+                    [SERIES[0], SERIES[2], SERIES[4]])
 
     def _params(self, world, s, a):
         r = self._card(a.x, a.y, a.w, a.h, "Parametri in tempo reale: trascina i cursori (valgono subito)")

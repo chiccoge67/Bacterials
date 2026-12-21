@@ -21,7 +21,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -272,6 +272,12 @@ Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle int
 <tr><td><b>Pilo</b><br><code>pilus</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Voglia di incrociarsi (coniugazione) con batteri di altre colonie: da qui nascono gli ibridi e le specie nuove.</td></tr>
 <tr><td><b>Nuoto</b><br><code>swim</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Flagelli potenti: sopra 0.5 il batterio attraversa i fiumi senza annegare. Si somma a quello che ha imparato attraversando.</td></tr>
 <tr><td><b>Cacciatore di protozoi</b><br><code>hunter</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Sopra 0.5 il vegetariano attacca i protozoi e, se inghiottito, spesso li uccide da dentro.</td></tr>
+<tr><td><b>Aerobico</b><br><code>aerobic</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Quanto usa l&#x27;ossigeno: alto = resa migliore dove c&#x27;è ossigeno, ma soffre dove manca; basso = fermenta (resa minore, produce acetato).</td></tr>
+<tr><td><b>Fotosintesi</b><br><code>photo</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.03</td><td>Ricava un po&#x27; di energia dalla luce di giorno; costa mantenere i pigmenti.</td></tr>
+<tr><td><b>Sideroforo</b><br><code>siderophore</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Produce molecole che catturano il ferro; il ferro raccolto aiuta a crescere anche i vicini (che possono approfittarne).</td></tr>
+<tr><td><b>Mutatore</b><br><code>mutator</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Ripara male il DNA: muta di più (utile quando l&#x27;ambiente cambia, dannoso quando è stabile).</td></tr>
+<tr><td><b>Pigmento</b><br><code>pigment</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.1</td><td>Protegge dai raggi UV di mezzogiorno; costa un poco.</td></tr>
+<tr><td><b>Magnetosomi</b><br><code>magneto</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Piccole calamite interne: il batterio tiene meglio la direzione (meno vagabondaggio casuale).</td></tr>
 </table>
 
 <h2 id="mutazioni">Mutazioni ed evoluzione</h2>
@@ -796,23 +802,172 @@ di energia (al massimo 30 protozoi) e muore di fame o dopo 12000 tick, lasciando
 <li>i vegetariani che lo vedono danno l'allarme e scappano.</li></ul>
 <h3>Batteri cacciatori di protozoi</h3>
 <p>I vegetariani con il gene <i>cacciatore</i> sopra 0.5 non scappano: puntano i protozoi entro 220 pixel e a
-contatto li avvelenano (2.5 × gene di energia per tick, di cui guadagnano il 60%). Se vengono
+contatto li avvelenano (6 × gene di energia per tick, di cui guadagnano il 60%). Se vengono
 inghiottiti, con probabilità 0.9 × gene sopravvivono dentro il protozoo, lo infettano (diventa verdastro e
 lento) e dopo 300 tick lo uccidono: ne escono 3 nuovi cacciatori, come fa Legionella con le amebe.
 Il gene costa 0.02 per tick × gene, quindi conviene solo dove ci sono protozoi.</p>
 
 <h3>Dashboard e parametri in tempo reale</h3>
 <p>Il tasto <kbd>TAB</kbd> apre la <b>dashboard</b> a tutto schermo; la simulazione intanto continua (<kbd>SPAZIO</kbd> la mette
-in pausa). Schede (click, frecce ←/→ o tasti 1-5):</p>
+in pausa). Schede (click, frecce ←/→ o tasti 1-6):</p>
 <ul><li><b>Panoramica</b>: i numeri principali e i grafici di popolazione, colonie, specie e intelligenza;</li>
 <li><b>Colonie</b>: tabella con membri, picco, specialità, alleanze (+) e guerre (×), la storia di ogni colonia e i fatti
 importanti (alleanze, guerre, ibridi, estinzioni, arrivo dei protozoi);</li>
 <li><b>Ecologia</b>: cause di morte, tipi di cibo e gusti, protozoi e cacciatori, fiumi e nuotatori;</li>
 <li><b>Evoluzione</b>: il valore medio di ogni gene rispetto al valore iniziale, con la sua storia;</li>
+<li><b>Biologia</b>: l'elenco delle migliorie biologiche (vedi sotto) con i contatori in diretta (ossigeno, stagione,
+persistenti, sciamatori, fotosintetici...);</li>
 <li><b>Parametri</b>: 26 cursori per cambiare le regole mentre la simulazione gira (cibo, metabolismo, mutazioni,
 carnivori, tossine, batteriocine, incroci, fiumi, protozoi, apprendimento). Un parametro cambiato diventa giallo; la
 lineetta indica il valore iniziale; "Ripristina valori iniziali" torna a quelli di <code>config.py</code>. I cambi non vengono
 scritti in <code>config.py</code>.</li></ul>
+
+<h2 id="biologia">Biologia reale: le migliorie numerate</h2>
+<p>Oltre alle grandi novità qui sopra, il file <code>biology.py</code> aggiunge 111 regole prese da quello che
+succede davvero ai batteri. Sono calcolate su griglie a grana grossa ogni 5 tick (ossigeno, acetato, ferro,
+siderofori, esoenzimi, segnali di morte, luce e stagioni) e poi applicate a ogni batterio come fattori su metabolismo,
+crescita, velocità e resa del cibo. Nuove mappe con il tasto <kbd>T</kbd>: ossigeno, acetato, ferro, segnali di morte.
+Nuovi geni: <i>aerobico</i>, <i>fotosintesi</i>, <i>sideroforo</i>, <i>mutatore</i>, <i>pigmento</i>, <i>magneto</i>.
+Nuovi eventi (tasto <kbd>V</kbd>): pioggia, ondata di calore, fioritura, metalli pesanti. Il giorno e la notte scuriscono la
+vista; l'orologio e la stagione sono in alto.</p>
+<p>I nuotatori ora <b>esplorano</b> i fiumi: ogni 25 tick un nuotatore in forze (energia sopra
+80%) guarda entro 220 pixel e, con probabilità 0.3, si avventura verso
+il fiume per 350 tick per colonizzare l'altra riva.</p>
+<h3>Ciclo cellulare</h3><ol start='1'>
+<li><b>Fase di latenza</b>: Le figlie appena nate crescono più piano per un po&#x27; (devono preparare gli enzimi).</li>
+<li><b>Divisione asimmetrica</b>: Le due figlie non ricevono esattamente la stessa energia.</li>
+<li><b>Polo vecchio</b>: La figlia che eredita il polo vecchio della cellula vive un po&#x27; meno (invecchiamento come in E. coli).</li>
+<li><b>Senescenza</b>: Nell&#x27;ultimo 20% della vita il metabolismo cresce.</li>
+<li><b>Filamentazione (risposta SOS)</b>: Sotto un forte danno la cellula si allunga e smette di dividersi.</li>
+<li><b>Niente divisione senz&#x27;acqua</b>: Con poca acqua la divisione si blocca.</li>
+<li><b>Inibizione da contatto</b>: Se è circondata da troppi vicini non c&#x27;è spazio per dividersi.</li>
+<li><b>Costo della copia del DNA</b>: Ogni gene &quot;costoso&quot; alto rende la divisione più cara.</li>
+<li><b>Cellule persistenti</b>: Una piccola parte delle figlie nasce addormentata: resiste a tossine e antibiotici e si sveglia dopo.</li>
+<li><b>Memoria epigenetica</b>: Le figlie ereditano parte della paura e della fame della madre.</li>
+<li><b>Perdita dei plasmidi</b>: Senza nemici intorno il gene delle batteriocine, che costa, si perde piano.</li>
+<li><b>Legge di crescita</b>: Con cibo ricco ci si divide più grandi (le cellule ben nutrite sono più grosse).</li>
+<li><b>Tempo di generazione e temperatura</b>: Al caldo ci si divide più spesso, al freddo meno.</li>
+</ol>
+<h3>Metabolismo</h3><ol start='14'>
+<li><b>Cinetica di Monod</b>: Quanto si mangia dipende dalla concentrazione del cibo e si satura.</li>
+<li><b>Diauxia</b>: Cambiando tipo di cibo si digerisce peggio finché non si cambiano gli enzimi.</li>
+<li><b>Repressione da catabolita</b>: Mangiando zuccheri gli enzimi per proteine e grassi vengono spenti e costano meno.</li>
+<li><b>Riserve di glicogeno</b>: Il surplus di energia va in riserva e si usa quando si ha fame.</li>
+<li><b>Respirazione</b>: Chi respira ossigeno (gene aerobico) ricava più energia dove c&#x27;è ossigeno.</li>
+<li><b>Fermentazione</b>: Senza ossigeno si fermenta: si vive, ma si ricava meno energia.</li>
+<li><b>Acetato</b>: Chi fermenta produce acetato, che resta nell&#x27;ambiente.</li>
+<li><b>Cross-feeding</b>: Chi respira mangia l&#x27;acetato prodotto dai fermentatori: una colonia nutre l&#x27;altra.</li>
+<li><b>Acidificazione</b>: L&#x27;acetato abbassa il pH della zona.</li>
+<li><b>Metabolismo di trabocco</b>: Con cibo abbondantissimo anche chi respira produce un po&#x27; di acetato.</li>
+<li><b>Fotosintesi</b>: Il gene fotosintesi dà energia dalla luce del giorno (come i cianobatteri).</li>
+<li><b>Q10</b>: Metabolismo e crescita raddoppiano a ogni &quot;10 gradi&quot; in più.</li>
+<li><b>Risposta stringente</b>: Con tanta fame e poco cibo il metabolismo rallenta per risparmiare.</li>
+<li><b>Autofagia</b>: Un batterio affamato si rimpicciolisce e ricava energia dal proprio corpo.</li>
+<li><b>Modalità risparmio</b>: Con l&#x27;energia quasi finita si consuma solo il minimo.</li>
+<li><b>Ferro limitante</b>: Il ferro disponibile limita la crescita.</li>
+<li><b>Siderofori</b>: Chi produce siderofori cattura più ferro, per sé e per i vicini.</li>
+<li><b>Beni pubblici e imbroglioni</b>: I siderofori servono a tutti nella zona: chi non li produce risparmia e approfitta.</li>
+<li><b>Esoenzimi condivisi</b>: Proteasi e lipasi dei vicini aiutano a digerire (enzimi rilasciati fuori dalla cellula).</li>
+<li><b>Enzimi e temperatura</b>: Lontano dalla temperatura preferita gli enzimi rendono meno.</li>
+</ol>
+<h3>Ossigeno, luce e stagioni</h3><ol start='34'>
+<li><b>Campo di ossigeno</b>: L&#x27;ossigeno entra dall&#x27;aria, si diffonde ed è consumato da chi respira.</li>
+<li><b>Zone senza ossigeno</b>: Dove ci sono tanti batteri che respirano l&#x27;ossigeno finisce.</li>
+<li><b>Fiumi ossigenati</b>: L&#x27;acqua corrente porta ossigeno.</li>
+<li><b>Ossigeno dai fotosintetici</b>: I batteri fotosintetici producono ossigeno di giorno.</li>
+<li><b>Anaerobi stretti</b>: Chi non sa usare l&#x27;ossigeno ne viene danneggiato.</li>
+<li><b>Giorno e notte</b>: La luce va e viene in un ciclo di giorno e notte.</li>
+<li><b>Notte sullo schermo</b>: Di notte la vista si scurisce.</li>
+<li><b>Stagioni</b>: La temperatura cambia con le stagioni.</li>
+<li><b>Cibo stagionale</b>: D&#x27;estate il cibo ricresce di più, d&#x27;inverno di meno.</li>
+<li><b>Pozze stagionali</b>: Le pozze si allargano d&#x27;inverno e si restringono d&#x27;estate.</li>
+<li><b>Rugiada</b>: All&#x27;alba tutti ricevono un po&#x27; d&#x27;acqua.</li>
+<li><b>Raggi UV</b>: A mezzogiorno gli UV danneggiano chi non ha pigmenti.</li>
+<li><b>Mutazioni da UV</b>: Le figlie nate sotto il sole di mezzogiorno mutano di più.</li>
+<li><b>Pigmenti</b>: Il gene pigmento protegge dagli UV (e costa).</li>
+<li><b>Acqua fresca</b>: I fiumi sono più freschi del terreno intorno.</li>
+</ol>
+<h3>Movimento</h3><ol start='49'>
+<li><b>Corsa e capriola</b>: Quando il cibo cala la direzione cambia più spesso (passeggiata casuale guidata).</li>
+<li><b>Sciame</b>: Con quorum e tanto cibo i batteri diventano sciamatori, più veloci.</li>
+<li><b>Magnetotassi</b>: Il gene magnetosomi è una bussola: meno deviazioni casuali nei viaggi.</li>
+<li><b>Aerotassi</b>: Chi respira gira verso l&#x27;ossigeno, chi fermenta se ne allontana.</li>
+<li><b>Termotassi</b>: Si gira verso la temperatura preferita.</li>
+<li><b>Chemorepulsione</b>: Si gira lontano dalle batteriocine delle colonie nemiche.</li>
+<li><b>Moto browniano</b>: I batteri piccoli sono sballottati di più.</li>
+<li><b>Matrice del biofilm</b>: Nel biofilm di un&#x27;altra colonia si nuota più piano.</li>
+<li><b>Freddo</b>: Al freddo si nuota più piano.</li>
+<li><b>Fatica</b>: Lo scatto prolungato stanca: si scatta di meno finché non si recupera.</li>
+<li><b>Dispersione</b>: Le figlie nate in mezzo alla folla partono nella direzione opposta.</li>
+<li><b>Corrente sulle spore</b>: I fiumi trascinano anche le spore.</li>
+<li><b>Colonizzare oltre il fiume</b>: Un buon nuotatore in forze che vede un fiume vicino parte dritto per attraversarlo.</li>
+<li><b>Nuotare di traverso</b>: In acqua il nuotatore punta dritto all&#x27;altra riva, di traverso alla corrente, e non si ferma a metà.</li>
+<li><b>Fatica del nuoto</b>: Più si nuota bene, meno l&#x27;acqua stanca: oltre una soglia di nuoto non si fatica più.</li>
+</ol>
+<h3>Segnali</h3><ol start='64'>
+<li><b>Segnali di morte</b>: I batteri morti liberano un odore di pericolo; i vegetariani evitano quelle zone.</li>
+<li><b>Allarme chimico</b>: Chi sente molto odore di morte si mette in allarme.</li>
+</ol>
+<h3>Genetica</h3><ol start='66'>
+<li><b>Ceppi mutatori</b>: Il gene mutatore fa nascere figli più diversi (utile quando l&#x27;ambiente cambia).</li>
+<li><b>Mutazioni da stress</b>: Le figlie di madri danneggiate mutano di più.</li>
+<li><b>Mutazioni letali</b>: Con tante mutazioni una figlia può non essere vitale.</li>
+<li><b>Barriera tra colonie</b>: I geni passano meno tra colonie diverse.</li>
+<li><b>Memoria CRISPR</b>: Chi sopravvive a un fago se lo ricorda: si infetta molto meno, e anche le figlie.</li>
+<li><b>Trasduzione</b>: I fagi portano geni dall&#x27;ospite morto ai nuovi infetti.</li>
+<li><b>Incompatibilità degli ibridi</b>: Gli ibridi tra genitori molto diversi hanno un metabolismo meno efficiente.</li>
+</ol>
+<h3>Stress</h3><ol start='73'>
+<li><b>Shock termico</b>: Lontano dalla temperatura preferita si producono proteine dello shock: costano, ma proteggono.</li>
+<li><b>Spore per la siccità</b>: Senz&#x27;acqua si diventa spora più facilmente.</li>
+<li><b>Spore per la fame</b>: Con tanta fame si diventa spora più facilmente.</li>
+<li><b>Freddo intenso</b>: Al gelo tutto rallenta, metabolismo compreso.</li>
+<li><b>Persistenti protette</b>: Le persistenti non sentono tossine né batteriocine.</li>
+<li><b>Pozze gelate</b>: In pieno inverno le pozze gelano e si beve molto meno.</li>
+</ol>
+<h3>Vita di gruppo</h3><ol start='79'>
+<li><b>Effetto Allee</b>: Le colonie piccolissime crescono più piano.</li>
+<li><b>Canali d&#x27;acqua nel biofilm</b>: Nel biofilm l&#x27;acqua si perde la metà.</li>
+<li><b>Biofilm più fitto, più forte</b>: Più vicini ci sono nel biofilm, più protegge.</li>
+<li><b>Suicidio altruista</b>: Chi produce tante batteriocine, morendo, le libera tutte contro i rivali (come le colicine).</li>
+<li><b>Orologio circadiano</b>: Di notte i fotosintetici riposano.</li>
+</ol>
+<h3>Protozoi</h3><ol start='84'>
+<li><b>Pascolo selettivo</b>: I protozoi preferiscono le prede piccole.</li>
+<li><b>Filamenti indigeribili</b>: Un batterio allungato in filamento è troppo grande da inghiottire.</li>
+<li><b>Microcolonie</b>: In gruppo fitto il morso del protozoo fallisce più spesso.</li>
+<li><b>Cisti</b>: Un protozoo affamato si chiude in una cisti e si riapre quando sente prede.</li>
+<li><b>Anello microbico</b>: I protozoi restituiscono nutrienti a ogni boccone.</li>
+<li><b>Sazietà dei protozoi</b>: Un protozoo sazio rallenta.</li>
+<li><b>Fiuto dei cacciatori</b>: I cacciatori sentono l&#x27;odore dei protozoi da lontano e vanno a cercarli.</li>
+<li><b>Inseguimento</b>: Il cacciatore che vede un protozoo lo insegue a tutta forza.</li>
+<li><b>Arrivi sparsi</b>: I protozoi arrivano vicino a colonie diverse, non tutti nello stesso posto.</li>
+</ol>
+<h3>Eventi</h3><ol start='93'>
+<li><b>Pioggia</b>: Tutti bevono e le pozze si allargano.</li>
+<li><b>Ondata di calore</b>: La temperatura sale per un po&#x27;.</li>
+<li><b>Fioritura</b>: Alcune oasi si riempiono di colpo.</li>
+<li><b>Metalli pesanti</b>: Una zona fertile viene inquinata da metalli tossici.</li>
+<li><b>Glaciazione con le stagioni</b>: La glaciazione ora si somma alle stagioni (prima le stagioni l&#x27;avrebbero cancellata).</li>
+</ol>
+<h3>Genetica</h3><ol start='98'>
+<li><b>Trasposoni</b>: Raramente un gene salta e si spegne in una figlia.</li>
+<li><b>Duplicazione genica</b>: Raramente un gene si duplica e diventa più forte.</li>
+</ol>
+<h3>Osservazione</h3><ol start='100'>
+<li><b>Orologio e stagione</b>: In alto a destra: giorno, ora e stagione.</li>
+<li><b>Mappa dell&#x27;ossigeno</b>: Tasto T: dove c&#x27;è ossigeno.</li>
+<li><b>Mappa dell&#x27;acetato</b>: Tasto T: dove si accumula l&#x27;acetato.</li>
+<li><b>Mappa del ferro</b>: Tasto T: dove c&#x27;è ferro.</li>
+<li><b>Mappa dei segnali di morte</b>: Tasto T: dove sono morti tanti batteri.</li>
+<li><b>Filamenti visibili</b>: Le cellule in risposta SOS sono disegnate allungate.</li>
+<li><b>Persistenti visibili</b>: Le cellule persistenti sono più scure.</li>
+<li><b>Sciamatori visibili</b>: Gli sciamatori hanno il bordo chiaro.</li>
+<li><b>Stato del selezionato</b>: Il pannello mostra persistente, filamento, sciame, CRISPR, respirazione, riserve...</li>
+<li><b>Scheda Biologia</b>: La dashboard elenca tutte queste regole e i loro numeri in diretta.</li>
+<li><b>Ibridi nell&#x27;albero</b>: Nell&#x27;albero delle specie le specie ibride sono segnate con ×.</li>
+<li><b>Colonie sulla minimappa</b>: I vegetariani sulla minimappa hanno il colore della loro colonia.</li>
+</ol>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
@@ -980,7 +1135,7 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PUSH_STRENGTH</code></td><td class=num>1</td><td>1 = gli urti separano del tutto i batteri (niente sovrapposizioni)</td></tr>
 </table>
 <h3>Genetica (MUTAZIONI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5), &#x27;protease&#x27;: (0.0, 1.0, 0.25), &#x27;lipase&#x27;: (0.0, 1.0, 0.1), &#x27;bacteriocin&#x27;: (0.0, 1.0, 0.15), &#x27;pilus&#x27;: (0.0, 1.0, 0.3), &#x27;swim&#x27;: (0.0, 1.0, 0.05), &#x27;hunter&#x27;: (0.0, 1.0, 0.05)}</td><td></td></tr>
+<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5), &#x27;protease&#x27;: (0.0, 1.0, 0.25), &#x27;lipase&#x27;: (0.0, 1.0, 0.1), &#x27;bacteriocin&#x27;: (0.0, 1.0, 0.15), &#x27;pilus&#x27;: (0.0, 1.0, 0.3), &#x27;swim&#x27;: (0.0, 1.0, 0.05), &#x27;hunter&#x27;: (0.0, 1.0, 0.05), &#x27;aerobic&#x27;: (0.0, 1.0, 0.5), &#x27;photo&#x27;: (0.0, 1.0, 0.03), &#x27;siderophore&#x27;: (0.0, 1.0, 0.3), &#x27;mutator&#x27;: (0.0, 1.0, 0.05), &#x27;pigment&#x27;: (0.0, 1.0, 0.1), &#x27;magneto&#x27;: (0.0, 1.0, 0.05)}</td><td></td></tr>
 <tr><td><code>MUTATION_RATE</code></td><td class=num>0.15</td><td>probabilità che ciascun gene muti alla nascita</td></tr>
 <tr><td><code>MUTATION_STRENGTH</code></td><td class=num>0.08</td><td>ampiezza della mutazione (frazione dell&#x27;intervallo del gene)</td></tr>
 <tr><td><code>BRAIN_MUTATION_RATE</code></td><td class=num>0.1</td><td></td></tr>
@@ -1290,11 +1445,19 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>RIVER_WIDTH</code></td><td class=num>160</td><td>larghezza del fiume (pixel)</td></tr>
 <tr><td><code>RIVER_MEANDER</code></td><td class=num>900</td><td>ampiezza delle anse</td></tr>
 <tr><td><code>RIVER_FLOW</code></td><td class=num>0.6</td><td>velocità della corrente (pixel per tick) per chi non nuota</td></tr>
-<tr><td><code>RIVER_COST</code></td><td class=num>1.6</td><td>energia persa per tick in acqua da chi non sa nuotare (× (1 − swim)²)</td></tr>
+<tr><td><code>RIVER_COST</code></td><td class=num>1.6</td><td>energia persa per tick in acqua da chi non sa nuotare (× (1 − nuoto/SWIM_FULL)²)</td></tr>
+<tr><td><code>SWIM_FULL</code></td><td class=num>0.8</td><td>con nuoto effettivo da qui in su in acqua non si fatica più</td></tr>
 <tr><td><code>SWIM_COST</code></td><td class=num>0.02</td><td>costo per tick dei flagelli da nuotatore (× gene swim)</td></tr>
 <tr><td><code>SWIM_SAFE</code></td><td class=num>0.5</td><td>sopra questo gene il fiume non fa paura (gli occhi lo vedono come acqua, non come muro)</td></tr>
 <tr><td><code>RIVER_LEARN</code></td><td class=num>0.5</td><td>IMPARARE A NUOTARE: nuoto effettivo = gene swim + questo × abilità imparata</td></tr>
 <tr><td><code>RIVER_SKILL_GAIN</code></td><td class=num>0.35</td><td>abilità guadagnata a ogni attraversamento riuscito (massimo 1)</td></tr>
+<tr><td><code>RIVER_LOOK_EVERY</code></td><td class=num>25</td><td>ogni quanti tick un nuotatore guarda se c&#x27;è un fiume vicino</td></tr>
+<tr><td><code>RIVER_LOOK</code></td><td class=num>220</td><td>...entro questa distanza</td></tr>
+<tr><td><code>RIVER_VENTURE</code></td><td class=num>0.3</td><td>probabilità di partire per attraversarlo</td></tr>
+<tr><td><code>RIVER_VENTURE_ENERGY</code></td><td class=num>0.8</td><td>solo se ha almeno l&#x27;80% di energia</td></tr>
+<tr><td><code>RIVER_VENTURE_TICKS</code></td><td class=num>350</td><td>e nuota dritto per questi tick</td></tr>
+<tr><td><code>RIVER_VENTURE_THRUST</code></td><td class=num>0.7</td><td>spinta minima durante la traversata</td></tr>
+<tr><td><code>RIVER_VENTURE_AFTER</code></td><td class=num>40</td><td>tick di rotta ancora dopo essere arrivato sull&#x27;altra riva</td></tr>
 <tr><td><code>RIVER_PLAN_PENALTY</code></td><td class=num>0.05</td><td>chi non sa nuotare non pianifica viaggi oltre il fiume (punteggio × questo)</td></tr>
 </table>
 <h3>Predatori esterni (protozoi)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
@@ -1320,16 +1483,138 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PROTO_NUTRIENT</code></td><td class=num>0.8</td><td>nutrienti liberati per cella (raggio 4 celle) quando un protozoo muore</td></tr>
 <tr><td><code>HUNTER_MIN</code></td><td class=num>0.5</td><td>sopra questo gene il vegetariano è un cacciatore di protozoi</td></tr>
 <tr><td><code>HUNTER_VIEW</code></td><td class=num>220</td><td>distanza a cui un cacciatore punta un protozoo</td></tr>
-<tr><td><code>HUNTER_DAMAGE</code></td><td class=num>2.5</td><td>energia tolta al protozoo per tick di contatto (× gene)</td></tr>
+<tr><td><code>HUNTER_DAMAGE</code></td><td class=num>6</td><td>energia tolta al protozoo per tick di contatto (× gene)</td></tr>
+<tr><td><code>HUNTER_CHASE_TICKS</code></td><td class=num>10</td><td>il cacciatore che vede un protozoo lo insegue (rinnovato finché lo vede)</td></tr>
+<tr><td><code>HUNTER_SMELL</code></td><td class=num>2500</td><td>i cacciatori fiutano i protozoi fino a questa distanza e vanno a cercarli</td></tr>
+<tr><td><code>HUNTER_SMELL_EVERY</code></td><td class=num>20</td><td>ogni quanti tick fiutano</td></tr>
+<tr><td><code>HUNTER_SMELL_ENERGY</code></td><td class=num>0.4</td><td>solo se hanno almeno il 40% di energia</td></tr>
+<tr><td><code>HUNTER_THRUST</code></td><td class=num>0.8</td><td>spinta minima dell&#x27;inseguimento</td></tr>
 <tr><td><code>HUNTER_GAIN</code></td><td class=num>0.6</td><td>frazione del danno che il cacciatore guadagna in energia</td></tr>
 <tr><td><code>HUNTER_SURVIVE</code></td><td class=num>0.9</td><td>probabilità (× gene) di sopravvivere se inghiottito: infetta il protozoo</td></tr>
 <tr><td><code>HUNTER_INFECT_TICKS</code></td><td class=num>300</td><td>il protozoo infettato muore dopo questi tick e libera nuovi cacciatori</td></tr>
 <tr><td><code>HUNTER_BURST</code></td><td class=num>3</td><td>cacciatori che escono dal protozoo morto</td></tr>
 <tr><td><code>HUNTER_COST</code></td><td class=num>0.02</td><td>costo per tick (× gene)</td></tr>
 </table>
+<h3>Biologia reale (le migliorie della notte, biology.py)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>LAG_TICKS</code></td><td class=num>50</td><td>fase di latenza: una figlia appena nata cresce più piano per questi tick</td></tr>
+<tr><td><code>LAG_GROWTH</code></td><td class=num>0.7</td><td>...al 70%</td></tr>
+<tr><td><code>ASYM_SPLIT</code></td><td class=num>0.06</td><td>divisione asimmetrica: una figlia riceve fino al 6% di energia in più dell&#x27;altra</td></tr>
+<tr><td><code>POLE_AGING</code></td><td class=num>0.04</td><td>polo vecchio: ogni generazione con il polo vecchio accorcia la vita del 4%...</td></tr>
+<tr><td><code>POLE_AGING_MAX</code></td><td class=num>0.3</td><td>...fino al 30%</td></tr>
+<tr><td><code>SENESCENCE_START</code></td><td class=num>0.8</td><td>dopo l&#x27;80% della vita il metabolismo cresce (vecchiaia)...</td></tr>
+<tr><td><code>SENESCENCE_COST</code></td><td class=num>0.5</td><td>...fino a +50% alla fine</td></tr>
+<tr><td><code>FILAMENT_DAMAGE</code></td><td class=num>0.15</td><td>sopra questo danno per tick (tossine, batteriocine, UV) la cellula si allunga e non si divide</td></tr>
+<tr><td><code>FILAMENT_TICKS</code></td><td class=num>150</td><td>durata della filamentazione (risposta SOS)</td></tr>
+<tr><td><code>DIV_WATER_MIN</code></td><td class=num>0.25</td><td>con meno acqua di così non ci si divide</td></tr>
+<tr><td><code>CONTACT_INHIBIT</code></td><td class=num>7</td><td>con 7 o più vicini a contatto non ci si divide (manca lo spazio)</td></tr>
+<tr><td><code>COSTLY_GENES</code></td><td class=num>(&#x27;toxin&#x27;, &#x27;resistance&#x27;, &#x27;phage_res&#x27;, &#x27;bacteriocin&#x27;, &#x27;hunter&#x27;, &#x27;photo&#x27;, &#x27;siderophore&#x27;, &#x27;pigment&#x27;)</td><td></td></tr>
+<tr><td><code>GENOME_COST</code></td><td class=num>0.8</td><td>costo della divisione in più per ogni gene &quot;costoso&quot; sopra 0.6 (copiare il DNA costa)</td></tr>
+<tr><td><code>PERSISTER_RATE</code></td><td class=num>0.01</td><td>cellule persistenti: l&#x27;1% delle figlie nasce &quot;addormentata&quot; (scommessa sul futuro)</td></tr>
+<tr><td><code>PERSISTER_TICKS</code></td><td class=num>400</td><td>una persistente si sveglia dopo questi tick</td></tr>
+<tr><td><code>PERSISTER_METAB</code></td><td class=num>0.2</td><td>e intanto consuma il 20%; tossine, batteriocine e antibiotici non la toccano</td></tr>
+<tr><td><code>EPIGENETIC</code></td><td class=num>0.5</td><td>le figlie ereditano metà della paura e della fame della madre</td></tr>
+<tr><td><code>PLASMID_LOSS</code></td><td class=num>0.02</td><td>senza nemici intorno il gene delle batteriocine (plasmide) cala di tanto a ogni controllo</td></tr>
+<tr><td><code>GROWTH_LAW</code></td><td class=num>0.08</td><td>legge di crescita: con cibo ricco ci si divide più grandi (fino a +8%)</td></tr>
+<tr><td><code>MONOD_K</code></td><td class=num>0.25</td><td>cinetica di Monod: si mangia ∝ cibo / (K + cibo)</td></tr>
+<tr><td><code>DIAUXIE_TICKS</code></td><td class=num>60</td><td>diauxia: cambiando tipo di cibo serve tempo per cambiare enzimi...</td></tr>
+<tr><td><code>DIAUXIE_FACTOR</code></td><td class=num>0.5</td><td>...e intanto si digerisce al 50%</td></tr>
+<tr><td><code>CATABOLITE_SAVE</code></td><td class=num>0.6</td><td>repressione da catabolita: mangiando zuccheri gli altri enzimi costano il 60% in meno</td></tr>
+<tr><td><code>RESERVE_MAX</code></td><td class=num>0.3</td><td>riserve (glicogeno): fino al 30% dell&#x27;energia massima</td></tr>
+<tr><td><code>RESERVE_IN</code></td><td class=num>0.85</td><td>sopra l&#x27;85% di energia il surplus va nelle riserve</td></tr>
+<tr><td><code>RESERVE_OUT</code></td><td class=num>0.3</td><td>sotto il 30% si usano le riserve</td></tr>
+<tr><td><code>RESERVE_RATE</code></td><td class=num>0.5</td><td>energia spostata per tick da/verso le riserve</td></tr>
+<tr><td><code>AEROBIC_YIELD</code></td><td class=num>0.6</td><td>respirazione: resa in più (× gene aerobico × ossigeno)</td></tr>
+<tr><td><code>FERMENT_YIELD</code></td><td class=num>0.75</td><td>fermentazione: resa base senza ossigeno</td></tr>
+<tr><td><code>ACETATE_MAKE</code></td><td class=num>0.5</td><td>i fermentatori producono acetato (× cibo mangiato)</td></tr>
+<tr><td><code>ACETATE_GAIN</code></td><td class=num>0.03</td><td>energia per tick dall&#x27;acetato (cross-feeding, solo chi respira)</td></tr>
+<tr><td><code>ACETATE_ACID</code></td><td class=num>0.02</td><td>l&#x27;acetato acidifica (pH più basso)</td></tr>
+<tr><td><code>ACETATE_DECAY</code></td><td class=num>0.9</td><td></td></tr>
+<tr><td><code>OVERFLOW_FOOD</code></td><td class=num>0.85</td><td>metabolismo di trabocco: con cibo oltre l&#x27;85% anche chi respira fa un po&#x27; di acetato</td></tr>
+<tr><td><code>PHOTO_GAIN</code></td><td class=num>0.12</td><td>fotosintesi: energia per tick in piena luce (× gene)</td></tr>
+<tr><td><code>PHOTO_COST</code></td><td class=num>0.02</td><td>costo dei pigmenti fotosintetici (× gene)</td></tr>
+<tr><td><code>STRINGENT_HUNGER</code></td><td class=num>0.7</td><td>risposta stringente: con fame sopra 0.7 e poco cibo...</td></tr>
+<tr><td><code>STRINGENT_METAB</code></td><td class=num>0.8</td><td>...il metabolismo scende all&#x27;80% (ma si cresce meno)</td></tr>
+<tr><td><code>SHRINK_RATE</code></td><td class=num>0.004</td><td>autofagia: affamato si rimpicciolisce per ricavare energia</td></tr>
+<tr><td><code>SHRINK_ENERGY</code></td><td class=num>0.6</td><td>...ricavando questa energia per tick</td></tr>
+<tr><td><code>MAINTENANCE_LOW</code></td><td class=num>0.08</td><td>sotto l&#x27;8% di energia si consuma solo il 60% (modalità risparmio)</td></tr>
+<tr><td><code>MAINTENANCE_METAB</code></td><td class=num>0.6</td><td></td></tr>
+<tr><td><code>IRON_BASE</code></td><td class=num>0.35</td><td>ferro disponibile medio (limita la crescita)</td></tr>
+<tr><td><code>IRON_MIN_GROWTH</code></td><td class=num>0.6</td><td>senza ferro si cresce al 60%</td></tr>
+<tr><td><code>IRON_GAIN_SID</code></td><td class=num>1.5</td><td>i siderofori nella cella moltiplicano il ferro catturato</td></tr>
+<tr><td><code>SIDEROPHORE_COST</code></td><td class=num>0.02</td><td>costo per tick (× gene): chi non li fa (imbroglione) risparmia</td></tr>
+<tr><td><code>EXOENZYME_SHARE</code></td><td class=num>0.4</td><td>esoenzimi: fino al 40% della digestione arriva dagli enzimi dei vicini</td></tr>
+<tr><td><code>TEMP_ENZYME</code></td><td class=num>0.3</td><td>gli enzimi rendono meno lontano dalla temperatura preferita</td></tr>
+<tr><td><code>COLD_SPEED</code></td><td class=num>0.35</td><td>al freddo (temperatura 0) si nuota il 35% più piano</td></tr>
+<tr><td><code>DAY_LENGTH</code></td><td class=num>2400</td><td>durata di un giorno (tick)</td></tr>
+<tr><td><code>NIGHT_DARK</code></td><td class=num>0.35</td><td>di notte la vista si scurisce fino al 35%</td></tr>
+<tr><td><code>SEASON_LENGTH</code></td><td class=num>12000</td><td>durata di un anno (4 stagioni)</td></tr>
+<tr><td><code>SEASON_TEMP</code></td><td class=num>0.15</td><td>escursione della temperatura tra estate e inverno</td></tr>
+<tr><td><code>SEASON_REGROW</code></td><td class=num>0.35</td><td>il cibo ricresce ±35% tra estate e inverno</td></tr>
+<tr><td><code>POND_SEASON</code></td><td class=num>0.2</td><td>le pozze si allargano in inverno e si restringono in estate (±20%)</td></tr>
+<tr><td><code>DEW_WATER</code></td><td class=num>0.002</td><td>rugiada: all&#x27;alba un po&#x27; d&#x27;acqua per tutti</td></tr>
+<tr><td><code>UV_DAMAGE</code></td><td class=num>0.03</td><td>UV a mezzogiorno: danno per tick (× (1 − pigmento))</td></tr>
+<tr><td><code>UV_MUTATION</code></td><td class=num>2</td><td>e mutazioni più frequenti nelle figlie (× questo, al massimo)</td></tr>
+<tr><td><code>PIGMENT_COST</code></td><td class=num>0.01</td><td></td></tr>
+<tr><td><code>RIVER_COOL</code></td><td class=num>0.1</td><td>l&#x27;acqua dei fiumi è più fresca</td></tr>
+<tr><td><code>TUMBLE_NOISE</code></td><td class=num>2.5</td><td>corsa e capriola: quando il cibo cala la direzione cambia 2.5 volte di più</td></tr>
+<tr><td><code>SWARM_SPEED</code></td><td class=num>1.3</td><td>sciame: con quorum e tanto cibo si nuota il 30% più veloci</td></tr>
+<tr><td><code>SWARM_FOOD</code></td><td class=num>0.5</td><td></td></tr>
+<tr><td><code>MAGNETO_STRAIGHT</code></td><td class=num>0.8</td><td>magnetotassi: la bussola toglie fino all&#x27;80% delle deviazioni casuali</td></tr>
+<tr><td><code>MAGNETO_COST</code></td><td class=num>0.01</td><td></td></tr>
+<tr><td><code>TAXIS_TURN</code></td><td class=num>0.04</td><td>aerotassi, termotassi e chemorepulsione: spinta di virata per tick</td></tr>
+<tr><td><code>BROWNIAN_SMALL</code></td><td class=num>0.5</td><td>i batteri piccoli sono sballottati di più (fino a +50%)</td></tr>
+<tr><td><code>EPS_SLOW</code></td><td class=num>0.75</td><td>nel biofilm di altre colonie si nuota al 75%</td></tr>
+<tr><td><code>FATIGUE_RATE</code></td><td class=num>0.01</td><td>fatica: lo scatto prolungato stanca...</td></tr>
+<tr><td><code>FATIGUE_RECOVER</code></td><td class=num>0.005</td><td>...e si recupera piano</td></tr>
+<tr><td><code>DISPERSAL_CROWD</code></td><td class=num>5</td><td>figlie nate tra 5 o più vicini partono in direzione opposta alla folla</td></tr>
+<tr><td><code>NECROMONE_DECAY</code></td><td class=num>0.85</td><td>segnali di morte: i cadaveri liberano un odore di pericolo</td></tr>
+<tr><td><code>NECROMONE_AVOID</code></td><td class=num>0.5</td><td>sopra questo valore i vegetariani si allontanano</td></tr>
+<tr><td><code>NECROMONE_PER_DEATH</code></td><td class=num>1</td><td></td></tr>
+<tr><td><code>QUENCH_GENE</code></td><td class=num>pilus</td><td>(nessun gene nuovo: chi ha il pilo alto degrada anche i segnali altrui)</td></tr>
+<tr><td><code>MUTATOR_BOOST</code></td><td class=num>4</td><td>il gene mutatore moltiplica la probabilità di mutazione fino a ×5</td></tr>
+<tr><td><code>LETHAL_MUTATION</code></td><td class=num>0.15</td><td>con molte mutazioni una figlia su ... può non essere vitale (× mutatore)</td></tr>
+<tr><td><code>HGT_FOREIGN</code></td><td class=num>0.3</td><td>i geni passano meno tra colonie diverse (ricombinazione difficile)</td></tr>
+<tr><td><code>CRISPR_PROTECT</code></td><td class=num>0.2</td><td>memoria CRISPR: chi è sopravvissuto a un fago si infetta 5 volte meno (anche le figlie)</td></tr>
+<tr><td><code>TRANSDUCTION</code></td><td class=num>0.3</td><td>i fagi trasportano geni dall&#x27;ospite morto ai nuovi infetti</td></tr>
+<tr><td><code>HYBRID_FAR_PENALTY</code></td><td class=num>0.15</td><td>ibridi tra genitori molto diversi: metabolismo +15% (incompatibilità)</td></tr>
+<tr><td><code>HYBRID_FAR_DIFF</code></td><td class=num>0.12</td><td>differenza media dei geni oltre cui i genitori sono &quot;molto diversi&quot;</td></tr>
+<tr><td><code>HEAT_SHOCK</code></td><td class=num>0.35</td><td>scarto di temperatura oltre cui scatta lo shock termico...</td></tr>
+<tr><td><code>HEAT_SHOCK_METAB</code></td><td class=num>1.25</td><td>...che costa il 25% in più ma protegge dalle tossine</td></tr>
+<tr><td><code>HEAT_SHOCK_PROTECT</code></td><td class=num>0.5</td><td></td></tr>
+<tr><td><code>DRY_SPORE</code></td><td class=num>1.5</td><td>senz&#x27;acqua la probabilità di diventare spora aumenta</td></tr>
+<tr><td><code>STARVE_SPORE</code></td><td class=num>1.5</td><td></td></tr>
+<tr><td><code>COLD_DORMANCY</code></td><td class=num>0.12</td><td>sotto questa temperatura si rallenta tutto (metabolismo ×0.6)</td></tr>
+<tr><td><code>RAIN_TICKS</code></td><td class=num>400</td><td>pioggia: tutti bevono e le pozze si allargano...</td></tr>
+<tr><td><code>RAIN_PONDS</code></td><td class=num>1.3</td><td>...del 30%</td></tr>
+<tr><td><code>HEATWAVE_TICKS</code></td><td class=num>1200</td><td>ondata di calore...</td></tr>
+<tr><td><code>HEATWAVE_HOT</code></td><td class=num>0.2</td><td>...+0.2 di temperatura</td></tr>
+<tr><td><code>BLOOM_OASES</code></td><td class=num>4</td><td>fioritura: tante oasi si riempiono di colpo</td></tr>
+<tr><td><code>METAL_RADIUS</code></td><td class=num>6</td><td>metalli pesanti: zona inquinata (celle di 200 px)...</td></tr>
+<tr><td><code>METAL_TOXIN</code></td><td class=num>6</td><td>...con questa tossina</td></tr>
+<tr><td><code>ALLEE_MIN</code></td><td class=num>6</td><td>effetto Allee: le colonie con meno membri crescono più piano...</td></tr>
+<tr><td><code>ALLEE_GROWTH</code></td><td class=num>0.8</td><td>...all&#x27;80%</td></tr>
+<tr><td><code>BIOFILM_WATER</code></td><td class=num>0.5</td><td>nel biofilm l&#x27;acqua si perde la metà (canali d&#x27;acqua nella matrice)</td></tr>
+<tr><td><code>BIOFILM_CROWD_SHIELD</code></td><td class=num>0.03</td><td>ogni vicino nel biofilm protegge un po&#x27; di più (fino a ...)</td></tr>
+<tr><td><code>BIOFILM_CROWD_MAX</code></td><td class=num>0.3</td><td></td></tr>
+<tr><td><code>COLICIN_BURST</code></td><td class=num>8</td><td>suicidio altruista: chi produce molte batteriocine morendo ne libera tante</td></tr>
+<tr><td><code>GRAZE_SMALL</code></td><td class=num>7</td><td>i protozoi preferiscono le prede piccole (raggio di riferimento)</td></tr>
+<tr><td><code>FILAMENT_GRAZE</code></td><td class=num>0.7</td><td>un filamento è troppo lungo da inghiottire nel 70% dei casi</td></tr>
+<tr><td><code>MICROCOLONY</code></td><td class=num>5</td><td>con 5 o più vicini...</td></tr>
+<tr><td><code>MICROCOLONY_GRAZE</code></td><td class=num>0.3</td><td>...il morso del protozoo fallisce nel 30% dei casi</td></tr>
+<tr><td><code>CYST_ENERGY</code></td><td class=num>120</td><td>un protozoo affamato si chiude in una cisti...</td></tr>
+<tr><td><code>CYST_METAB</code></td><td class=num>0.2</td><td>...consuma il 20%, non si muove, e si riapre se sente prede vicine</td></tr>
+<tr><td><code>EGESTION</code></td><td class=num>0.15</td><td>i protozoi restituiscono un po&#x27; di nutrienti per ogni boccone (anello microbico)</td></tr>
+<tr><td><code>PROTO_SATED_SLOW</code></td><td class=num>0.5</td><td>un protozoo sazio rallenta</td></tr>
+<tr><td><code>FROZEN_DRINK</code></td><td class=num>0.3</td><td>in pieno inverno le pozze gelano: si beve al 30%</td></tr>
+<tr><td><code>CIRCADIAN_REST</code></td><td class=num>0.7</td><td>di notte i fotosintetici riposano (metabolismo al 70%)</td></tr>
+<tr><td><code>TRANSPOSON</code></td><td class=num>0.003</td><td>trasposone: un gene a caso si spegne (va al minimo) in una figlia su ~300</td></tr>
+<tr><td><code>GENE_DUP</code></td><td class=num>0.003</td><td>duplicazione genica: un gene a caso si rafforza</td></tr>
+<tr><td><code>GENE_DUP_BOOST</code></td><td class=num>0.15</td><td>...di questa frazione dell&#x27;intervallo</td></tr>
+</table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Dashboard (tasto TAB) con 5 schede e parametri modificabili in tempo reale.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Biologia reale: 111 regole numerate prese dai batteri veri (ossigeno, luce, stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, fermentazione, diauxia, ...). Sesta scheda della dashboard, nuove mappe ed eventi; i nuotatori esplorano i fiumi per colonizzare l&#x27;altra riva; cacciatori di protozoi più velenosi.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Dashboard (tasto TAB) con 5 schede e parametri modificabili in tempo reale.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Predatori esterni: protozoi (amebe) che arrivano dall&#x27;esterno e inghiottono i batteri; batteri cacciatori di protozoi (gene cacciatore) che li avvelenano e li uccidono da dentro.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Fiumi che attraversano il campo e separano le colonie: corrente, annegamento, gene del nuoto e abilità di nuoto imparata attraversando (passa alle figlie).</td></tr>
 <tr><td class=num>2026-12-22</td><td>Colonie concorrenti (5 all&#x27;inizio) con nome, colore e specialità; batteriocine, rancore e guerre; alleanze contro la colonia più forte; incroci tra colonie che creano ibridi, colonie e specie nuove.</td></tr>

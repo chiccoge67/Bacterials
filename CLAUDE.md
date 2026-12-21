@@ -50,6 +50,9 @@ al manuale a ogni modifica delle regole.
 - `colonies.py` — colonie, batteriocine, alleanze, guerre, incroci e ibridi
 - `predators.py` — protozoi (predatori esterni) e cacciatori di protozoi
 - `dashboard.py` — dashboard a schede (TAB) e parametri in tempo reale
+- `biology.py` — biologia reale: lista `MIGLIORIE` (numerata nel manuale), campi
+  (ossigeno, acetato, ferro, siderofori, esoenzimi, segnali di morte, luce,
+  stagioni) e `Biology.cell()` che imposta i fattori `bio_*` del batterio
 - `genera_manuale.py` → `manuale.html`
 
 ## Comandi
@@ -200,6 +203,16 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
 29. Dashboard (`dashboard.py`, tasto TAB): 5 schede; la scheda Parametri
     scrive i valori direttamente nel modulo `config` (solo parametri letti
     come `C.NOME` al momento dell'uso; non si salvano in config.py).
+
+30. Biologia reale (`biology.py`, notte del 21→22/12): elenco `MIGLIORIE`
+    numerato nel manuale (contare onestamente). `Biology.update` calcola i
+    campi ogni `ENV_UPDATE_EVERY` tick; `Biology.cell` imposta `b.bio_metab`,
+    `bio_grow`, `bio_speed`, `bio_yield`, `bio_q`, `bio_divsize`, `bio_bias`
+    che il codice per tick moltiplica. Nuovi geni aerobic, photo,
+    siderophore, mutator, pigment, magneto. Traversata dei fiumi: i nuotatori
+    in forze partono (`venture`) e in acqua nuotano di traverso alla corrente.
+    Cacciatori: fiutano i protozoi (`HUNTER_SMELL`) e li inseguono (`hunt_t`).
+    Sesta scheda "Biologia" nella dashboard.
 
 ## Prossimi lavori
 

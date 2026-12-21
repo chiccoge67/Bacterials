@@ -10,6 +10,7 @@ from bacterium import Bacterium
 from environment import Environment, SpeciesTree, HGT_GENES
 from colonies import Colonies
 from predators import Protozoa
+from biology import Biology
 from genome import think_all
 import genome as genome_mod
 
@@ -113,6 +114,9 @@ class World:
             self.flow = np.zeros((2, self.gw, self.gh), dtype=np.float32)
             self.river_lines, self.river_cells, self.has_rivers = [], (np.zeros(0, int),) * 2, False
             self.river_crossings, self.drowned_count = 0, 0
+        if not hasattr(self, "bio"):
+            self.bio = Biology(self)
+            self.regrow_season = 1.0
         if not hasattr(self, "protozoa"):
             self.protozoa = Protozoa(self)
         if not hasattr(self, "colonies"):
@@ -225,6 +229,8 @@ class World:
         self.sound_events = {"divisione": 0, "cattura": 0, "allarme": 0, "morte": 0}
         # AMBIENTE (campi chimici, temperatura, pH) e ALBERO DELLE SPECIE
         self.env = Environment(self)
+        self.bio = Biology(self)             # BIOLOGIA REALE
+        self.regrow_season = 1.0
         self.tree = SpeciesTree()
         for col in self.colonies.list:                 # una specie per colonia fondatrice
             members = [b for b in self.bacteria if b.colony == col.id]
@@ -399,7 +405,7 @@ class World:
                                             dtype=float),
                             "pond": pd < C.PLAN_POND_NEAR}
         target = min(self.oases, key=lambda o: (o.bacteria, o.fill))
-        target.grow(C.FOOD_REGROW_TOTAL * C.FOOD_UPDATE_EVERY * self.regrow_mult)
+        target.grow(C.FOOD_REGROW_TOTAL * C.FOOD_UPDATE_EVERY * self.regrow_mult * self.regrow_season)
         if self.has_walls:
             self.food[self.walls] = 0.0      # sui muri non cresce niente
         self.food_dirty = True
@@ -653,7 +659,8 @@ class World:
                         # TRASFERIMENTO GENICO ORIZZONTALE: a contatto, a volte
                         # a riceve da b una copia di un gene (come un plasmide)
                         if (a.predator == b.predator and not a.spore and not b.spore
-                                and random.random() < C.HGT_RATE):
+                                and random.random() < C.HGT_RATE * (
+                                    1.0 if a.colony == b.colony else C.HGT_FOREIGN)):
                             name = random.choice(HGT_GENES)
                             a.genome.genes[name] = b.genome.genes[name]
                             a.hgt += 1
@@ -1133,7 +1140,8 @@ class World:
         i, j = self.env.cell(x, y)
         self.env.toxin[i, j] += amount
 
-    EVENTS = ["siccità", "glaciazione", "inondazione", "pioggia di antibiotici"]
+    EVENTS = ["siccità", "glaciazione", "inondazione", "pioggia di antibiotici",
+              "pioggia", "ondata di calore", "fioritura", "metalli pesanti"]
 
     def start_event(self, name=None):
         """EVENTI AMBIENTALI: siccità, glaciazione, inondazione, antibiotici."""
@@ -1151,6 +1159,28 @@ class World:
             for o in random.sample(self.oases, max(1, len(self.oases) // 3)):
                 self.food[o.i0:o.i1, o.j0:o.j1] *= C.FLOOD_WASH
             self.food_dirty = True
+        elif name == "pioggia":
+            # PIOGGIA: tutti bevono, le pozze si allargano
+            for b in self.bacteria:
+                b.water = 1.0
+            self.ponds = [(x, y, r * C.RAIN_PONDS) for x, y, r in self.ponds_base]
+            self._set_pond_arr()
+            self.event["ticks"] = C.RAIN_TICKS
+        elif name == "ondata di calore":
+            self.event["ticks"] = C.HEATWAVE_TICKS     # (la temperatura la alza biology.py)
+        elif name == "fioritura":
+            # FIORITURA: alcune oasi si riempiono di colpo
+            for o in random.sample(self.oases, min(len(self.oases), C.BLOOM_OASES)):
+                o.grow(1e9)                         # piena fino all'orlo
+            self.food_dirty = True
+            self.event["ticks"] = 200
+        elif name == "metalli pesanti":
+            # INQUINAMENTO: una zona fertile si riempie di metalli tossici
+            cx, cy = random.choice(self.clusters)
+            i, j = self.env.cell(cx, cy)
+            r = C.METAL_RADIUS
+            self.env.toxin[max(0, i - r):i + r, max(0, j - r):j + r] += C.METAL_TOXIN
+            self.event["ticks"] = 300
         else:
             self.env.toxin += C.ANTIBIOTIC_RAIN
             self.event["ticks"] = 300
@@ -1453,6 +1483,13 @@ class World:
                 b.daughters = daughters
                 if b.mate is not None:              # INCROCIO: una figlia nasce ibrida
                     self.colonies.hybrid(daughters[0], b.mate)
+                if b.neighbors >= C.DISPERSAL_CROWD and b.crowd:
+                    # DISPERSIONE: nate in mezzo alla folla, partono dalla parte opposta
+                    mx = sum(o.x for o in b.crowd) / len(b.crowd)
+                    my = sum(o.y for o in b.crowd) / len(b.crowd)
+                    away = math.atan2(b.y - my, b.x - mx)
+                    for d in daughters:
+                        d.heading = away + random.uniform(-0.6, 0.6)
                 b.log(self.tick, f"si divide: figlie #{daughters[0].id} e #{daughters[1].id}")
                 self.sound_events["divisione"] += 1
                 for d in daughters:
@@ -1484,7 +1521,8 @@ class World:
             for k in ("vegetariani", "carnivori", "cannibali", "specie_vive", "cibo", "letargo",
                       "spore", "biofilm", "infetti", "vedette", "aggiratori", "neuroni_medi",
                       "colonie_vive", "protozoi", "cacciatori", "nuotatori", "annegati",
-                      "ibridi", "attraversamenti", "mangiati_protozoi"):
+                      "ibridi", "attraversamenti", "mangiati_protozoi", "persistenti", "filamenti",
+                      "sciamatori", "fotosintetici", "aerobi", "con_crispr", "ossigeno", "luce"):
                 row[k] = st.get(k, 0)
             row["qi"] = self.iq if self.iq is not None else 100.0
             for g in C.GENES:
@@ -1498,6 +1536,7 @@ class World:
 
     def _on_death(self, b):
         self.deaths[b.cause] = self.deaths.get(b.cause, 0) + 1
+        self.bio.on_death(b)                 # SEGNALI DI MORTE
         b.log(self.tick, f"muore: {b.cause}")
         self.sound_events["morte"] += 1
         if b.cause == "predato" and b.predator:
@@ -1649,6 +1688,20 @@ class World:
              "guerre": sum(1 for r in self.colonies.rel.values() if r == 2),
              "morti_batteriocine": self.deaths.get("batteriocine", 0),
              "annegati": self.deaths.get("annegato", 0),
+             "persistenti": sum(1 for b in self.bacteria if b.persister),
+             "filamenti": sum(1 for b in self.bacteria if b.filament),
+             "sciamatori": sum(1 for b in self.bacteria if b.swarmer),
+             "fotosintetici": sum(1 for b in self.bacteria if b.genome["photo"] > 0.5),
+             "aerobi": sum(1 for b in self.bacteria if b.genome["aerobic"] > 0.5),
+             "con_crispr": sum(1 for b in self.bacteria if b.crispr),
+             "shock_termico": sum(1 for b in self.bacteria if b.heat_shock),
+             "riserva_media": sum(b.reserve for b in self.bacteria) / max(1, len(self.bacteria)),
+             "ossigeno": float(self.bio.oxygen.mean()),
+             "acetato": float(self.bio.acetate.sum()),
+             "luce": self.bio.light,
+             "stagione": self.bio.season_name(),
+             "trasduzioni": self.env.transductions,
+             "non_vitali": self.deaths.get("non vitale", 0),
              "protozoi": len(self.protozoa.list),
              "protozoi_arrivati": self.protozoa.arrived,
              "mangiati_protozoi": self.protozoa.bacteria_eaten,
