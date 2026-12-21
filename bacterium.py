@@ -32,6 +32,8 @@ class Bacterium:
         self.neighbors = 0         # aggiornato dal mondo ad ogni tick
         self.last_turn = 0.0
         self.last_thrust = 0.0
+        self.last_sprint = 0.0
+        self.resting = False       # fermo: metabolismo ridotto e recupero
         self.children = 0
         self.digest = 0            # tick di digestione rimasti (predatori)
         self.kills = 0
@@ -60,7 +62,8 @@ class Bacterium:
         g = self.genome
         speed2 = self.vx * self.vx + self.vy * self.vy
         k = C.CARNIVORE_METABOLISM if self.predator else 1.0
-        return k * (C.BASE_METABOLISM * self.radius * self.radius
+        rest = C.REST_METABOLISM if self.resting else 1.0
+        return k * (rest * C.BASE_METABOLISM * self.radius * self.radius
                 + C.MOVE_COST * speed2 * self.radius
                 + C.SENSE_COST * g["sense_radius"]
                 + C.SPEED_TRAIT_COST * g["max_speed"]
@@ -77,7 +80,8 @@ class Bacterium:
             a = self.heading + angle
             return fn(self.x + math.cos(a) * r, self.y + math.sin(a) * r) - base
 
-        danger = world.danger_at(self.x, self.y)
+        # i carnivori non sono cacciati: per loro il pericolo è sempre 0
+        danger = 0.0 if self.predator else world.danger_at(self.x, self.y)
 
         ahead, left, right = probe(0.0), probe(-math.pi / 4), probe(math.pi / 4)
         if self.predator:
@@ -111,6 +115,7 @@ class Bacterium:
             min(self.neighbors / 6.0, 2.0),
             self.radius / self.genome["division_size"],
             danger,
+            0.0 if self.predator else
             probe(math.pi / 4, world.danger_at, 0) - probe(-math.pi / 4, world.danger_at, 0),
             1.0,
         ]
@@ -125,12 +130,13 @@ class Bacterium:
             self.digest -= 1
 
         # 1) PENSARE: il cervello decide rotazione e spinta
-        turn, thrust = g.brain.think(self.sense(world))
-        self.last_turn, self.last_thrust = turn, thrust
+        turn, thrust, sprint = g.brain.think(self.sense(world))
+        self.last_turn, self.last_thrust, self.last_sprint = turn, thrust, sprint
 
         # 2) MUOVERSI (con un po' di moto browniano)
         self.heading += turn * C.MAX_TURN + random.gauss(0, 0.05)
-        speed = thrust * g["max_speed"] * world.move_scale
+        # lo scatto aumenta la velocità (e quindi il consumo, ∝ velocità²)
+        speed = thrust * g["max_speed"] * (1 + C.SPRINT_BONUS * sprint) * world.move_scale
         if self.predator:
             speed *= C.CARNIVORE_SPEED_FACTOR
         k = 1.0 - C.FRICTION
@@ -148,10 +154,15 @@ class Bacterium:
         self.energy += eaten * C.FOOD_TO_ENERGY * g["efficiency"]
 
         # 4) CONSUMARE energia (metabolismo)
+        self.resting = (self.vx * self.vx + self.vy * self.vy) < C.REST_SPEED ** 2
         self.energy -= self.metabolism()
+        # RIPOSO: da fermo recupera energia (fino a una piccola riserva)
+        if self.resting and self.energy < C.REST_RECOVERY_CAP * self.max_energy:
+            self.energy += C.REST_RECOVERY
 
         # 5) CRESCERE se c'è energia in eccesso
-        if self.energy > C.GROWTH_MIN_ENERGY and self.radius < g["division_size"]:
+        if (self.energy > C.GROWTH_MIN_ENERGY and self.radius < g["division_size"]
+                and self.energy > C.REST_RECOVERY_CAP * self.max_energy):
             self.radius += C.GROWTH_RATE
             self.energy -= C.GROWTH_RATE * C.GROWTH_ENERGY_COST
         self.energy = min(self.energy, self.max_energy)

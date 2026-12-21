@@ -19,6 +19,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Più intelligenza nel movimento: il consumo dipende dalla velocità (costo ∝ velocità²), "
+                   "nuova uscita del cervello \"scatto\" per fuggire più veloci, i batteri rallentano con poca "
+                   "energia e si fermano; da fermi il metabolismo cala e recuperano energia. Istinto di fuga dai "
+                   "carnivori. I carnivori, più lenti, hanno un metabolismo più lento (70%)."),
     ("2026-12-21", "I carnivori vivono 3 volte più a lungo dei vegetariani. La ricrescita del cibo è "
                    "dimezzata (e anche il seme spontaneo), quindi la colonia è più piccola e la carestia più frequente."),
     ("2026-12-21", "Carnivori: mutazione che trasforma un vegetariano in carnivoro, molto più probabile "
@@ -140,7 +144,7 @@ def genera():
 <nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato {oggi}</div>
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#mondo">Il terreno di coltura</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
-<a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
+<a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
@@ -216,13 +220,34 @@ energia  += prelievo × {fmt(C.FOOD_TO_ENERGY)} × efficienza</div>
 <p>I batteri più grandi mangiano più in fretta. L'energia ha un tetto che cresce con la taglia:</p>
 <div class=formula>energia massima = 20 + 3 × raggio²</div>
 <h3>Metabolismo (costo per tick)</h3>
-<div class=formula>costo = {fmt(C.BASE_METABOLISM)} × raggio²              (vivere: cresce con l'area)
+<div class=formula>costo = {fmt(C.BASE_METABOLISM)} × raggio² × riposo     (vivere: cresce con l'area; riposo = {fmt(C.REST_METABOLISM)} da fermo, 1 altrimenti)
       + {fmt(C.MOVE_COST)} × velocità² × raggio      (nuotare)
       + {fmt(C.SENSE_COST)} × raggio_percezione       (sensori)
       + {fmt(C.SPEED_TRAIT_COST)} × velocità_max            (mantenere i flagelli)
-      + {fmt(C.EFFICIENCY_TRAIT_COST)} × efficienza              (mantenere gli enzimi)</div>
+      + {fmt(C.EFFICIENCY_TRAIT_COST)} × efficienza              (mantenere gli enzimi)
+(tutto × {fmt(C.CARNIVORE_METABOLISM)} per i carnivori)</div>
 <p>Questi costi creano dei <b>compromessi</b>: un batterio veloce trova più cibo ma consuma di più; uno grande
 mangia di più ma costa di più tenerlo in vita.</p>
+
+<h2 id="scatto">Scatto e riposo</h2>
+<p>Il consumo di energia dipende dalla <b>velocità</b>: il costo del nuoto cresce con il <i>quadrato</i> della
+velocità, quindi andare al doppio della velocità costa quattro volte tanto. Il cervello sceglie a ogni tick
+come muoversi:</p>
+<ul>
+<li><b>Scatto</b>: la terza uscita del cervello aumenta la velocità fino al +{fmt(C.SPRINT_BONUS*100)}%. Serve a
+scappare (o a inseguire), ma consuma molto di più. Si vede come una scia bianca dietro al batterio.</li>
+<li><b>Rallentare</b>: con poca energia l'istinto riduce la spinta, per risparmiare.</li>
+<li><b>Fermarsi</b>: se la spinta va a zero il batterio si ferma. Si fermano anche per mangiare dove il cibo abbonda.</li>
+</ul>
+<p><b>Riposo.</b> Un batterio è fermo quando la sua velocità è sotto {fmt(C.REST_SPEED)}. Da fermo:</p>
+<ul>
+<li>il metabolismo di base scende al {fmt(C.REST_METABOLISM*100)}%;</li>
+<li>recupera {fmt(C.REST_RECOVERY)} energia per tick, ma solo finché l'energia è sotto il {fmt(C.REST_RECOVERY_CAP*100)}% del massimo
+(una piccola riserva per ripartire, non abbastanza per crescere);</li>
+<li>non cresce: per crescere e dividersi deve mangiare.</li>
+</ul>
+<div class=box><b>Il compromesso.</b> Fermarsi salva un batterio dalla fame, ma un vegetariano fermo è una preda
+facile. Un carnivoro affamato invece può fermarsi e aspettare: un agguato.</div>
 
 <h2 id="crescita">Crescita e divisione</h2>
 <h3>Crescita</h3>
@@ -269,12 +294,12 @@ vegetariani per mutazione.</p>
 (come nella risposta SOS dei batteri reali). La mutazione è ereditaria: le figlie di un carnivoro sono
 carnivore, salvo una rara retromutazione ({fmt(C.CARNIVORE_REVERT*100)}% per figlia).</p>
 <h3>Punti di forza</h3>
-<ul><li><b>Vita lunga</b>: vivono {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} volte più a lungo di un vegetariano con lo stesso gene <i>età massima</i>.</li>
+<ul><li><b>Metabolismo lento</b>: essendo più lenti consumano solo il {fmt(C.CARNIVORE_METABOLISM*100)}% di un vegetariano.</li>
+<li><b>Vita lunga</b>: vivono {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} volte più a lungo di un vegetariano con lo stesso gene <i>età massima</i>.</li>
 <li><b>Branco</b>: comunicano e collaborano (vedi sotto).</li></ul>
 <h3>Punti deboli</h3>
 <ul><li><b>Più lenti</b>: nuotano al {fmt(C.CARNIVORE_SPEED_FACTOR*100)}% della loro velocità genetica, quindi
 da soli faticano a raggiungere un vegetariano.</li>
-<li><b>Metabolismo più caro</b>: consumano il {fmt((C.CARNIVORE_METABOLISM-1)*100)}% in più.</li>
 <li><b>Digeriscono male i nutrienti</b>: dal terreno ricavano solo il {fmt(C.CARNIVORE_PLANT_FACTOR*100)}% rispetto a un vegetariano.</li>
 <li><b>Digestione</b>: dopo un pasto non possono cacciare per {C.CARNIVORE_DIGEST} tick.</li></ul>
 <h3>Caccia</h3>
@@ -292,21 +317,26 @@ energia del pasto    = (energia preda + {fmt(C.PREY_BIOMASS)} × raggio_preda²)
 <div class=box><b>Cosa si osserva.</b> Nelle prove i carnivori compaiono già nei primi mille tick, nelle zone
 spolpate, e la loro popolazione oscilla tra pochi individui e qualche decina, come nei cicli preda-predatore.
 Un branco può estinguersi, ma quando il cibo torna a scarseggiare la mutazione si ripresenta. I vegetariani
-hanno i sensi di pericolo, ma all'inizio non sanno usarli: la fuga deve evolversi.</div>
+nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
 
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti
-(attivazione tanh) → 2 uscite.</p>
+(attivazione tanh) → 3 uscite.</p>
 <h3>Ingressi (sensi)</h3>
 {tabella_sensi()}
 <h3>Uscite</h3>
 <table><tr><th>Uscita</th><th>Significato</th></tr>
 <tr><td><code>rotazione</code></td><td>Da −1 a +1, moltiplicata per la rotazione massima ({fmt(C.MAX_TURN)} rad). Negativa = sinistra.</td></tr>
-<tr><td><code>spinta</code></td><td>Da 0 a 1, moltiplicata per la velocità massima (gene).</td></tr></table>
+<tr><td><code>spinta</code></td><td>Da 0 a 1, moltiplicata per la velocità massima (gene). 0 = fermo.</td></tr>
+<tr><td><code>scatto</code></td><td>Da 0 a 1: velocità extra fino al +{fmt(C.SPRINT_BONUS*100)}%, a un costo molto più alto.</td></tr></table>
 <h3>Istinto iniziale</h3>
 <p>I fondatori non partono da un cervello completamente casuale, altrimenti morirebbero tutti subito. Hanno un
-"istinto" minimo: <i>gira verso il lato con più cibo</i> e <i>nuota quando qui c'è poco cibo</i>, più un po' di
-rumore casuale. Da lì l'evoluzione può migliorare, cambiare o perfino stravolgere questo comportamento.</p>
+"istinto" minimo, più un po' di rumore casuale:</p>
+<ul><li>gira verso il lato con più cibo (per un carnivoro: verso la preda);</li>
+<li>nuota se qui c'è poco cibo e hai energia; con poca energia rallenta, con pochissima fermati;</li>
+<li>fermati a mangiare dove il cibo abbonda;</li>
+<li>se senti odore di carnivori, scatta e gira dalla parte opposta.</li></ul>
+<p> Da lì l'evoluzione può migliorare, cambiare o perfino stravolgere questo comportamento.</p>
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
@@ -320,7 +350,8 @@ rumore casuale. Da lì l'evoluzione può migliorare, cambiare o perfino stravolg
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
-<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora).</li></ul>
+<li>Quanti batteri sono fermi a riposo.</li>
+<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: le tre uscite del cervello, se è fermo o in scatto, e quanta energia consuma per tick.</li></ul>
 
 <h2 id="parametri">Tutti i parametri</h2>
 <p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>

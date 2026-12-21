@@ -239,6 +239,7 @@ class World:
              "morti_predati": self.deaths.get("predato", 0),
              "carnivori": sum(1 for b in self.bacteria if b.predator),
              "vegetariani": sum(1 for b in self.bacteria if not b.predator),
+             "a_riposo": sum(1 for b in self.bacteria if b.resting),
              "carnivori_nati": self.predators_born,
              "cibo": float(self.food.sum())}
         if n:

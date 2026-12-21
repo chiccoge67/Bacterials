@@ -103,7 +103,9 @@ class Renderer:
             pts = self._rod(b.x, b.y, b.heading, b.radius)
             pygame.draw.polygon(scr, col, pts)
             # flagello: lunghezza proporzionale alla spinta
-            tail = b.radius * (1.5 + 2.5 * b.last_thrust)
+            # flagello: più lungo con la spinta e con lo scatto; fermo = corto
+            tail = b.radius * (0.8 if b.resting else
+                               1.5 + 2.5 * b.last_thrust * (1 + b.last_sprint))
             wig = math.sin(world.tick * 0.6 + b.id) * 0.5
             tx = b.x - math.cos(b.heading + wig) * tail
             ty = b.y - math.sin(b.heading + wig) * tail
@@ -114,6 +116,8 @@ class Renderer:
             pygame.draw.circle(scr, (min(255, col[0] + 50), min(255, col[1] + 50),
                                      min(255, col[2] + 50)), (int(b.x), int(b.y)),
                                max(1, int(b.radius * 0.35)))
+            if b.last_sprint > 0.6 and not b.resting:   # scia bianca = scatto
+                pygame.draw.line(scr, (235, 235, 235), (bx, by), (tx, ty), 2)
             if b.predator:   # bordo chiaro: si riconoscono meglio
                 pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
             if self.show_senses:
@@ -153,6 +157,7 @@ class Renderer:
         y = self._text(f"Morti (fame):  {s['morti_fame']}", x, y)
         y = self._text(f"Morti (età):   {s['morti_vecchiaia']}", x, y)
         y = self._text(f"Mangiati:      {s['morti_predati']}", x, y)
+        y = self._text(f"Fermi/riposo:  {s['a_riposo']}", x, y)
         if s["popolazione"]:
             y = self._text(f"Generazione max: {s['gen_max']}", x, y)
             y = self._text(f"Energia media:   {s['energia_media']:.1f}", x, y)
@@ -178,7 +183,11 @@ class Renderer:
             y = self._text(f" raggio {b.radius:.1f}/{g['division_size']:.1f}", x, y)
             y = self._text(f" vel {g['max_speed']:.2f} perc {g['sense_radius']:.0f}"
                            f" eff {g['efficiency']:.2f}", x, y)
-            y = self._text(f" AI: rot {b.last_turn:+.2f} spinta {b.last_thrust:.2f}", x, y)
+            y = self._text(f" AI rot {b.last_turn:+.1f} spinta {b.last_thrust:.1f}"
+                           f" scatto {b.last_sprint:.1f}", x, y)
+            mode = ("FERMO (recupera)" if b.resting else
+                    "SCATTO" if b.last_sprint > 0.6 else "in movimento")
+            y = self._text(f" {mode} consumo {b.metabolism():.2f}", x, y)
             if b.predator:
                 state = ("vede una preda" if b.target is not None else
                          "segue compagno" if b.shared is not None else "esplora")

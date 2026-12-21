@@ -33,8 +33,15 @@ START_ENERGY = 60.0
 EAT_RATE = 0.035          # nutriente prelevato per tick, per unità di raggio
 FOOD_TO_ENERGY = 40.0     # energia ottenuta da 1.0 di nutriente (poi moltiplicata per l'efficienza)
 BASE_METABOLISM = 0.025   # costo fisso per tick, per unità di area (raggio²)
-MOVE_COST = 0.012         # costo del movimento (∝ velocità² × raggio)
+MOVE_COST = 0.02          # costo del movimento (∝ velocità² × raggio): più vai veloce, più consumi
 SENSE_COST = 0.0004       # costo di mantenere i sensori (∝ raggio di percezione)
+
+# --- Scatto e riposo ---------------------------------------------------------
+SPRINT_BONUS = 0.8        # con lo scatto al massimo la velocità aumenta dell'80% (e il costo ∝ velocità²)
+REST_SPEED = 0.12         # sotto questa velocità il batterio è "fermo"
+REST_METABOLISM = 0.35    # da fermo il metabolismo di base scende al 35%
+REST_RECOVERY = 0.06      # energia recuperata per tick da fermo (riserve interne)...
+REST_RECOVERY_CAP = 0.25  # ...ma solo fino al 25% dell'energia massima
 
 # --- Crescita -----------------------------------------------------------------
 GROWTH_RATE = 0.012       # aumento di raggio per tick quando c'è energia in eccesso
@@ -86,7 +93,7 @@ STARVATION_FOOD = 0.15            # sotto questo nutriente nella cella = "carest
 CARNIVORE_REVERT = 0.002          # probabilità che un carnivoro torni vegetariano
 CARNIVORE_LIFESPAN_FACTOR = 3.0  # i carnivori vivono 3 volte più a lungo (età massima del gene × 3)
 CARNIVORE_SPEED_FACTOR = 0.75     # i carnivori sono più lenti: 75% della loro velocità genetica
-CARNIVORE_METABOLISM = 1.15       # consumano il 15% in più (enzimi per digerire prede)
+CARNIVORE_METABOLISM = 0.7        # più lenti = metabolismo più lento: consumano il 70% di un vegetariano
 CARNIVORE_PLANT_FACTOR = 0.11     # quanto bene un carnivoro mangia ancora i nutrienti
 PREY_SIZE_RATIO = 1.2             # da solo inghiotte prede fino a 1.2 volte il suo raggio
 PREDATION_EFFICIENCY = 0.8        # frazione dell'energia della preda che ottiene

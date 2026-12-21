@@ -31,7 +31,7 @@ python main.py
 - **Cibo**: il terreno è una griglia di nutrienti che ricresce (crescita logistica) e si diffonde.
 - **Mangiare**: ogni tick il batterio preleva nutrienti dalla cella in cui si trova (più è grande, più mangia) e li trasforma in energia secondo il gene *efficienza*.
 - **Metabolismo**: costo fisso ∝ area, costo di movimento ∝ velocità², costo dei sensori, e un costo per i geni "di lusso" (velocità, efficienza).
-- **Muoversi**: il cervello riceve 8 sensi (cibo qui / davanti / sinistra / destra, energia, affollamento, taglia, bias) e decide rotazione e spinta.
+- **Muoversi**: il cervello riceve 10 sensi e decide rotazione, spinta e scatto. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.
 - **Crescere**: con energia in eccesso il raggio aumenta fino alla *taglia di divisione*.
 - **Moltiplicarsi**: scissione binaria in due figlie con metà energia e metà area; ogni figlia eredita il genoma con mutazioni casuali (geni + pesi del cervello).
 - **Morire**: per fame (energia a zero) o vecchiaia (gene *età massima*). Il corpo torna nel terreno come nutriente.
