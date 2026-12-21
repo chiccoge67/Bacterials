@@ -325,3 +325,37 @@ KIN_ALARM_BONUS = 0.15    # l'allarme passato tra parenti perde meno forza
 # 10) CURIOSITÀ
 EXPLORE_TICKS = 300       # durata di un'esplorazione
 EXPLORE_CHANCE = 0.01     # probabilità per tick (× gene) di partire, se il cibo è scarso e l'energia basta
+
+
+# =============================================================================
+# STRUMENTI PER OSSERVARE E GIOCARE
+# =============================================================================
+SAVE_DIR = "salvataggi"       # cartella dei salvataggi (tasto K salva, L carica)
+EXPORT_DIR = "esportazioni"   # cartella dei file CSV (tasto J)
+HISTORY_FULL_LEN = 3000       # punti tenuti per la finestra dei grafici (tasto H)
+
+# Eventi ambientali (tasto V, oppure a caso)
+EVENT_CHANCE = 1 / 12000      # probabilità per tick che arrivi un evento a caso
+EVENT_TICKS = 1500            # durata di siccità, glaciazione e inondazione
+DROUGHT_REGROW = 0.2          # siccità: il cibo ricresce al 20%...
+DROUGHT_WATER = 2.0           # ...e si perde acqua al doppio
+ICE_AGE_COLD = 0.35           # glaciazione: la temperatura scende di tanto (scala 0-1)
+FLOOD_PONDS = 1.8             # inondazione: le pozze si allargano di tanto...
+FLOOD_WASH = 0.5              # ...e un'oasi su tre perde metà del cibo
+ANTIBIOTIC_RAIN = 3.0         # pioggia di antibiotici: tossina aggiunta ovunque
+
+# Pennelli da "dio" (tasti 0-5, si dipinge con il tasto sinistro)
+BRUSH_RADIUS = 120            # raggio del pennello (pixel del campo)
+BRUSH_OASIS_RADIUS = 450      # raggio di un'oasi disegnata
+BRUSH_POND_RADIUS = 200       # raggio di una pozza disegnata
+BRUSH_TOXIN = 2.0             # tossina aggiunta per pennellata
+
+# Esperimenti in regioni isolate (tasto X): muri spessi tanto
+REGION_WALL = 3               # celle di 20 px
+
+# Seguire un batterio (tasto I) e diario
+DIARY_LEN = 40                # righe di diario tenute per ogni batterio
+
+# Suoni (tasto U accende/spegne)
+SOUND_VOLUME = 0.15
+SOUND_GAP_MS = 180            # pausa minima tra due suoni dello stesso tipo

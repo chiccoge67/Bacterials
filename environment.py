@@ -48,7 +48,8 @@ class Environment:
         self.waste = np.zeros(shape)
         self.waste_new = np.zeros(shape)
         self.phage = np.zeros(shape)
-        self.temp = self._landscape()
+        self.temp_base = self._landscape()
+        self.temp = self.temp_base.copy()
         self.ph_base = self._landscape()
         self.ph = self.ph_base.copy()
         self.hgt = 0                     # geni passati per contatto
@@ -140,6 +141,7 @@ class Environment:
                 b.spore_age += k
                 if chemo[i, j] > C.SPORE_WAKE_FOOD:
                     b.wake_up()
+                    b.log(w.tick, "la spora germina: è tornato il cibo")
                 elif b.spore_age > C.SPORE_LIFE:
                     b.die("spora")
                 continue
@@ -156,7 +158,10 @@ class Environment:
                 b.settle = min(b.settle + k, 2 * C.BIOFILM_TICKS)
             else:
                 b.settle = max(b.settle - 2 * k, 0)
+            was = b.biofilm
             b.biofilm = b.settle >= C.BIOFILM_TICKS
+            if b.biofilm != was:
+                b.log(w.tick, "entra nel biofilm" if b.biofilm else "lascia il biofilm")
             shield = C.BIOFILM_SHIELD if b.biofilm else 1.0
             if not b.dormant:
                 w.social(b)            # imitazione e falsi allarmi
@@ -186,6 +191,7 @@ class Environment:
                 p = C.PHAGE_INFECT * phage[i, j] * (1.0 - g["phage_res"]) * shield
                 if random.random() < p:
                     b.infected = C.PHAGE_LATENCY
+                    b.log(w.tick, "viene infettato da un fago")
                     self.phage[i, j] = max(0.0, self.phage[i, j] - 1)
                     self.infections += 1
 
@@ -223,7 +229,8 @@ class SpeciesTree:
         return math.sqrt(sum((a - c) ** 2 for a, c in zip(v, f)) / len(v))
 
     def check(self, b, tick):
-        """Da chiamare per ogni figlia appena nata."""
+        """Da chiamare per ogni figlia appena nata. True se fonda una specie."""
+        old = b.species
         sp = self.species.get(b.species)
         kind = ("cannibale" if b.cannibal else "carnivoro") if b.predator else "vegetariano"
         if sp is not None and sp["kind"] != kind:
@@ -239,6 +246,7 @@ class SpeciesTree:
         elif sp is None or self.distance(b, b.species) > C.SPECIES_DISTANCE:
             self.new_species(b, b.species if sp else None, tick)
         self.species[b.species]["total"] += 1
+        return b.species != old and self.species[b.species]["total"] == 1
 
     def count(self, bacteria, tick):
         for sp in self.species.values():

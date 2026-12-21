@@ -129,6 +129,18 @@ class World:
         for _ in range(C.START_BACTERIA):
             a, d = random.uniform(0, 2 * math.pi), random.uniform(0, 120)
             self.bacteria.append(Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d))
+        # STRUMENTI: muri, eventi, storico completo
+        self.walls = np.zeros((self.gw, self.gh), dtype=bool)
+        self.has_walls = False
+        self.walls_version = 0
+        self.regions = False
+        self.ponds_base = list(self.ponds)
+        self.event = None          # evento ambientale in corso: {"nome", "ticks"}
+        self.regrow_mult = 1.0
+        self.water_mult = 1.0
+        self.history_full = deque(maxlen=C.HISTORY_FULL_LEN)
+        self.event_log = []        # (tick, nome) degli eventi accaduti
+        self.sound_events = {"divisione": 0, "cattura": 0, "allarme": 0, "morte": 0}
         # AMBIENTE (campi chimici, temperatura, pH) e ALBERO DELLE SPECIE
         self.env = Environment(self)
         self.tree = SpeciesTree()
@@ -256,7 +268,9 @@ class World:
             self._new_oasis(near=(o.x, o.y))
         # ricrescita: tutta nell'oasi meno frequentata e più vuota
         target = min(self.oases, key=lambda o: (o.bacteria, o.fill))
-        target.grow(C.FOOD_REGROW_TOTAL * C.FOOD_UPDATE_EVERY)
+        target.grow(C.FOOD_REGROW_TOTAL * C.FOOD_UPDATE_EVERY * self.regrow_mult)
+        if self.has_walls:
+            self.food[self.walls] = 0.0      # sui muri non cresce niente
         self.food_dirty = True
         if self.tick % (C.FOOD_UPDATE_EVERY * 4) == 0:
             self._update_food_smell()
@@ -287,6 +301,13 @@ class World:
             if dx * dx + dy * dy < pr * pr:
                 return True
         return False
+
+    # --- muri (pennelli e regioni isolate) ---------------------------------------
+    def wall_at(self, x, y):
+        return self.has_walls and bool(self.walls[self._cell(x, y)])
+
+    def _set_pond_arr(self):
+        self.pond_arr = np.array(self.ponds) if self.ponds else np.array([[-1e9, -1e9, 1.0]])
 
     def nearest_pond(self, x, y):
         p = self.pond_arr
@@ -374,6 +395,9 @@ class World:
                             a.digest = C.CARNIVORE_DIGEST // 4   # la matrice del biofilm lo respinge
                         else:
                             self._meal(a, a.devour(b))   # PREDAZIONE
+                            a.log(self.tick, f"cattura e mangia #{b.id}")
+                            b.log(self.tick, f"viene mangiato da #{a.id}")
+                            self.sound_events["cattura"] += 1
                             continue
                     if d2 < min_d * min_d and b.alive:
                         # COOPERAZIONE TRA PARENTI: chi sta bene dona energia
@@ -385,6 +409,9 @@ class World:
                             a.energy -= C.SHARE_AMOUNT
                             b.energy += C.SHARE_AMOUNT
                             self.kin_shared += C.SHARE_AMOUNT
+                            if b.energy - C.SHARE_AMOUNT < 1:
+                                a.log(self.tick, f"dona energia al parente #{b.id}")
+                                b.log(self.tick, f"riceve energia dal parente #{a.id}")
                         # TRASFERIMENTO GENICO ORIZZONTALE: a contatto, a volte
                         # a riceve da b una copia di un gene (come un plasmide)
                         if (a.predator == b.predator and not a.spore and not b.spore
@@ -533,6 +560,9 @@ class World:
             if v.predator:
                 continue
             if v.threat is not None:
+                if v.alarm < 0.5:
+                    v.log(self.tick, f"vede il carnivoro #{v.threat.id} e dà l'allarme")
+                    self.sound_events["allarme"] += 1
                 v.alarm, v.alarm_x, v.alarm_y, v.alarm_hops = 1.0, v.threat.x, v.threat.y, 0
             elif v.liar:
                 # FALSO ALLARME: "c'è un carnivoro qui dietro!" (non è vero)
@@ -559,6 +589,129 @@ class World:
                             v.alarm_hops = s.alarm_hops + 1
                             v.alarm_from = s
 
+    # --- strumenti: muri, regioni, pennelli, eventi -------------------------------
+    def unstick(self, b):
+        """Un batterio finito dentro un muro viene spostato nel punto libero più vicino."""
+        for d in range(C.FOOD_CELL, 20 * C.FOOD_CELL, C.FOOD_CELL):
+            for k in range(8):
+                a = k * math.pi / 4
+                x, y = b.x + math.cos(a) * d, b.y + math.sin(a) * d
+                if 0 < x < C.WORLD_W and 0 < y < C.WORLD_H and not self.wall_at(x, y):
+                    b.x, b.y = x, y
+                    return
+
+    def paint_walls(self, x, y, radius, on=True):
+        ci, cj = self._cell(x, y)
+        n = max(1, int(radius // C.FOOD_CELL))
+        i0, i1 = max(ci - n, 0), min(ci + n + 1, self.gw)
+        j0, j1 = max(cj - n, 0), min(cj + n + 1, self.gh)
+        ii, jj = np.ogrid[i0:i1, j0:j1]
+        disk = (ii - ci) ** 2 + (jj - cj) ** 2 <= n * n
+        if on:
+            self.walls[i0:i1, j0:j1] |= disk
+            self.food[i0:i1, j0:j1][disk] = 0.0
+            self.food_dirty = True
+        else:
+            self.walls[i0:i1, j0:j1] &= ~disk
+        self.has_walls = bool(self.walls.any())
+        self.walls_version += 1
+
+    def _region_lines(self):
+        w = C.REGION_WALL
+        mi, mj = self.gw // 2, self.gh // 2
+        return (slice(mi - w // 2, mi - w // 2 + w), slice(None)), (slice(None), slice(mj - w // 2, mj - w // 2 + w))
+
+    def toggle_regions(self):
+        """ESPERIMENTI SEPARATI: due muri a croce dividono il campo in 4 regioni."""
+        self.regions = not self.regions
+        for sl in self._region_lines():
+            self.walls[sl] = self.regions
+            if self.regions:
+                self.food[sl] = 0.0
+        self.has_walls = bool(self.walls.any())
+        self.walls_version += 1
+        self.food_dirty = True
+        if self.regions:
+            for b in self.bacteria:
+                if self.wall_at(b.x, b.y):
+                    self.unstick(b)
+
+    def region_counts(self):
+        """Batteri in ognuna delle 4 regioni (NO, NE, SO, SE)."""
+        hx, hy = C.WORLD_W / 2, C.WORLD_H / 2
+        out = {"reg_NO": 0, "reg_NE": 0, "reg_SO": 0, "reg_SE": 0}
+        for b in self.bacteria:
+            key = "reg_" + ("N" if b.y < hy else "S") + ("O" if b.x < hx else "E")
+            out[key] += 1
+        return out
+
+    def add_oasis(self, x, y):
+        self._new_oasis(x, y, fill=1.0, radius=C.BRUSH_OASIS_RADIUS)
+        self.food_dirty = True
+        self._update_food_smell()
+
+    def add_pond(self, x, y, r=C.BRUSH_POND_RADIUS):
+        self.ponds.append((x, y, r))
+        self.ponds_base.append((x, y, r))
+        self._set_pond_arr()
+
+    def erase(self, x, y, radius):
+        """Gomma: toglie muri, tossine, rifiuti e pozze nel raggio."""
+        self.paint_walls(x, y, radius, on=False)
+        i, j = self.env.cell(x, y)
+        self.env.toxin[i, j] = 0.0
+        self.env.waste[i, j] = 0.0
+        keep = [p for p in self.ponds_base if math.hypot(p[0] - x, p[1] - y) > radius + p[2] * 0.5]
+        if len(keep) != len(self.ponds_base):
+            self.ponds_base = keep
+            self.ponds = list(keep)
+            self._set_pond_arr()
+
+    def add_toxin(self, x, y, amount=C.BRUSH_TOXIN):
+        i, j = self.env.cell(x, y)
+        self.env.toxin[i, j] += amount
+
+    EVENTS = ["siccità", "glaciazione", "inondazione", "pioggia di antibiotici"]
+
+    def start_event(self, name=None):
+        """EVENTI AMBIENTALI: siccità, glaciazione, inondazione, antibiotici."""
+        self._end_event()
+        name = name or random.choice(self.EVENTS)
+        self.event = {"nome": name, "ticks": C.EVENT_TICKS, "inizio": self.tick}
+        if name == "siccità":
+            self.regrow_mult = C.DROUGHT_REGROW
+            self.water_mult = C.DROUGHT_WATER
+        elif name == "glaciazione":
+            self.env.temp = np.clip(self.env.temp_base - C.ICE_AGE_COLD, 0.0, 1.0)
+        elif name == "inondazione":
+            self.ponds = [(x, y, r * C.FLOOD_PONDS) for x, y, r in self.ponds_base]
+            self._set_pond_arr()
+            for o in random.sample(self.oases, max(1, len(self.oases) // 3)):
+                self.food[o.i0:o.i1, o.j0:o.j1] *= C.FLOOD_WASH
+            self.food_dirty = True
+        else:
+            self.env.toxin += C.ANTIBIOTIC_RAIN
+            self.event["ticks"] = 300
+        self.event_log.append((self.tick, name))
+        return name
+
+    def _end_event(self):
+        if self.event is None:
+            return
+        self.regrow_mult = self.water_mult = 1.0
+        self.env.temp = self.env.temp_base.copy()
+        self.ponds = list(self.ponds_base)
+        self._set_pond_arr()
+        self.event = None
+
+    def _events(self):
+        if self.event is not None:
+            self.event["ticks"] -= 1
+            if self.event["ticks"] <= 0:
+                self._end_event()
+        elif random.random() < C.EVENT_CHANCE:
+            self.start_event()
+
     def social(self, b):
         """Comportamenti sociali valutati ogni ENV_UPDATE_EVERY tick."""
         # IMITAZIONE: un giovane copia un po' il cervello del vicino più in forma
@@ -573,10 +726,13 @@ class World:
             if best is not None:
                 b.genome.brain.imitate(best.genome.brain, C.IMITATE_RATE)
                 self.imitations += 1
+                if b.age < 2 * C.ENV_UPDATE_EVERY + 1 or random.random() < 0.1:
+                    b.log(self.tick, f"imita il vicino #{best.id}, più in forma")
         # INGANNO: sul cibo e con tanti vicini, un bugiardo lancia un falso allarme
         if (not b.predator and not b.liar and b.neighbors >= 2 and b.food_prev > C.DECEIT_FOOD
                 and random.random() < C.DECEIT_RATE * b.genome["deceit"]):
             b.liar = 3 * C.ENV_UPDATE_EVERY
+            b.log(self.tick, "lancia un falso allarme per restare solo sul cibo")
             a = random.uniform(0, 2 * math.pi)
             b.alarm_x, b.alarm_y = b.x + math.cos(a) * 25, b.y + math.sin(a) * 25
             self.false_alarms += 1
@@ -616,6 +772,7 @@ class World:
             learn_now = self.tick % C.LEARN_EVERY == 0
             for k, (b, d) in enumerate(zip(self.bacteria, decisions)):
                 b.mem = (float(H[k, ma]), float(H[k, mb]))   # MEMORIA a breve termine
+                b.last_x, b.last_h = X[k], H[k]             # per disegnare il cervello
                 b.trace = T[k] if b.trace is None else b.trace + T[k]
                 b.step(self, d)
                 if learn_now:
@@ -643,8 +800,13 @@ class World:
                 starving = self.food_at(b.x, b.y) < C.STARVATION_FOOD
                 hard = b.predator and self.prey_at(b.x, b.y) < C.CANNIBAL_PREY_SCARCE
                 daughters = b.divide(starving, hard)
+                b.daughters = daughters
+                b.log(self.tick, f"si divide: figlie #{daughters[0].id} e #{daughters[1].id}")
+                self.sound_events["divisione"] += 1
                 for d in daughters:
-                    self.tree.check(d, self.tick)     # nuova specie?
+                    d.log(self.tick, f"nasce da #{b.id} (generazione {d.generation})")
+                    if self.tree.check(d, self.tick):
+                        d.log(self.tick, f"fonda una specie nuova: S{d.species}")
                 self.predators_born += sum(1 for d in daughters if d.predator and not b.predator)
                 survivors.extend(daughters)
                 self.births += 2
@@ -656,12 +818,26 @@ class World:
         if self.tick % C.FOOD_UPDATE_EVERY == 0:
             self._regrow()
         self._age_corpses()
+        self._events()
         if self.tick % C.HISTORY_EVERY == 0:
+            st = self.stats()
+            row = {"tick": self.tick}
+            for k in ("vegetariani", "carnivori", "cannibali", "specie_vive", "cibo", "letargo",
+                      "spore", "biofilm", "infetti", "vedette", "aggiratori", "neuroni_medi"):
+                row[k] = st.get(k, 0)
+            for g in C.GENES:
+                if g != "hue":
+                    row["gene_" + g] = st.get(g, 0.0)
+            if self.regions:
+                row.update(self.region_counts())
+            self.history_full.append(row)
             self.history.append((len(self.bacteria), float(self.food.sum()) * FOOD_AREA,
                                  sum(1 for b in self.bacteria if b.predator)))
 
     def _on_death(self, b):
         self.deaths[b.cause] = self.deaths.get(b.cause, 0) + 1
+        b.log(self.tick, f"muore: {b.cause}")
+        self.sound_events["morte"] += 1
         if b.cause == "predato" and b.predator:
             self.cannibalized += 1
         if b.cause == "predato":

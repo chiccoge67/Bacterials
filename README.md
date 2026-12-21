@@ -34,6 +34,14 @@ python main.py
 
 Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la vista) e la minimappa in basso a destra mostra tutto il campo.
 
+Senza grafica: `python main.py --veloce 20000 --seme 3` (alla fine salva ed esporta i CSV).
+
+## Strumenti
+
+F1 o ? elenco comandi · K salva · L carica · H grafici storici · B cervello del selezionato · V evento ambientale ·
+1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno · X regioni isolate · M modalità veloce · J esporta CSV ·
+I segui un batterio con il suo diario · U suoni.
+
 ## Regole attuali (tutte in `config.py`)
 
 - **Cibo**: esiste solo nelle oasi (60, raggruppate in 5 zone fertili), il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
@@ -61,6 +69,8 @@ Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la 
 - `genome.py` — geni, cervello neurale, mutazioni
 - `bacterium.py` — comportamento del singolo batterio
 - `environment.py` — campi chimici, temperatura, pH e albero delle specie
+- `tools.py` — salvataggi, CSV, modalità veloce
+- `sounds.py` — suoni
 - `world.py` — terreno, popolazione, interazioni, statistiche
 - `render.py` — grafica e pannello
 - `main.py` — finestra e comandi

@@ -19,6 +19,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Strumenti: salvataggio e caricamento (K/L), grafici storici (H), cervello del selezionato (B), "
+                   "eventi ambientali (V o a caso), pennelli da dio (1-5), regioni isolate (X), modalità veloce "
+                   "(M e --veloce), esportazione CSV (J), segui un batterio con diario (I), suoni (U), "
+                   "elenco comandi (F1 o ?)."),
     ("2026-12-21", "Intelligenza (10 idee): memoria a breve termine, mappa mentale di cibo e acqua, apprendimento "
                    "durante la vita, cervello che evolve la forma (neuroni e connessioni), imitazione dei vicini in "
                    "forma, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, "
@@ -204,7 +208,7 @@ def genera():
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#interazioni">Interazioni</a>
-<a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
+<a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
 <p>BACTERIALS simula una colonia di batteri in una piastra di coltura. Ogni batterio è un individuo con un
@@ -233,6 +237,17 @@ python main.py</div>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
 <tr><td><kbd>T</kbd></td><td>Cambia la mappa dell'ambiente sopra il campo: nessuna, temperatura, pH, tossine, rifiuti, fagi, quorum, nutrienti diffusi</td></tr>
 <tr><td><kbd>G</kbd></td><td>Mostra / nasconde l'albero genealogico delle specie</td></tr>
+<tr><td><kbd>F1</kbd> o <kbd>?</kbd></td><td>Elenco di tutti i comandi sullo schermo</td></tr>
+<tr><td><kbd>K</kbd> / <kbd>L</kbd></td><td>Salva la colonia / carica l'ultimo salvataggio (premendo ancora L, quelli più vecchi)</td></tr>
+<tr><td><kbd>H</kbd></td><td>Finestra dei grafici storici</td></tr>
+<tr><td><kbd>B</kbd></td><td>Mostra il cervello del batterio selezionato mentre decide</td></tr>
+<tr><td><kbd>V</kbd></td><td>Scatena un evento ambientale a caso</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>5</kbd>, <kbd>0</kbd></td><td>Pennelli: oasi, muro, acqua, tossine, gomma; 0 = nessun pennello</td></tr>
+<tr><td><kbd>X</kbd></td><td>Divide il campo in 4 regioni isolate (e le riunisce)</td></tr>
+<tr><td><kbd>M</kbd></td><td>Modalità veloce: il campo non viene disegnato</td></tr>
+<tr><td><kbd>J</kbd></td><td>Esporta statistiche e genomi in CSV</td></tr>
+<tr><td><kbd>I</kbd></td><td>Segue il batterio selezionato e mostra il suo diario</td></tr>
+<tr><td><kbd>U</kbd></td><td>Suoni accesi / spenti</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
@@ -677,6 +692,61 @@ bordi del campo contano come ostacoli. A parità preferisce la direzione più si
 traffico defluisce invece di creare ingorghi.</li>
 <li><b>Affollamento</b>: ogni batterio conta i vicini entro 30 pixel e lo sente come ingresso del cervello.</li>
 <li><b>Competizione</b>: indiretta, perché tutti mangiano dallo stesso terreno.</li></ul>
+
+<h2 id="strumenti">Strumenti per osservare e giocare</h2>
+<h3>1. Salvataggio e caricamento</h3>
+<p><kbd>K</kbd> salva tutta la colonia (batteri, cervelli con quello che hanno imparato, ambiente, specie, storia) in
+un file compresso nella cartella <code>{C.SAVE_DIR}/</code>, con data e tick nel nome. <kbd>L</kbd> carica l'ultimo
+salvataggio; premendolo ancora si caricano quelli più vecchi, così si possono confrontare colonie diverse.
+Si può anche partire da un salvataggio: <code>python main.py --carica {C.SAVE_DIR}/nome.pkl</code>.</p>
+<h3>2. Grafici storici</h3>
+<p><kbd>H</kbd> apre una finestra con quattro grafici (un punto ogni {C.HISTORY_EVERY} tick, ultimi
+{C.HISTORY_FULL_LEN} punti): popolazione (vegetariani, carnivori, cannibali, letargo); specie vive, vedette e
+aggiratori (o, con le regioni isolate, la popolazione di ogni regione); geni medi su scala 0–1; cibo totale e
+dimensione media del cervello. Le linee arancioni segnano gli eventi ambientali.</p>
+<h3>3. Il cervello in diretta</h3>
+<p>Con un batterio selezionato, <kbd>B</kbd> mostra la sua rete neurale: a sinistra i {len(genome.INPUTS)} sensi, in
+mezzo i neuroni nascosti accesi, a destra le 3 uscite. I nodi si colorano con il loro valore (giallo positivo,
+blu negativo), le connessioni con il peso (verde positivo, rosso negativo, più spesse se più forti).</p>
+<h3>4. Eventi ambientali</h3>
+<p><kbd>V</kbd> scatena un evento a caso; possono anche arrivare da soli (probabilità {C.EVENT_CHANCE:.6f} per tick).
+Durante l'evento un avviso arancione in basso mostra quanto manca.</p>
+<ul><li><b>Siccità</b> ({C.EVENT_TICKS} tick): il cibo ricresce al {fmt(C.DROUGHT_REGROW*100)}% e l'acqua si perde
+{fmt(C.DROUGHT_WATER)} volte più in fretta.</li>
+<li><b>Glaciazione</b> ({C.EVENT_TICKS} tick): la temperatura scende di {fmt(C.ICE_AGE_COLD)} ovunque; chi ama il caldo soffre.</li>
+<li><b>Inondazione</b> ({C.EVENT_TICKS} tick): le pozze si allargano {fmt(C.FLOOD_PONDS)} volte e un'oasi su tre
+perde il {fmt((1-C.FLOOD_WASH)*100)}% del cibo.</li>
+<li><b>Pioggia di antibiotici</b>: {fmt(C.ANTIBIOTIC_RAIN)} di tossina in tutto il campo, che poi si degrada:
+sopravvive chi ha la resistenza.</li></ul>
+<h3>5. Pennelli da "dio"</h3>
+<p>I tasti <kbd>1</kbd>–<kbd>5</kbd> scelgono un pennello, <kbd>0</kbd> torna al normale (click = seleziona o cibo).
+Un cerchio bianco mostra la grandezza del pennello.</p>
+<ul><li><b>1 Oasi</b>: un click crea un'oasi piena di raggio {C.BRUSH_OASIS_RADIUS}.</li>
+<li><b>2 Muro</b>: tenendo premuto si disegnano muri (grigi) che nessun batterio attraversa e dove non cresce cibo.</li>
+<li><b>3 Acqua</b>: un click crea una pozza di raggio {C.BRUSH_POND_RADIUS}.</li>
+<li><b>4 Tossine</b>: tenendo premuto si spargono tossine ({fmt(C.BRUSH_TOXIN)} per pennellata).</li>
+<li><b>5 Gomma</b>: tenendo premuto si cancellano muri, tossine, rifiuti e pozze.</li></ul>
+<h3>6. Esperimenti in regioni isolate</h3>
+<p><kbd>X</kbd> alza due muri a croce che dividono il campo in 4 regioni (NO, NE, SO, SE): le popolazioni non si
+incontrano più ed evolvono separate. In basso a sinistra si vede quanti batteri ci sono in ogni regione, e la
+finestra dei grafici mostra il loro andamento. Premendo ancora <kbd>X</kbd> i muri spariscono.</p>
+<h3>7. Modalità veloce</h3>
+<p><kbd>M</kbd> smette di disegnare il campo e fa correre la simulazione il più possibile, mostrando solo i grafici.
+Oppure, senza finestra: <code>python main.py --veloce 20000</code> (con <code>--seme N</code> per ripetere la stessa
+partita). Alla fine salva la colonia ed esporta i CSV. La velocità dipende dalla popolazione: con pochi batteri
+qualche centinaio di tick al secondo, con 1500 batteri circa 20–25.</p>
+<h3>8. Esportazione CSV</h3>
+<p><kbd>J</kbd> scrive due file nella cartella <code>{C.EXPORT_DIR}/</code>, con separatore punto e virgola e virgola
+decimale, pronti per Excel: <code>storico_*.csv</code> (l'andamento nel tempo, una riga ogni {C.HISTORY_EVERY} tick)
+e <code>genomi_*.csv</code> (un batterio per riga: specie, tipo, stato, energia, cervello e tutti i geni).</p>
+<h3>9. Seguire un batterio</h3>
+<p>Con un batterio selezionato, <kbd>I</kbd> fa seguire alla telecamera e apre il suo <b>diario</b>: nascita, specie
+fondate, pasti e catture, allarmi, pozze, letargo, spore, biofilm, infezioni, doni tra parenti, imitazioni,
+esplorazioni, divisione e morte (ultime {C.DIARY_LEN} righe). Quando si divide, la telecamera passa a una delle figlie.</p>
+<h3>10. Suoni</h3>
+<p>Suoni leggeri, creati al volo dal programma: un "blip" che sale per una divisione, un tonfo per una cattura,
+un cinguettio per un allarme, una nota che scende per una morte (al massimo uno per tipo ogni
+{C.SOUND_GAP_MS} ms). <kbd>U</kbd> li accende e spegne; se il computer non ha l'audio si gioca in silenzio.</p>
 
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>

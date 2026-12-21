@@ -22,7 +22,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
 <a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#interazioni">Interazioni</a>
-<a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
+<a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
 <p>BACTERIALS simula una colonia di batteri in una piastra di coltura. Ogni batterio è un individuo con un
@@ -51,6 +51,17 @@ python main.py</div>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
 <tr><td><kbd>T</kbd></td><td>Cambia la mappa dell'ambiente sopra il campo: nessuna, temperatura, pH, tossine, rifiuti, fagi, quorum, nutrienti diffusi</td></tr>
 <tr><td><kbd>G</kbd></td><td>Mostra / nasconde l'albero genealogico delle specie</td></tr>
+<tr><td><kbd>F1</kbd> o <kbd>?</kbd></td><td>Elenco di tutti i comandi sullo schermo</td></tr>
+<tr><td><kbd>K</kbd> / <kbd>L</kbd></td><td>Salva la colonia / carica l'ultimo salvataggio (premendo ancora L, quelli più vecchi)</td></tr>
+<tr><td><kbd>H</kbd></td><td>Finestra dei grafici storici</td></tr>
+<tr><td><kbd>B</kbd></td><td>Mostra il cervello del batterio selezionato mentre decide</td></tr>
+<tr><td><kbd>V</kbd></td><td>Scatena un evento ambientale a caso</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>5</kbd>, <kbd>0</kbd></td><td>Pennelli: oasi, muro, acqua, tossine, gomma; 0 = nessun pennello</td></tr>
+<tr><td><kbd>X</kbd></td><td>Divide il campo in 4 regioni isolate (e le riunisce)</td></tr>
+<tr><td><kbd>M</kbd></td><td>Modalità veloce: il campo non viene disegnato</td></tr>
+<tr><td><kbd>J</kbd></td><td>Esporta statistiche e genomi in CSV</td></tr>
+<tr><td><kbd>I</kbd></td><td>Segue il batterio selezionato e mostra il suo diario</td></tr>
+<tr><td><kbd>U</kbd></td><td>Suoni accesi / spenti</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
@@ -529,6 +540,61 @@ traffico defluisce invece di creare ingorghi.</li>
 <li><b>Affollamento</b>: ogni batterio conta i vicini entro 30 pixel e lo sente come ingresso del cervello.</li>
 <li><b>Competizione</b>: indiretta, perché tutti mangiano dallo stesso terreno.</li></ul>
 
+<h2 id="strumenti">Strumenti per osservare e giocare</h2>
+<h3>1. Salvataggio e caricamento</h3>
+<p><kbd>K</kbd> salva tutta la colonia (batteri, cervelli con quello che hanno imparato, ambiente, specie, storia) in
+un file compresso nella cartella <code>salvataggi/</code>, con data e tick nel nome. <kbd>L</kbd> carica l'ultimo
+salvataggio; premendolo ancora si caricano quelli più vecchi, così si possono confrontare colonie diverse.
+Si può anche partire da un salvataggio: <code>python main.py --carica salvataggi/nome.pkl</code>.</p>
+<h3>2. Grafici storici</h3>
+<p><kbd>H</kbd> apre una finestra con quattro grafici (un punto ogni 15 tick, ultimi
+3000 punti): popolazione (vegetariani, carnivori, cannibali, letargo); specie vive, vedette e
+aggiratori (o, con le regioni isolate, la popolazione di ogni regione); geni medi su scala 0–1; cibo totale e
+dimensione media del cervello. Le linee arancioni segnano gli eventi ambientali.</p>
+<h3>3. Il cervello in diretta</h3>
+<p>Con un batterio selezionato, <kbd>B</kbd> mostra la sua rete neurale: a sinistra i 13 sensi, in
+mezzo i neuroni nascosti accesi, a destra le 3 uscite. I nodi si colorano con il loro valore (giallo positivo,
+blu negativo), le connessioni con il peso (verde positivo, rosso negativo, più spesse se più forti).</p>
+<h3>4. Eventi ambientali</h3>
+<p><kbd>V</kbd> scatena un evento a caso; possono anche arrivare da soli (probabilità 0.000083 per tick).
+Durante l'evento un avviso arancione in basso mostra quanto manca.</p>
+<ul><li><b>Siccità</b> (1500 tick): il cibo ricresce al 20% e l'acqua si perde
+2 volte più in fretta.</li>
+<li><b>Glaciazione</b> (1500 tick): la temperatura scende di 0.35 ovunque; chi ama il caldo soffre.</li>
+<li><b>Inondazione</b> (1500 tick): le pozze si allargano 1.8 volte e un'oasi su tre
+perde il 50% del cibo.</li>
+<li><b>Pioggia di antibiotici</b>: 3 di tossina in tutto il campo, che poi si degrada:
+sopravvive chi ha la resistenza.</li></ul>
+<h3>5. Pennelli da "dio"</h3>
+<p>I tasti <kbd>1</kbd>–<kbd>5</kbd> scelgono un pennello, <kbd>0</kbd> torna al normale (click = seleziona o cibo).
+Un cerchio bianco mostra la grandezza del pennello.</p>
+<ul><li><b>1 Oasi</b>: un click crea un'oasi piena di raggio 450.</li>
+<li><b>2 Muro</b>: tenendo premuto si disegnano muri (grigi) che nessun batterio attraversa e dove non cresce cibo.</li>
+<li><b>3 Acqua</b>: un click crea una pozza di raggio 200.</li>
+<li><b>4 Tossine</b>: tenendo premuto si spargono tossine (2 per pennellata).</li>
+<li><b>5 Gomma</b>: tenendo premuto si cancellano muri, tossine, rifiuti e pozze.</li></ul>
+<h3>6. Esperimenti in regioni isolate</h3>
+<p><kbd>X</kbd> alza due muri a croce che dividono il campo in 4 regioni (NO, NE, SO, SE): le popolazioni non si
+incontrano più ed evolvono separate. In basso a sinistra si vede quanti batteri ci sono in ogni regione, e la
+finestra dei grafici mostra il loro andamento. Premendo ancora <kbd>X</kbd> i muri spariscono.</p>
+<h3>7. Modalità veloce</h3>
+<p><kbd>M</kbd> smette di disegnare il campo e fa correre la simulazione il più possibile, mostrando solo i grafici.
+Oppure, senza finestra: <code>python main.py --veloce 20000</code> (con <code>--seme N</code> per ripetere la stessa
+partita). Alla fine salva la colonia ed esporta i CSV. La velocità dipende dalla popolazione: con pochi batteri
+qualche centinaio di tick al secondo, con 1500 batteri circa 20–25.</p>
+<h3>8. Esportazione CSV</h3>
+<p><kbd>J</kbd> scrive due file nella cartella <code>esportazioni/</code>, con separatore punto e virgola e virgola
+decimale, pronti per Excel: <code>storico_*.csv</code> (l'andamento nel tempo, una riga ogni 15 tick)
+e <code>genomi_*.csv</code> (un batterio per riga: specie, tipo, stato, energia, cervello e tutti i geni).</p>
+<h3>9. Seguire un batterio</h3>
+<p>Con un batterio selezionato, <kbd>I</kbd> fa seguire alla telecamera e apre il suo <b>diario</b>: nascita, specie
+fondate, pasti e catture, allarmi, pozze, letargo, spore, biofilm, infezioni, doni tra parenti, imitazioni,
+esplorazioni, divisione e morte (ultime 40 righe). Quando si divide, la telecamera passa a una delle figlie.</p>
+<h3>10. Suoni</h3>
+<p>Suoni leggeri, creati al volo dal programma: un "blip" che sale per una divisione, un tonfo per una cattura,
+un cinguettio per un allarme, una nota che scende per una morte (al massimo uno per tipo ogni
+180 ms). <kbd>U</kbd> li accende e spegne; se il computer non ha l'audio si gioca in silenzio.</p>
+
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>
 <li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete; biofilm, quorum, spore,
@@ -764,10 +830,30 @@ dimensione media del cervello e falsi allarmi.</li>
 <tr><td><code>KIN_ALARM_BONUS</code></td><td class=num>0.15</td><td>l&#x27;allarme passato tra parenti perde meno forza</td></tr>
 <tr><td><code>EXPLORE_TICKS</code></td><td class=num>300</td><td>durata di un&#x27;esplorazione</td></tr>
 <tr><td><code>EXPLORE_CHANCE</code></td><td class=num>0.01</td><td>probabilità per tick (× gene) di partire, se il cibo è scarso e l&#x27;energia basta</td></tr>
+<tr><td><code>SAVE_DIR</code></td><td class=num>salvataggi</td><td>cartella dei salvataggi (tasto K salva, L carica)</td></tr>
+<tr><td><code>EXPORT_DIR</code></td><td class=num>esportazioni</td><td>cartella dei file CSV (tasto J)</td></tr>
+<tr><td><code>HISTORY_FULL_LEN</code></td><td class=num>3000</td><td>punti tenuti per la finestra dei grafici (tasto H)</td></tr>
+<tr><td><code>EVENT_CHANCE</code></td><td class=num>8.33333e-05</td><td>probabilità per tick che arrivi un evento a caso</td></tr>
+<tr><td><code>EVENT_TICKS</code></td><td class=num>1500</td><td>durata di siccità, glaciazione e inondazione</td></tr>
+<tr><td><code>DROUGHT_REGROW</code></td><td class=num>0.2</td><td>siccità: il cibo ricresce al 20%...</td></tr>
+<tr><td><code>DROUGHT_WATER</code></td><td class=num>2</td><td>...e si perde acqua al doppio</td></tr>
+<tr><td><code>ICE_AGE_COLD</code></td><td class=num>0.35</td><td>glaciazione: la temperatura scende di tanto (scala 0-1)</td></tr>
+<tr><td><code>FLOOD_PONDS</code></td><td class=num>1.8</td><td>inondazione: le pozze si allargano di tanto...</td></tr>
+<tr><td><code>FLOOD_WASH</code></td><td class=num>0.5</td><td>...e un&#x27;oasi su tre perde metà del cibo</td></tr>
+<tr><td><code>ANTIBIOTIC_RAIN</code></td><td class=num>3</td><td>pioggia di antibiotici: tossina aggiunta ovunque</td></tr>
+<tr><td><code>BRUSH_RADIUS</code></td><td class=num>120</td><td>raggio del pennello (pixel del campo)</td></tr>
+<tr><td><code>BRUSH_OASIS_RADIUS</code></td><td class=num>450</td><td>raggio di un&#x27;oasi disegnata</td></tr>
+<tr><td><code>BRUSH_POND_RADIUS</code></td><td class=num>200</td><td>raggio di una pozza disegnata</td></tr>
+<tr><td><code>BRUSH_TOXIN</code></td><td class=num>2</td><td>tossina aggiunta per pennellata</td></tr>
+<tr><td><code>REGION_WALL</code></td><td class=num>3</td><td>celle di 20 px</td></tr>
+<tr><td><code>DIARY_LEN</code></td><td class=num>40</td><td>righe di diario tenute per ogni batterio</td></tr>
+<tr><td><code>SOUND_VOLUME</code></td><td class=num>0.15</td><td></td></tr>
+<tr><td><code>SOUND_GAP_MS</code></td><td class=num>180</td><td>pausa minima tra due suoni dello stesso tipo</td></tr>
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Intelligenza (10 idee): memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma (neuroni e connessioni), imitazione dei vicini in forma, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità ed esplorazione.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Strumenti: salvataggio e caricamento (K/L), grafici storici (H), cervello del selezionato (B), eventi ambientali (V o a caso), pennelli da dio (1-5), regioni isolate (X), modalità veloce (M e --veloce), esportazione CSV (J), segui un batterio con diario (I), suoni (U), elenco comandi (F1 o ?).</td></tr>
+<tr><td class=num>2026-12-21</td><td>Intelligenza (10 idee): memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma (neuroni e connessioni), imitazione dei vicini in forma, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità ed esplorazione.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Ambiente realistico (10 idee): chemiotassi sui nutrienti che si diffondono, quorum sensing e biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni di tolleranza, rifiuti metabolici, batteriofagi, albero genealogico con riconoscimento delle specie. Tasto T per le mappe dell&#x27;ambiente, G per l&#x27;albero delle specie. Correzioni: si beve anche dalla riva e fino a riserva piena; una parte dei posti è riservata ai carnivori.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Riposo corretto: prima un vegetariano fermo consumava più di quanto recuperava e non si ricaricava mai (bug). Ora da fermo non consuma e recupera il 0.05% dell&#x27;energia massima per tick; sotto il 10% si ferma da solo. Letargo: un vegetariano senza energia non muore, resta immobile 1000 tick e poi si risveglia ricaricato.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Oasi dimezzate (60) e raggruppate in 5 zone; vista dei vegetariani 30 px e dei carnivori 100 px; l&#x27;allarme dei vegetariani passa tra compagni entro 260 px, il doppio del richiamo dei carnivori (130 px). Acqua: pozze vicino alle oasi, riserva d&#x27;acqua, sete e morte per disidratazione.</td></tr>

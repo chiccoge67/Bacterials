@@ -1,6 +1,7 @@
 """Il singolo batterio: sensi, cervello, metabolismo, crescita, divisione, morte."""
 import math
 import random
+from collections import deque
 
 import config as C
 from genome import Genome
@@ -67,6 +68,9 @@ class Bacterium:
         self.explore_dir = 0.0
         self.liar = 0              # INGANNO: tick di falso allarme in corso
         self.aim = None            # RUOLI: punto puntato da un aggiratore
+        self.diary = deque(maxlen=C.DIARY_LEN)   # DIARIO della sua vita
+        self.daughters = None      # le figlie, dopo la divisione
+        self.last_x = self.last_h = None         # ultimi sensi e neuroni (per vederli)
         self.shared = None         # preda segnalata da un compagno (carnivori)
         self.informer = None
         self.hops = 0              # passaggi del richiamo ricevuto
@@ -323,6 +327,7 @@ class Bacterium:
             if self.dormant > C.DORMANCY_TICKS:
                 self.dormant = 0
                 self.energy = C.DORMANCY_WAKE_ENERGY * self.max_energy
+                self.log(world.tick, "si risveglia dal letargo")
             if self.age > self.lifespan:
                 self.die("vecchiaia")
             return
@@ -336,6 +341,7 @@ class Bacterium:
             # CURIOSITÀ: parte a esplorare in una direzione a caso
             self.explore = C.EXPLORE_TICKS
             self.explore_dir = random.uniform(0, 2 * math.pi)
+            self.log(world.tick, "parte a esplorare in una direzione nuova")
 
         # 1) PENSARE: il cervello decide rotazione e spinta
         turn, thrust, sprint = decision
@@ -361,6 +367,14 @@ class Bacterium:
         self.x += self.vx
         self.y += self.vy
         self._walls()
+        if world.has_walls and world.wall_at(self.x, self.y):
+            # MURO: torna indietro e rimbalza
+            self.x -= self.vx
+            self.y -= self.vy
+            self.vx = self.vy = 0.0
+            self.heading += math.pi + random.uniform(-0.5, 0.5)
+            if world.wall_at(self.x, self.y):
+                world.unstick(self)
 
         # 3) MANGIARE
         # (i predatori mangiano male i nutrienti: vivono soprattutto di prede,
@@ -394,8 +408,11 @@ class Bacterium:
         self.energy = min(self.energy, self.max_energy)
 
         # 6) BERE: l'acqua cala sempre; dentro una pozza si beve
-        self.water -= C.WATER_LOSS
+        self.water -= C.WATER_LOSS * world.water_mult
+        was = self.drinking
         self.drinking = world.in_pond(self.x, self.y)
+        if self.drinking and not was and self.water < 0.6:
+            self.log(world.tick, "arriva a una pozza e beve")
         if self.drinking:
             if self.water_mem is None or self.water < 0.5:
                 self.water_mem = world.nearest_pond(self.x, self.y)   # se la ricorda
@@ -418,6 +435,9 @@ class Bacterium:
                     self.spore = True
                     self.spore_age = 0
                     self.infected = 0
+                    self.log(world.tick, "senza cibo né energia diventa spora")
+                else:
+                    self.log(world.tick, "senza energia, va in letargo")
             else:
                 self.die("fame")
         elif self.age > self.lifespan:
@@ -437,6 +457,10 @@ class Bacterium:
         elif self.y > C.WORLD_H - r:
             self.y, self.vy = C.WORLD_H - r, -abs(self.vy)
             self.heading = -self.heading
+
+    def log(self, tick, text):
+        """Scrive una riga nel diario del batterio."""
+        self.diary.append((tick, text))
 
     def wake_up(self):
         """Fine del letargo o germinazione della spora."""

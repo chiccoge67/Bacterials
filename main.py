@@ -1,65 +1,145 @@
 """BACTERIALS - simulazione di una colonia di batteri con AI e mutazioni genetiche.
 
-Avvio:  python main.py
+Avvio:            python main.py
+Senza grafica:    python main.py --veloce 20000 [--seme 3] [--carica salvataggi/file.pkl]
 """
-import pygame
+import argparse
+import os
+import sys
 
 import config as C
-from render import Renderer, OVERLAYS
-from world import World
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description="BACTERIALS")
+    p.add_argument("--veloce", type=int, metavar="TICK",
+                   help="corre TICK tick senza grafica, poi salva ed esporta i CSV")
+    p.add_argument("--seme", type=int, help="seme casuale (stessa partita a ogni avvio)")
+    p.add_argument("--carica", help="riprende da un salvataggio")
+    return p.parse_args()
 
 
 def main():
+    args = parse_args()
+    import tools
+    if args.veloce:
+        tools.run_fast(args.veloce, args.seme, args.carica)
+        return
+    if args.seme is not None:
+        import random
+        import numpy as np
+        random.seed(args.seme)
+        np.random.seed(args.seme)
+
+    import pygame
+    from render import Renderer, OVERLAYS, BRUSHES
+    from sounds import Sounds
+    from world import World
+
     pygame.init()
     pygame.display.set_caption("BACTERIALS")
     screen = pygame.display.set_mode((C.VIEW_W + C.PANEL_W, C.VIEW_H))
     clock = pygame.time.Clock()
-    world = World()
+    world = tools.load_world(args.carica) if args.carica else World()
     renderer = Renderer(screen)
+    sounds = Sounds()
 
     paused = False
     speed = 1          # passi di simulazione per frame
+    turbo = False      # modalità veloce: niente disegno del campo
     selected = None
     running = True
+    load_index = 0     # premendo L più volte si caricano salvataggi più vecchi
 
     while running:
         step_once = False
+        shift = pygame.key.get_mods() & pygame.KMOD_SHIFT
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
+                k = event.key
+                if k == pygame.K_F1 or event.unicode == "?":
+                    renderer.show_help = not renderer.show_help
+                elif k == pygame.K_ESCAPE:
                     running = False
-                elif event.key == pygame.K_e:                 # zoom avanti
+                elif k == pygame.K_e:                 # zoom avanti
                     renderer.zoom_at(C.ZOOM_STEP)
-                elif event.key == pygame.K_q:                 # zoom indietro
+                elif k == pygame.K_q:                 # zoom indietro
                     renderer.zoom_at(1 / C.ZOOM_STEP)
-                elif event.key == pygame.K_SPACE:
+                elif k == pygame.K_SPACE:
                     paused = not paused
-                elif event.key == pygame.K_n:
+                elif k == pygame.K_n:
                     step_once = True
-                elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
+                elif k in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
                     speed = min(speed + 1, 20)
-                elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+                elif k in (pygame.K_MINUS, pygame.K_KP_MINUS):
                     speed = max(speed - 1, 1)
-                elif event.key == pygame.K_UP:      # batteri più veloci
+                elif k == pygame.K_UP:      # batteri più veloci
                     world.move_scale = min(round(world.move_scale + 0.1, 1), 3.0)
-                elif event.key == pygame.K_DOWN:    # batteri più lenti
+                elif k == pygame.K_DOWN:    # batteri più lenti
                     world.move_scale = max(round(world.move_scale - 0.1, 1), 0.1)
-                elif event.key == pygame.K_r:
+                elif k == pygame.K_r:
                     world.reset()
                     selected = None
                     renderer.center_on(C.WORLD_W / 2, C.WORLD_H / 2)
-                elif event.key == pygame.K_c and selected is not None:
+                elif k == pygame.K_c and selected is not None:
                     renderer.center_on(selected.x, selected.y)
-                elif event.key == pygame.K_f:
+                elif k == pygame.K_f:
                     renderer.show_food = not renderer.show_food
-                elif event.key == pygame.K_s:
+                elif k == pygame.K_s:
                     renderer.show_senses = not renderer.show_senses
-                elif event.key == pygame.K_t:               # mappe dell'ambiente
+                elif k == pygame.K_t:               # mappe dell'ambiente
                     renderer.overlay = (renderer.overlay + 1) % len(OVERLAYS)
-                elif event.key == pygame.K_g:               # albero delle specie
+                elif k == pygame.K_g:               # albero delle specie
                     renderer.show_tree = not renderer.show_tree
+                # --- strumenti ---
+                elif k == pygame.K_k:               # 1) salva
+                    path = tools.save_world(world)
+                    renderer.toast(f"Colonia salvata: {os.path.basename(path)}")
+                    load_index = 0
+                elif k == pygame.K_l:               # 1) carica (di nuovo = più vecchio)
+                    saves = tools.list_saves()
+                    if saves:
+                        path = saves[load_index % len(saves)]
+                        world = tools.load_world(path)
+                        selected = None
+                        renderer.toast(f"Caricato ({load_index % len(saves) + 1}/{len(saves)}): "
+                                       f"{os.path.basename(path)}  tick {world.tick}")
+                        load_index += 1
+                    else:
+                        renderer.toast("Nessun salvataggio: premi K per salvare")
+                elif k == pygame.K_h:               # 2) grafici storici
+                    renderer.show_graphs = not renderer.show_graphs
+                elif k == pygame.K_b:               # 3) cervello del selezionato
+                    renderer.show_brain = not renderer.show_brain
+                    if renderer.show_brain and selected is None:
+                        renderer.toast("Seleziona un batterio per vedere il suo cervello")
+                elif k == pygame.K_v:               # 4) evento ambientale
+                    renderer.toast(f"Evento: {world.start_event()}")
+                elif pygame.K_0 <= k <= pygame.K_5:  # 5) pennelli
+                    renderer.brush = k - pygame.K_0
+                    renderer.toast(f"Pennello: {BRUSHES[renderer.brush]}")
+                elif k == pygame.K_x:               # 6) regioni isolate
+                    world.toggle_regions()
+                    renderer.toast("Campo diviso in 4 regioni isolate" if world.regions
+                                   else "Regioni riunite")
+                elif k == pygame.K_m:               # 7) modalità veloce
+                    turbo = not turbo
+                    renderer.toast("Modalità veloce: il campo non viene disegnato" if turbo
+                                   else "Modalità normale")
+                elif k == pygame.K_j:               # 8) esporta CSV
+                    paths = tools.export_csv(world)
+                    renderer.toast("Esportati: " + ", ".join(os.path.basename(p) for p in paths), 5)
+                elif k == pygame.K_i:               # 9) segui il selezionato
+                    renderer.follow = not renderer.follow and selected is not None
+                    if selected is None:
+                        renderer.toast("Seleziona prima un batterio")
+                elif k == pygame.K_u:               # 10) suoni
+                    if not sounds.ok:
+                        renderer.toast("Audio non disponibile su questo computer")
+                    else:
+                        renderer.toast("Suoni accesi" if sounds.toggle() else "Suoni spenti")
             elif event.type == pygame.MOUSEWHEEL:
                 # rotellina: zoom centrato sul punto sotto il mouse
                 sx, sy = pygame.mouse.get_pos()
@@ -79,7 +159,11 @@ def main():
                         renderer.center_on(*renderer.minimap_to_world(sx, sy))
                     continue
                 mx, my = renderer.screen_to_world(sx, sy)
-                if event.button == 1:
+                if event.button == 1 and renderer.brush == 1:
+                    world.add_oasis(mx, my)           # pennello: nuova oasi
+                elif event.button == 1 and renderer.brush == 3:
+                    world.add_pond(mx, my)            # pennello: nuova pozza
+                elif event.button == 1 and renderer.brush == 0:
                     hit = world.bacterium_at(mx, my, tolerance=12 / renderer.zoom)
                     if hit is not None:
                         selected = hit
@@ -90,30 +174,68 @@ def main():
 
         # tasti tenuti premuti: A/D/W/Z spostano la vista (MAIUSC = più veloce)
         keys = pygame.key.get_pressed()
-        step = C.PAN_SPEED * (4 if keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT] else 1)
+        step = C.PAN_SPEED * (4 if shift else 1)
         dx = (keys[pygame.K_d] - keys[pygame.K_a]) * step
         dy = (keys[pygame.K_z] - keys[pygame.K_w]) * step
         if dx or dy:
             renderer.pan(dx, dy)
-        # trascinando sulla minimappa la vista segue il mouse
-        if pygame.mouse.get_pressed()[0]:
-            mpos = pygame.mouse.get_pos()
+            renderer.follow = False
+        mouse = pygame.mouse.get_pressed()
+        mpos = pygame.mouse.get_pos()
+        if mouse[0]:
             if renderer.minimap_rect.collidepoint(mpos):
+                # trascinando sulla minimappa la vista segue il mouse
                 renderer.center_on(*renderer.minimap_to_world(*mpos))
+            elif mpos[0] < C.VIEW_W and renderer.brush in (2, 4, 5):
+                # PENNELLI che si trascinano: muro, tossine, gomma
+                mx, my = renderer.screen_to_world(*mpos)
+                if renderer.brush == 2:
+                    world.paint_walls(mx, my, C.BRUSH_RADIUS)
+                elif renderer.brush == 4:
+                    world.add_toxin(mx, my)
+                else:
+                    world.erase(mx, my, C.BRUSH_RADIUS)
 
         if not paused:
-            for _ in range(speed):
-                world.step()
+            if turbo:
+                # MODALITÀ VELOCE: quanti più tick possibile in ~1/5 di secondo
+                t0 = pygame.time.get_ticks()
+                while pygame.time.get_ticks() - t0 < 200:
+                    world.step()
+            else:
+                for _ in range(speed):
+                    world.step()
         elif step_once:
             world.step()
 
-        renderer.draw_food(world)
-        renderer.draw_bacteria(world, selected)
-        if renderer.show_tree:
-            renderer.draw_tree(world)
+        # chi viene seguito e si divide: si continua con una delle figlie
+        if selected is not None and not selected.alive and selected.daughters:
+            selected = selected.daughters[0]
+        if renderer.follow and selected is not None and selected.alive:
+            renderer.center_on(selected.x, selected.y)
+
+        if turbo:
+            screen.fill((6, 7, 12), (0, 0, C.VIEW_W, C.VIEW_H))
+            renderer.big_text("MODALITÀ VELOCE (M per tornare)", C.VIEW_W // 2, C.VIEW_H // 2 - 60)
+            renderer.draw_graphs(world)
+        else:
+            renderer.draw_food(world)
+            renderer.draw_bacteria(world, selected)
+            if renderer.show_tree:
+                renderer.draw_tree(world)
+            if renderer.show_graphs:
+                renderer.draw_graphs(world)
+            if renderer.show_brain:
+                renderer.draw_brain(selected)
+            if renderer.follow:
+                renderer.draw_diary(selected)
+        if renderer.show_help:
+            renderer.draw_help()
+        renderer.draw_hud(world)
         renderer.draw_minimap(world)
         renderer.draw_panel(world, selected, paused, speed, clock.get_fps(),
                             world.move_scale)
+        sounds.update(world)
         pygame.display.flip()
         clock.tick(C.FPS)
 
@@ -121,4 +243,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

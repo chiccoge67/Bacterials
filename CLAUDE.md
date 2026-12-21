@@ -43,7 +43,9 @@ al manuale a ogni modifica delle regole.
 - `world.py` — oasi e zone fertili, pozze, cadaveri, griglie spaziali, urti,
   radio dei carnivori, allarme dei vegetariani, statistiche
 - `render.py` — camera con zoom e pan, minimappa, disegno contestuale, pannello
-- `main.py` — finestra e comandi
+- `main.py` — finestra, comandi e avvio da riga di comando (`--veloce`, `--seme`, `--carica`)
+- `tools.py` — salvataggio/caricamento (pickle compresso), esportazione CSV, modalità veloce senza grafica
+- `sounds.py` — suoni sintetizzati con numpy (nessun file audio)
 - `genera_manuale.py` → `manuale.html`
 
 ## Comandi
@@ -53,6 +55,9 @@ batteri · A/D/W/Z sposta la vista (Z = giù, tastiera italiana; MAIUSC veloce) 
 rotellina o E/Q zoom (Q non esce) · click sulla minimappa per centrare · click
 sinistro cibo/selezione · click destro nuovo batterio · C centra · F cibo ·
 S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce.
+Strumenti: F1/? elenco comandi · K salva · L carica · H grafici · B cervello ·
+V evento · 1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno ·
+X regioni isolate · M veloce · J CSV · I segui con diario · U suoni.
 
 ## Regole della simulazione decise con Chicco (in ordine)
 
@@ -111,6 +116,12 @@ S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce
     allarme più forte, niente cannibalismo, niente inganni); curiosità (gene
     `curiosity`).
 
+18. Strumenti (le 10 idee, tutte richieste da Chicco): salvataggio e
+    caricamento; grafici storici; cervello in diretta; eventi ambientali
+    (siccità, glaciazione, inondazione, pioggia di antibiotici); pennelli da
+    dio con muri; regioni isolate; modalità veloce; CSV per Excel italiano
+    (`;` e virgola decimale); segui con diario; suoni.
+
 ## Prossimi lavori
 
 Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
@@ -130,6 +141,7 @@ Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
   leggere `w.stats()`. Con 1500 batteri un tick costa circa 40–50 ms.
 - I costi dei geni chimici e dell'ambiente vanno moltiplicati per il fattore
   di metabolismo dei carnivori (0.1), altrimenti i carnivori si estinguono.
-- Per gli screenshot senza finestra: `SDL_VIDEODRIVER=dummy`.
+- Per gli screenshot senza finestra: `SDL_VIDEODRIVER=dummy` (e `SDL_AUDIODRIVER=dummy`).
+- `salvataggi/` ed `esportazioni/` sono in `.gitignore`.
 - L'equilibrio vegetariani/carnivori è delicato: dopo ogni modifica
   controllare che nessuna delle due specie si estingua o domini.

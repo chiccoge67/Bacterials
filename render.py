@@ -28,6 +28,8 @@ VEG_HUE_MIN, VEG_HUE_MAX = 0.16, 0.80
 
 
 BIOFILM_COLOR = (38, 66, 44)
+WALL_COLOR = (120, 120, 130)
+BRUSHES = ["nessuno", "oasi", "muro", "acqua", "tossine", "gomma"]
 SPORE_COLOR = (165, 130, 75)
 INFECT_COLOR = (200, 90, 240)
 # mappe dell'ambiente (tasto T)
@@ -55,6 +57,14 @@ class Renderer:
         self._ov_surf = None
         self._ov_key = None
         self.show_tree = False
+        self.show_graphs = False   # finestra dei grafici storici (H)
+        self.show_help = False     # elenco dei comandi (F1 o ?)
+        self.show_brain = False    # cervello del selezionato (B)
+        self.follow = False        # la telecamera segue il selezionato (I)
+        self.brush = 0             # pennello da "dio" (0 = nessuno)
+        self.toast_text, self.toast_until = "", 0
+        self._wall_surf = None
+        self._wall_key = None
 
     # --- vista (camera) e zoom ----------------------------------------------
     # cam_x, cam_y = angolo in alto a sinistra della vista, in coordinate del
@@ -132,6 +142,12 @@ class Renderer:
         # la vista attuale
         vr = pygame.Rect(r.x + int(self.cam_x * sx), r.y + int(self.cam_y * sy),
                          max(2, int(self.view_w * sx)), max(2, int(self.view_h * sy)))
+        if world.has_walls:
+            ww = world.walls[::max(1, world.gw // r.w), ::max(1, world.gh // r.h)]
+            ii, jj = np.nonzero(ww)
+            fx, fy = r.w / ww.shape[0], r.h / ww.shape[1]
+            for i, j in zip(ii[::3], jj[::3]):
+                scr.fill(WALL_COLOR, (r.x + int(i * fx), r.y + int(j * fy), 1, 1))
         pygame.draw.rect(scr, (255, 255, 255), vr, 1)
         pygame.draw.rect(scr, (90, 96, 120), r, 1)
 
@@ -275,6 +291,9 @@ class Renderer:
         # MAPPA DELL'AMBIENTE (tasto T)
         if self.overlay:
             self._draw_overlay(world)
+        # MURI (pennello o regioni isolate)
+        if world.has_walls:
+            self._draw_walls(world)
 
         # BIOFILM: la matrice gelatinosa sotto i batteri che l'hanno formata
         for b in world.bacteria:
@@ -505,6 +524,231 @@ class Renderer:
             if sp["alive"] and row >= 9:
                 self._text(f"S{sid} {sp['alive']}", X(end) + 6, y - 8, col)
 
+    def _draw_walls(self, world):
+        n, z = C.FOOD_CELL, self.zoom
+        if self._wall_key != world.walls_version:
+            rgb = np.zeros((world.gw, world.gh, 3), np.uint8)
+            rgb[world.walls] = WALL_COLOR
+            surf = pygame.surfarray.make_surface(rgb)
+            surf.set_colorkey((0, 0, 0))
+            self._wall_surf, self._wall_key = surf, world.walls_version
+        i0, j0 = max(0, int(self.cam_x // n)), max(0, int(self.cam_y // n))
+        i1 = min(world.gw, int((self.cam_x + self.view_w) // n) + 1)
+        j1 = min(world.gh, int((self.cam_y + self.view_h) // n) + 1)
+        if i1 <= i0 or j1 <= j0:
+            return
+        part = self._wall_surf.subsurface((i0, j0, i1 - i0, j1 - j0))
+        size = (max(1, int((i1 - i0) * n * z)), max(1, int((j1 - j0) * n * z)))
+        if size[0] > 8000 or size[1] > 8000:
+            return
+        img = pygame.transform.scale(part, size)
+        self.screen.blit(img, (int((i0 * n - self.cam_x) * z), int((j0 * n - self.cam_y) * z)))
+
+    # --- messaggi, eventi, pennello ----------------------------------------------------
+    def toast(self, text, seconds=3.0):
+        self.toast_text = text
+        self.toast_until = pygame.time.get_ticks() + int(seconds * 1000)
+
+    def draw_hud(self, world):
+        """Messaggio temporaneo, evento in corso e pennello attivo."""
+        scr = self.screen
+        y = C.VIEW_H - 26
+        if world.event is not None:
+            ev = world.event
+            txt = f"EVENTO: {ev['nome'].upper()}  ({ev['ticks']} tick)"
+            img = self.big.render(txt, True, (255, 200, 90))
+            scr.blit(img, ((C.VIEW_W - img.get_width()) // 2, C.VIEW_H - 80))
+        if pygame.time.get_ticks() < self.toast_until:
+            img = self.font.render(self.toast_text, True, (255, 255, 255))
+            box = pygame.Rect(0, 0, img.get_width() + 20, img.get_height() + 10)
+            box.center = (C.VIEW_W // 2, C.VIEW_H - 40)
+            pygame.draw.rect(scr, (20, 22, 32), box)
+            pygame.draw.rect(scr, (110, 116, 140), box, 1)
+            scr.blit(img, (box.x + 10, box.y + 5))
+        if self.brush:
+            mx, my = pygame.mouse.get_pos()
+            if mx < C.VIEW_W:
+                rad = {1: C.BRUSH_OASIS_RADIUS, 3: C.BRUSH_POND_RADIUS}.get(self.brush, C.BRUSH_RADIUS)
+                pygame.draw.circle(scr, (255, 255, 255), (mx, my), max(3, int(rad * self.zoom)), 1)
+            self._text(f"Pennello: {BRUSHES[self.brush]}  (0 = nessuno)", 10, y, (255, 230, 140))
+        if world.regions:
+            c = world.region_counts()
+            self._text(f"Regioni  NO {c['reg_NO']}  NE {c['reg_NE']}  SO {c['reg_SO']}  SE {c['reg_SE']}",
+                       10, y - 18, (200, 200, 210))
+        if self.follow:
+            self._text("Segui il batterio (I per smettere)", 10, 30, (255, 230, 140))
+
+    # --- 3) IL CERVELLO DEL BATTERIO SELEZIONATO ------------------------------------
+    def draw_brain(self, b):
+        """La rete neurale del selezionato: i nodi si accendono (giallo = positivo,
+        blu = negativo) e le connessioni mostrano i pesi (verde +, rosso −)."""
+        import genome
+        if b is None or b.last_x is None:
+            return
+        scr = self.screen
+        box = pygame.Rect(20, 60, 560, 380)
+        bg = pygame.Surface(box.size, pygame.SRCALPHA)
+        bg.fill((8, 10, 16, 230))
+        scr.blit(bg, box.topleft)
+        pygame.draw.rect(scr, (90, 96, 120), box, 1)
+        br = b.genome.brain
+        self._text(f"CERVELLO di #{b.id}: {int(br.active.sum())} neuroni, {br.size} connessioni"
+                   "  ·  B per chiudere", box.x + 10, box.y + 6, (255, 230, 140))
+        xs = (box.x + 150, box.x + 330, box.x + 470)
+        n_in, n_h = len(genome.INPUTS), genome.N_HID
+        y_in = [box.y + 40 + (box.h - 60) * (i + 0.5) / n_in for i in range(n_in)]
+        hid = [i for i in range(n_h) if br.active[i]]
+        y_h = {i: box.y + 40 + (box.h - 60) * (k + 0.5) / max(1, len(hid)) for k, i in enumerate(hid)}
+        y_out = [box.y + 40 + (box.h - 60) * (k + 0.5) / 3 for k in range(3)]
+
+        def col(v):
+            v = max(-1.0, min(1.0, float(v)))
+            return (int(60 + 195 * max(v, 0)), int(60 + 170 * max(v, 0)), int(60 + 195 * max(-v, 0)))
+
+        def wcol(w):
+            k = min(1.0, abs(float(w)) / 3)
+            return (int(40 + 200 * k), int(80 + 120 * k), 60) if w > 0 else (int(80 + 170 * k), 50, 50)
+        for i in hid:
+            for j in range(n_in):
+                w = br.e1[i, j]
+                if w != 0:
+                    pygame.draw.line(scr, wcol(w), (xs[0], y_in[j]), (xs[1], y_h[i]),
+                                     1 + int(min(2, abs(w))))
+            for k in range(3):
+                w = br.e2[k, i]
+                if w != 0:
+                    pygame.draw.line(scr, wcol(w), (xs[1], y_h[i]), (xs[2], y_out[k]),
+                                     1 + int(min(2, abs(w))))
+        for j, name in enumerate(genome.INPUTS):
+            pygame.draw.circle(scr, col(b.last_x[j]), (xs[0], int(y_in[j])), 7)
+            self._text(name, box.x + 10, y_in[j] - 8, DIM)
+        for i in hid:
+            pygame.draw.circle(scr, col(b.last_h[i]), (xs[1], int(y_h[i])), 9)
+        outs = (b.last_turn, b.last_thrust, b.last_sprint * 2 - 1)
+        for k, name in enumerate(genome.OUTPUTS):
+            pygame.draw.circle(scr, col(outs[k]), (xs[2], int(y_out[k])), 10)
+            self._text(name, xs[2] + 16, y_out[k] - 8, TEXT)
+
+    # --- 2) FINESTRA DEI GRAFICI STORICI -------------------------------------------------
+    def draw_graphs(self, world):
+        scr = self.screen
+        box = pygame.Rect(20, 20, C.VIEW_W - 40, C.VIEW_H - 200)
+        bg = pygame.Surface(box.size, pygame.SRCALPHA)
+        bg.fill((8, 10, 16, 235))
+        scr.blit(bg, box.topleft)
+        pygame.draw.rect(scr, (90, 96, 120), box, 1)
+        rows = list(world.history_full)
+        self._text(f"GRAFICI STORICI (ultimi {len(rows)} punti, uno ogni {C.HISTORY_EVERY} tick)"
+                   "  ·  H per chiudere", box.x + 10, box.y + 6, (255, 230, 140))
+        if len(rows) < 2:
+            return
+        gw, gh = (box.w - 40) // 2, (box.h - 70) // 2
+        cells = [(box.x + 10, box.y + 30), (box.x + 30 + gw, box.y + 30),
+                 (box.x + 10, box.y + 50 + gh), (box.x + 30 + gw, box.y + 50 + gh)]
+        reg = "reg_NO" in rows[-1]
+        plots = [
+            ("Popolazione", [("vegetariani", VEG_COLOR), ("carnivori", CARN_COLOR),
+                             ("cannibali", CANN_BORDER), ("letargo", POND_EDGE)], None),
+            ("Specie vive, vedette, aggiratori" if not reg else "Regioni isolate",
+             [("specie_vive", (255, 230, 140)), ("vedette", (240, 240, 240)),
+              ("aggiratori", (255, 120, 90))] if not reg else
+             [("reg_NO", VEG_COLOR), ("reg_NE", (255, 230, 140)), ("reg_SO", (150, 220, 120)),
+              ("reg_SE", (220, 150, 255))], None),
+            ("Geni medi (scala 0-1)", [("gene_max_speed", (110, 200, 255)), ("gene_toxin", (255, 0, 180)),
+                                       ("gene_resistance", (255, 160, 80)), ("gene_curiosity", (150, 255, 150)),
+                                       ("gene_sentinel", (240, 240, 240)), ("gene_camo", (140, 140, 160))], "genes"),
+            ("Cibo totale e cervello medio", [("cibo", FOOD_COLOR), ("neuroni_medi", (200, 170, 255))], "each"),
+        ]
+        for (x, y), (title, series, mode) in zip(cells, plots):
+            pygame.draw.rect(scr, (14, 15, 22), (x, y, gw, gh))
+            pygame.draw.rect(scr, (50, 54, 70), (x, y, gw, gh), 1)
+            self._text(title, x + 6, y + 4, TEXT)
+            top = 1.0
+            if mode is None:
+                top = max(1.0, max(max(float(r.get(k, 0)) for r in rows) for k, _ in series))
+            ly = y + 22
+            pygame.draw.rect(scr, (14, 15, 22), (x + gw - 176, ly - 2, 172, 16 * len(series) + 4))
+            for k, color in series:
+                vals = [float(r.get(k, 0)) for r in rows]
+                if mode == "genes":
+                    lo, hi, _ = C.GENES[k[5:]]
+                    vals = [(v - lo) / (hi - lo) for v in vals]
+                    m = 1.0
+                elif mode == "each":
+                    m = max(1e-9, max(vals))
+                else:
+                    m = top
+                pts = [(x + 2 + (gw - 4) * i / (len(vals) - 1), y + gh - 3 - (gh - 30) * v / m)
+                       for i, v in enumerate(vals)]
+                pygame.draw.lines(scr, color, False, pts, 1)
+                label = k.replace("gene_", "")
+                self._text(f"{label} {vals[-1]:.2f}" if mode == "genes" else f"{label} {rows[-1].get(k, 0):.0f}",
+                           x + gw - 170, ly, color)
+                ly += 16
+            if mode is None:
+                self._text(f"max {top:.0f}", x + 6, y + gh - 20, DIM)
+        # eventi accaduti
+        if world.event_log:
+            t0, t1 = rows[0]["tick"], rows[-1]["tick"]
+            for t, name in world.event_log:
+                if t0 <= t <= t1:
+                    for x, y in cells[:1]:
+                        ex = x + 2 + (gw - 4) * (t - t0) / max(1, t1 - t0)
+                        pygame.draw.line(scr, (255, 200, 90), (ex, y + 20), (ex, y + gh), 1)
+                        self._text(name[:6], ex + 2, y + 20, (255, 200, 90))
+
+    # --- 9) DIARIO DEL BATTERIO SEGUITO ----------------------------------------------
+    def draw_diary(self, b):
+        if b is None:
+            return
+        scr = self.screen
+        lines = list(b.diary)[-14:]
+        box = pygame.Rect(C.VIEW_W - 430, 50, 410, 40 + 17 * max(1, len(lines)))
+        bg = pygame.Surface(box.size, pygame.SRCALPHA)
+        bg.fill((8, 10, 16, 220))
+        scr.blit(bg, box.topleft)
+        pygame.draw.rect(scr, (90, 96, 120), box, 1)
+        state = "vivo" if b.alive else f"morto ({b.cause})"
+        self._text(f"DIARIO di #{b.id} ({state})", box.x + 10, box.y + 6, (255, 230, 140))
+        y = box.y + 26
+        for t, txt in lines:
+            y = self._text(f"{t:>6}  {txt}"[:52], box.x + 10, y, TEXT)
+
+    def big_text(self, txt, cx, cy, color=(255, 230, 140)):
+        img = self.big.render(txt, True, color)
+        self.screen.blit(img, (cx - img.get_width() // 2, cy - img.get_height() // 2))
+
+    HELP = [
+        ("SPAZIO", "pausa / riprendi"), ("N", "un tick alla volta (in pausa)"),
+        ("+ / -", "velocità del tempo"), ("SU / GIÙ", "velocità di movimento dei batteri"),
+        ("A D W Z", "sposta la vista (MAIUSC = veloce)"), ("Rotellina, E / Q", "zoom"),
+        ("Click sinistro", "seleziona un batterio o aggiunge cibo"), ("Click destro", "nuovo batterio"),
+        ("Minimappa", "click per centrare la vista"), ("C", "centra sul selezionato"),
+        ("F / S", "mostra cibo / raggi dei sensi"), ("T", "mappe dell'ambiente"),
+        ("G", "albero delle specie"), ("K", "salva la colonia"),
+        ("L", "carica (premi ancora: salvataggi più vecchi)"), ("H", "finestra dei grafici storici"),
+        ("B", "cervello del batterio selezionato"), ("V", "evento ambientale a caso"),
+        ("1-5 / 0", "pennelli: oasi, muro, acqua, tossine, gomma / nessuno"),
+        ("X", "divide il campo in 4 regioni isolate"), ("M", "modalità veloce senza disegno"),
+        ("J", "esporta i dati in CSV"), ("I", "segui il selezionato e leggi il suo diario"),
+        ("U", "suoni accesi / spenti"), ("R", "ricomincia"), ("ESC", "esci"),
+    ]
+
+    def draw_help(self):
+        scr = self.screen
+        box = pygame.Rect(60, 30, C.VIEW_W - 120, C.VIEW_H - 60)
+        bg = pygame.Surface(box.size, pygame.SRCALPHA)
+        bg.fill((8, 10, 16, 240))
+        scr.blit(bg, box.topleft)
+        pygame.draw.rect(scr, (90, 96, 120), box, 1)
+        self._text("COMANDI  ·  F1 o ? per chiudere", box.x + 14, box.y + 10, (255, 230, 140))
+        half = (len(self.HELP) + 1) // 2
+        for k, (key, what) in enumerate(self.HELP):
+            x = box.x + 14 + (box.w // 2) * (k // half)
+            y = box.y + 40 + 22 * (k % half)
+            self._text(key, x, y, (255, 230, 140))
+            self._text(what, x + 140, y, TEXT)
+
     def _text(self, txt, x, y, color=TEXT, font=None):
         surf = (font or self.font).render(txt, True, color)
         self.screen.blit(surf, (x, y))
@@ -596,11 +840,9 @@ class Renderer:
             y += 6
 
         help_lines = [
-            "SPAZIO pausa · N passo · +/- tempo",
-            "SU/GIÙ velocità · A D W Z vista",
-            "E/Q zoom C centra R reset ESC esci",
-            "Click sx cibo/seleziona · dx nuovo",
-            "F cibo S sensi T mappe G specie",
+            "F1 o ? = tutti i comandi",
+            "SPAZIO pausa · +/- tempo · R reset",
+            "K salva · L carica · H grafici",
         ]
         y = C.VIEW_H - len(help_lines) * 17 - 8
         for line in help_lines:
