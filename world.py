@@ -25,9 +25,12 @@ class Oasis:
     """Una zona di cibo circolare. Il profilo (1 al centro, 0 al bordo) dice
     quanto nutriente può contenere ogni cella."""
 
-    def __init__(self, world, x, y, r, fill):
+    def __init__(self, world, x, y, r, fill, kind=None):
         self.world = world
         self.x, self.y, self.r = x, y, r
+        # TIPO DI CIBO dell'oasi (zuccheri, proteine, grassi)
+        self.kind = (kind if kind is not None else
+                     random.choices(range(len(C.FOOD_KINDS)), C.FOOD_KIND_SHARE)[0])
         n = C.FOOD_CELL
         self.i0, self.j0 = max(int((x - r) // n), 0), max(int((y - r) // n), 0)
         self.i1 = min(int((x + r) // n) + 1, world.gw)
@@ -37,6 +40,8 @@ class Oasis:
         d = np.sqrt((ii[:, None] - x) ** 2 + (jj[None, :] - y) ** 2) / r
         self.profile = (np.clip(1 - d * d, 0, 1) ** 0.5 * C.FOOD_MAX).astype(np.float32)
         self.capacity = float(self.profile.sum())
+        kpatch = world.food_kind[self.i0:self.i1, self.j0:self.j1]
+        kpatch[self.profile > 0] = self.kind
         self.mature = fill >= C.OASIS_MATURE
         self.bacteria = 0
         if fill > 0:
@@ -99,10 +104,13 @@ class World:
                      ("iq_mark", None)):
             if not hasattr(self, k):
                 setattr(self, k, v)
+        if not hasattr(self, "food_kind"):
+            self.food_kind = np.zeros_like(self.food, dtype=np.int8)
 
     def reset(self):
         # Il campo è deserto, tranne le oasi
         self.food = np.zeros((self.gw, self.gh), dtype=np.float32)
+        self.food_kind = np.zeros((self.gw, self.gh), dtype=np.int8)   # tipo di cibo di ogni cella
         self.oases = []
         self.oases_dried = 0
         # ZONE di oasi: la prima al centro, dove nasce la colonia
@@ -115,7 +123,8 @@ class World:
             if all(math.hypot(x - cx, y - cy) > 1.6 * C.CLUSTER_RADIUS for cx, cy in self.clusters):
                 self.clusters.append((x, y))
         # la prima oasi è al centro della prima zona
-        self._new_oasis(C.WORLD_W / 2, C.WORLD_H / 2, fill=1.0, radius=C.OASIS_RADIUS[1])
+        # (di zuccheri: i fondatori non hanno ancora gli enzimi)
+        self._new_oasis(C.WORLD_W / 2, C.WORLD_H / 2, fill=1.0, radius=C.OASIS_RADIUS[1], kind=0)
         k = 0
         while len(self.oases) < C.OASIS_COUNT:
             self._new_oasis(fill=random.uniform(*C.OASIS_START_FILL),
@@ -209,6 +218,16 @@ class World:
     def food_at(self, x, y):
         return float(self.food[self._cell(x, y)])
 
+    def kind_at(self, x, y):
+        """Tipo di cibo della cella (0 zuccheri, 1 proteine, 2 grassi)."""
+        return int(self.food_kind[self._cell(x, y)])
+
+    def taste_at(self, b, x, y):
+        """Cibo "percepito" da b: quantità × quanto b gradisce quel tipo."""
+        c = self._cell(x, y)
+        f = float(self.food[c])
+        return f * b.pref[int(self.food_kind[c])] if f else 0.0
+
     # --- odori: prede e predatori ------------------------------------------
     def _scent_cell(self, x, y):
         i = int(x // C.SCENT_CELL)
@@ -259,7 +278,7 @@ class World:
         self.food_dirty = True
 
     # --- oasi ---------------------------------------------------------------
-    def _new_oasis(self, x=None, y=None, fill=0.0, radius=None, near=None, cluster=None):
+    def _new_oasis(self, x=None, y=None, fill=0.0, radius=None, near=None, cluster=None, kind=None):
         """Crea un'oasi dentro una ZONA (cluster). Con `near` (un'oasi seccata)
         nasce nella zona più vicina a quel punto, ma ad almeno OASIS_JUMP[0]
         pixel da esso: un'area diversa ma nella stessa zona."""
@@ -278,7 +297,7 @@ class World:
                 spacing = C.OASIS_SPACING if tries < 300 else 0.3
                 if all(math.hypot(x - o.x, y - o.y) > spacing * (r + o.r) for o in self.oases):
                     break
-        self.oases.append(Oasis(self, x, y, r, fill))
+        self.oases.append(Oasis(self, x, y, r, fill, kind))
 
     def _regrow(self):
         """Il cibo ricresce in UN'ALTRA oasi: quella con meno batteri (a parità,
@@ -313,7 +332,7 @@ class World:
         ox = np.array([o.x for o in self.oases])
         oy = np.array([o.y for o in self.oases])
         pd = np.sqrt((ox[:, None] - p[None, :, 0]) ** 2 + (oy[:, None] - p[None, :, 1]) ** 2).min(axis=1)
-        self._oasis_info = {"x": ox, "y": oy,
+        self._oasis_info = {"x": ox, "y": oy, "kind": np.array([getattr(o, "kind", 0) for o in self.oases]),
                             "food": np.array([o.fill * o.capacity for o in self.oases]),
                             "carn": np.array([getattr(o, "carn", 0) for o in self.oases], dtype=float),
                             "veg": np.array([o.bacteria - getattr(o, "carn", 0) for o in self.oases],
@@ -670,7 +689,8 @@ class World:
         if b.predator:
             score = oa["veg"] / (d + C.PLAN_DIST0) / (1.0 + oa["carn"] * C.PLAN_DANGER)
         else:
-            score = (oa["food"] / (d + C.PLAN_DIST0) / (1.0 + oa["carn"] * C.PLAN_DANGER)
+            # RICERCA DEL CIBO MIGLIORE: l'oasi vale quanto il suo cibo rende a lui
+            score = (oa["food"] * np.asarray(b.pref)[oa["kind"]] / (d + C.PLAN_DIST0) / (1.0 + oa["carn"] * C.PLAN_DANGER)
                      / (1.0 + oa["veg"] / C.PLAN_CROWD))
         # energia: quanti tick per arrivare e quanto costa il viaggio
         g = b.genome
@@ -1457,7 +1477,12 @@ class World:
              "vegetariani": sum(1 for b in self.bacteria if not b.predator),
              "a_riposo": sum(1 for b in self.bacteria if b.resting),
              "carnivori_nati": self.predators_born,
-             "cibo": float(self.food.sum()) * FOOD_AREA}
+             "cibo": float(self.food.sum()) * FOOD_AREA,
+             "oasi_tipo": [sum(1 for o in self.oases if getattr(o, "kind", 0) == k)
+                           for k in range(len(C.FOOD_KINDS))],
+             "gusto": [sum(b.pref[k] for b in self.bacteria if not b.predator)
+                       / max(1, sum(1 for b in self.bacteria if not b.predator))
+                       for k in range(len(C.FOOD_KINDS))]}
         if n:
             s["gen_max"] = max(b.generation for b in self.bacteria)
             s["energia_media"] = sum(b.energy for b in self.bacteria) / n

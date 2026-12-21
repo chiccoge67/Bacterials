@@ -133,6 +133,8 @@ GENES = {
     "eyesight":      (0.0, 1.0, 0.5),    # SENSI: portata degli occhi (sotto 0.1 è cieco)
     "hearing":       (0.0, 1.0, 0.3),    # SENSI: udito, portata della voce sentita (sotto 0.1 è sordo)
     "smell":         (0.0, 1.0, 0.5),    # SENSI: olfatto fine (chemiotassi); sotto 0.1 sente solo il profumo lontano
+    "protease":      (0.0, 1.0, 0.25),   # CIBI: enzima per digerire le proteine
+    "lipase":        (0.0, 1.0, 0.1),    # CIBI: enzima per digerire i grassi
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -537,3 +539,19 @@ PLAY_RADIUS = 40          # distanza massima dall'adulto parente (i vicini dopo 
 
 # 10) INDICE DI INTELLIGENZA
 IQ_EVERY = 500            # ogni quanti tick si misura l'intelligenza della colonia
+
+
+# =============================================================================
+# SIMULATORE REALISTICO (lavoro della notte)
+# =============================================================================
+# --- Tipi di cibo ---------------------------------------------------------------
+# Ogni oasi ha un tipo di cibo. Zuccheri: li digeriscono tutti. Proteine e
+# grassi rendono di più ma servono gli enzimi (geni protease e lipase).
+FOOD_KINDS = ("zuccheri", "proteine", "grassi")
+FOOD_KIND_ENERGY = (1.0, 1.6, 2.4)    # energia di un'unità di cibo di quel tipo (× FOOD_TO_ENERGY)
+FOOD_KIND_SHARE = (0.55, 0.30, 0.15)  # frequenza dei tipi nelle oasi nuove
+FOOD_KIND_COLOR = ((95, 215, 90), (235, 140, 70), (240, 220, 90))   # verde, arancio, giallo
+DIGEST_MIN = 0.1          # senza enzima si digerisce comunque il 10% di proteine e grassi
+ENZYME_COST = 0.012       # costo per tick di ogni enzima (× gene)
+TASTE_LEARN = 0.05        # RICERCA DEL CIBO MIGLIORE: velocità con cui impara quanto rende ogni tipo
+TASTE_MIN = 0.2           # anche il cibo meno gradito pesa almeno il 20%

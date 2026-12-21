@@ -21,7 +21,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -265,6 +265,8 @@ Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle int
 <tr><td><b>Vista</b><br><code>eyesight</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Portata degli occhi (0.5 = normale). Sotto 0.1 il batterio è cieco ma risparmia energia.</td></tr>
 <tr><td><b>Udito</b><br><code>hearing</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.3</td><td>Portata a cui sente le voci (0.5 = normale). Sotto 0.1 è sordo.</td></tr>
 <tr><td><b>Olfatto fine</b><br><code>smell</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Forza della chemiotassi (0.5 = normale). Sotto 0.1 sente solo il profumo lontano delle oasi.</td></tr>
+<tr><td><b>protease</b><br><code>protease</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.25</td><td></td></tr>
+<tr><td><b>lipase</b><br><code>lipase</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.1</td><td></td></tr>
 </table>
 
 <h2 id="mutazioni">Mutazioni ed evoluzione</h2>
@@ -710,6 +712,24 @@ ai genitori. Da solo torna a comportarsi con prudenza.</p>
 quella prima misura (ognuna al massimo ×3). Sopra 100 la colonia è diventata più "furba". È nel pannello e nella finestra
 dei grafici (<kbd>H</kbd>).</p>
 
+<h2 id="reale">Simulatore realistico (lavoro della notte del 21/12)</h2>
+<p>Chicco ha chiesto di trasformare BACTERIALS in un simulatore di batteri iper realistico: tipi di cibo diversi,
+colonie concorrenti e alleate, incroci, fiumi, predatori esterni, una dashboard e parametri modificabili mentre la
+simulazione gira. Ogni parte è qui sotto.</p>
+<h3>Tipi di cibo e ricerca del cibo migliore</h3>
+<p>Ogni oasi produce un solo tipo di nutriente (il colore dell'oasi lo dice):</p>
+<ul><li><b>zuccheri</b> (verde): 55% delle oasi, energia ×1, li digeriscono tutti;</li>
+<li><b>proteine</b> (arancio): 30% delle oasi, energia ×1.6, servono le <i>proteasi</i>;</li>
+<li><b>grassi</b> (giallo): 15% delle oasi, energia ×2.4, servono le <i>lipasi</i>.</li></ul>
+<p>Due geni nuovi, <i>proteasi</i> e <i>lipasi</i>, sono gli enzimi: un batterio digerisce proteine o grassi in proporzione
+al gene (almeno il 10%), ma ogni enzima costa 0.012 di energia per tick per unità di gene,
+come nei batteri veri che producono enzimi solo se conviene. La prima oasi è sempre di zuccheri.</p>
+<p><b>Intelligenza nella ricerca del cibo</b>: ogni volta che mangia il batterio impara quanto rende davvero quel tipo
+di cibo per lui (velocità 0.05) e ne ricava una <b>preferenza</b> (almeno 0.2). La preferenza
+pesa l'odore che segue nel deserto (chemiotassi verso il cibo che rende di più) e la scelta dell'oasi nel piano di
+viaggio. I gusti imparati passano alle figlie. Nel pannello: oasi per tipo e gusto medio dei vegetariani; per il
+batterio selezionato: enzimi e gusto.</p>
+
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
@@ -876,7 +896,7 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PUSH_STRENGTH</code></td><td class=num>1</td><td>1 = gli urti separano del tutto i batteri (niente sovrapposizioni)</td></tr>
 </table>
 <h3>Genetica (MUTAZIONI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5)}</td><td></td></tr>
+<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02), &#x27;aggression&#x27;: (0.0, 1.0, 0.4), &#x27;thanatosis&#x27;: (0.0, 1.0, 0.2), &#x27;ambush&#x27;: (0.0, 1.0, 0.3), &#x27;foresight&#x27;: (0.0, 1.0, 0.3), &#x27;caste&#x27;: (0.0, 1.0, 0.5), &#x27;builder&#x27;: (0.0, 1.0, 0.2), &#x27;eyesight&#x27;: (0.0, 1.0, 0.5), &#x27;hearing&#x27;: (0.0, 1.0, 0.3), &#x27;smell&#x27;: (0.0, 1.0, 0.5), &#x27;protease&#x27;: (0.0, 1.0, 0.25), &#x27;lipase&#x27;: (0.0, 1.0, 0.1)}</td><td></td></tr>
 <tr><td><code>MUTATION_RATE</code></td><td class=num>0.15</td><td>probabilità che ciascun gene muti alla nascita</td></tr>
 <tr><td><code>MUTATION_STRENGTH</code></td><td class=num>0.08</td><td>ampiezza della mutazione (frazione dell&#x27;intervallo del gene)</td></tr>
 <tr><td><code>BRAIN_MUTATION_RATE</code></td><td class=num>0.1</td><td></td></tr>
@@ -1143,9 +1163,20 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>PLAY_RADIUS</code></td><td class=num>40</td><td>distanza massima dall&#x27;adulto parente (i vicini dopo un urto)</td></tr>
 <tr><td><code>IQ_EVERY</code></td><td class=num>500</td><td>ogni quanti tick si misura l&#x27;intelligenza della colonia</td></tr>
 </table>
+<h3>Tipi di cibo</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>FOOD_KINDS</code></td><td class=num>(&#x27;zuccheri&#x27;, &#x27;proteine&#x27;, &#x27;grassi&#x27;)</td><td></td></tr>
+<tr><td><code>FOOD_KIND_ENERGY</code></td><td class=num>(1.0, 1.6, 2.4)</td><td>energia di un&#x27;unità di cibo di quel tipo (× FOOD_TO_ENERGY)</td></tr>
+<tr><td><code>FOOD_KIND_SHARE</code></td><td class=num>(0.55, 0.3, 0.15)</td><td>frequenza dei tipi nelle oasi nuove</td></tr>
+<tr><td><code>FOOD_KIND_COLOR</code></td><td class=num>((95, 215, 90), (235, 140, 70), (240, 220, 90))</td><td>verde, arancio, giallo</td></tr>
+<tr><td><code>DIGEST_MIN</code></td><td class=num>0.1</td><td>senza enzima si digerisce comunque il 10% di proteine e grassi</td></tr>
+<tr><td><code>ENZYME_COST</code></td><td class=num>0.012</td><td>costo per tick di ogni enzima (× gene)</td></tr>
+<tr><td><code>TASTE_LEARN</code></td><td class=num>0.05</td><td>RICERCA DEL CIBO MIGLIORE: velocità con cui impara quanto rende ogni tipo</td></tr>
+<tr><td><code>TASTE_MIN</code></td><td class=num>0.2</td><td>anche il cibo meno gradito pesa almeno il 20%</td></tr>
+</table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>I carnivori mangiano i vegetariani anche in letargo, spore comprese (prima le spore erano &quot;troppo dure&quot;: i carnivori le inseguivano senza poterle mangiare).</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Tre tipi di cibo (zuccheri, proteine, grassi) con energie diverse, geni degli enzimi (proteasi, lipasi) e preferenze imparate: i batteri imparano qual è il cibo migliore per loro e lo cercano.</td></tr>
+<tr><td class=num>2026-12-21</td><td>I carnivori mangiano i vegetariani anche in letargo, spore comprese (prima le spore erano &quot;troppo dure&quot;: i carnivori le inseguivano senza poterle mangiare).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Risveglio per il cibo: un batterio in letargo che vede del cibo vicino (sotto di sé o entro la sua vista) si riprende subito con un po&#x27; di energia e va a mangiare.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Carnivori più forti: velocità all&#x27;85% (prima 75%, restano più lenti dei vegetariani), balzo sulla preda (cattura a 1.3 volte la distanza di contatto), prede fino a 1.4 volte il loro raggio (prima 1.2), 90% dell&#x27;energia della preda (prima 80%), digestione di 40 tick (prima 60).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Finestra di gioco ridimensionata e centrata (Chicco poi ha scelto il 95% della larghezza e l&#x27;80% dell&#x27;altezza dello schermo).</td></tr>

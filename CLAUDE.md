@@ -170,6 +170,12 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     (`SPORE_EDIBLE = True`, chiesto da Chicco). Prima il 40% dei bersagli dei
     carnivori era una spora che non potevano mangiare.
 
+25. Notte del 21→22/12, simulatore realistico (carta bianca di Chicco fino alle
+    9:00 Perth). Tipi di cibo: ogni oasi ha un `kind` (zuccheri/proteine/
+    grassi, `FOOD_KINDS`, griglia `World.food_kind`), energia diversa, geni
+    enzimi `protease`/`lipase` con costo, gusti imparati (`Bacterium.taste`,
+    `pref`) che pesano odore (`World.taste_at`) e piano di viaggio.
+
 ## Prossimi lavori
 
 Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.

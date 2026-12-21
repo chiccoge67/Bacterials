@@ -47,6 +47,8 @@ class Bacterium:
     role = None                    # SPECIALIZZAZIONE nel biofilm
     allies = None                  # SCAMBIO: alleati (id)
     playing = False                # GIOCO: giovane che si allena vicino a un adulto parente
+    taste = (1.0, 1.0, 1.0)        # CIBI: quanto ha imparato che rende ogni tipo di cibo
+    pref = (1.0, 1.0, 1.0)         # preferenza (taste normalizzato)
 
     def __init__(self, x, y, genome=None, energy=C.START_ENERGY,
                  radius=C.MIN_RADIUS, generation=0, heading=None):
@@ -178,6 +180,22 @@ class Bacterium:
     def is_flanker(self):
         return self.predator and self.genome["flank"] > 0.5
 
+    def digestion(self, kind):
+        """Quanto digerisce di un tipo di cibo (0..1): gli zuccheri tutti,
+        proteine e grassi secondo l'enzima."""
+        if kind == 0:
+            return 1.0
+        g = self.genome["protease" if kind == 1 else "lipase"]
+        return C.DIGEST_MIN + (1.0 - C.DIGEST_MIN) * g
+
+    def learn_taste(self, kind, value):
+        """RICERCA DEL CIBO MIGLIORE: aggiorna quanto rende quel tipo di cibo."""
+        t = list(self.taste)
+        t[kind] += C.TASTE_LEARN * (value - t[kind])
+        self.taste = tuple(t)
+        top = max(t)
+        self.pref = tuple(max(C.TASTE_MIN, v / top) for v in t)
+
     def sense_cost(self):
         """EVOLUZIONE DEI SENSI: ogni senso costa in proporzione al gene,
         e sotto SENSE_MIN il senso non c'è e non costa niente."""
@@ -187,7 +205,7 @@ class Bacterium:
                         ("smell", C.SMELL_COST)):
             if g[name] >= C.SENSE_MIN:
                 cost += k * g[name]
-        return cost
+        return cost + C.ENZYME_COST * (g["protease"] + g["lipase"])
 
     def lead(self, t, own_speed):
         """MODELLO DEGLI ALTRI: dove sarà `t` quando lo raggiungo? Mira davanti
@@ -215,7 +233,12 @@ class Bacterium:
         r = self.genome["sense_radius"]
         g = self.genome
         # per un predatore il "cibo" sono le prede
-        smell = world.prey_at if self.predator else world.food_at
+        if self.predator:
+            smell = world.prey_at
+        else:
+            # i vegetariani "sentono" il cibo pesato da quanto lo gradiscono
+            def smell(x, y, _w=world, _b=self):
+                return _w.taste_at(_b, x, y)
         here = smell(self.x, self.y)
         # MEMORIA: il cibo è aumentato o diminuito rispetto al tick prima?
         trend = max(-1.0, min(1.0, (here - self.food_prev) * C.FOOD_TREND_SCALE))
@@ -549,9 +572,14 @@ class Bacterium:
         if self.yield_t:
             factor = 0.0                      # ha ceduto il posto: non mangia
         eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius * factor) if factor else 0.0
+        gain = 0.0
         if eaten > 0:
             world.env.add_waste(self.x, self.y, eaten)    # mangiare produce rifiuti
-        gain = eaten * C.FOOD_TO_ENERGY * g["efficiency"]
+            # TIPI DI CIBO: ogni tipo rende diversamente, secondo gli enzimi
+            kind = world.kind_at(self.x, self.y)
+            value = C.FOOD_KIND_ENERGY[kind] * self.digestion(kind)
+            gain = eaten * C.FOOD_TO_ENERGY * g["efficiency"] * value
+            self.learn_taste(kind, value)
         self.energy += gain
         if not self.predator:
             world.iq_food += gain             # per l'indice di intelligenza
@@ -762,6 +790,7 @@ class Bacterium:
             d.trap = self.trap
             d.team = self.team
             d.cells = self.cells                  # la memoria lunga passa alle figlie
+            d.taste, d.pref = self.taste, self.pref   # i gusti imparati passano alle figlie
             daughters.append(d)
         self.alive = False
         self.cause = "divisione"

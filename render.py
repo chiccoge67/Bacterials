@@ -133,7 +133,8 @@ class Renderer:
             ys = (np.arange(r.h) * gh // r.h)
             f = np.clip(world.food[np.ix_(xs, ys)] / C.FOOD_MAX, 0, 1)[..., None]
             base = np.array((10, 12, 18), dtype=np.float32)
-            rich = np.array((25, 75, 32), dtype=np.float32)
+            kinds = np.asarray(C.FOOD_KIND_COLOR, np.float32) * 0.4
+            rich = kinds[world.food_kind[np.ix_(xs, ys)]]
             self._mini_food = pygame.surfarray.make_surface((base + (rich - base) * f).astype(np.uint8))
             self._mini_tick = world.tick
         scr = self.screen
@@ -180,20 +181,23 @@ class Renderer:
             f = np.clip(world.food[i0:i1, j0:j1] / C.FOOD_MAX, 0, 1)
             gw, gh = f.shape
             base = np.array(BG, dtype=np.float32)
-            halo = np.array((22, 60, 30), dtype=np.float32)
-            grain = np.array((95, 215, 90), dtype=np.float32)
+            # TIPI DI CIBO: ogni cella ha il colore del suo tipo
+            kinds = np.asarray(C.FOOD_KIND_COLOR, dtype=np.float32)
+            grain = kinds[world.food_kind[i0:i1, j0:j1]]          # (gw, gh, 3)
             if m >= 4:
                 # zoom vicino: granuli
                 dots = self._dots_for(m)
                 lvl = (f * (self._levels - 1) + 0.5).astype(np.int32)
                 mask = dots[lvl].transpose(0, 2, 1, 3).reshape(gw * m, gh * m)
                 glow = np.repeat(np.repeat(f, m, 0), m, 1)
+                g_big = np.repeat(np.repeat(grain, m, 0), m, 1)
+                halo = base + (g_big * 0.27 - base) * 0.9
                 rgb = base + (halo - base) * glow[..., None]
-                rgb += (grain - rgb) * (mask * (0.35 + 0.65 * glow))[..., None]
+                rgb += (g_big - rgb) * (mask * (0.35 + 0.65 * glow))[..., None]
                 surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
             else:
                 # zoom lontano: un colore per cella, poi ingrandito
-                rgb = base + ((grain * 0.75) - base) * f[..., None]
+                rgb = base + ((grain * 0.75) - base) * f[..., None]   # (gw, gh, 3)
                 surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
                 surf = pygame.transform.scale(surf, (max(1, int(gw * n * z)), max(1, int(gh * n * z))))
             self._food_surf, self._food_key = surf, key
@@ -859,6 +863,9 @@ class Renderer:
                        x, y, CARN_COLOR)
         y = self._text(f"Nascite {s['nascite']}  gen max {s.get('gen_max', 0)}"
                        f"  E media {s.get('energia_media', 0):.0f}", x, y)
+        ot, gu = s["oasi_tipo"], s["gusto"]
+        y = self._text(f"Oasi Z{ot[0]} P{ot[1]} G{ot[2]}"
+                       f"  gusto {gu[0]:.1f}/{gu[1]:.1f}/{gu[2]:.1f}", x, y, (240, 200, 120))
         y = self._text(f"Acqua: assetati {s['assetati']}  letargo {s['letargo']}", x, y, POND_EDGE)
         y = self._text(f"Biofilm {s['biofilm']}  quorum {s['quorum']}  spore {s['spore']}", x, y, (150, 200, 140))
         y = self._text(f"Fagi: infetti {s['infetti']}  geni scambiati {s['geni_scambiati']}", x, y, INFECT_COLOR)
@@ -896,6 +903,8 @@ class Renderer:
                            f" eff {g['efficiency']:.2f}", x, y)
             tags = [t for t, on in (("biofilm", b.biofilm), ("quorum", b.quorum),
                                     (f"infetto {b.infected}", b.infected)) if on]
+            y = self._text(f" enzimi {g['protease']:.2f}/{g['lipase']:.2f}"
+                           f" gusto {b.pref[0]:.1f}/{b.pref[1]:.1f}/{b.pref[2]:.1f}", x, y, (240, 200, 120))
             y = self._text(f" S{b.species} tox {g['toxin']:.2f} res {g['resistance']:.2f}"
                            f" T {g['temp_opt']:.1f} pH {g['ph_opt']:.1f}", x, y)
             br = g.brain

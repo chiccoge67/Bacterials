@@ -19,6 +19,8 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Tre tipi di cibo (zuccheri, proteine, grassi) con energie diverse, geni degli enzimi (proteasi, "
+                   "lipasi) e preferenze imparate: i batteri imparano qual è il cibo migliore per loro e lo cercano."),
     ("2026-12-21", "I carnivori mangiano i vegetariani anche in letargo, spore comprese (prima le spore erano "
                    "\"troppo dure\": i carnivori le inseguivano senza poterle mangiare)."),
     ("2026-12-21", "Risveglio per il cibo: un batterio in letargo che vede del cibo vicino (sotto di sé o entro la "
@@ -251,7 +253,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -881,6 +883,24 @@ ai genitori. Da solo torna a comportarsi con prudenza.</p>
 <p>La prima misura (con un po' di caccia) vale 100; il <b>QI della colonia</b> è la media delle quattro prove rispetto a
 quella prima misura (ognuna al massimo ×3). Sopra 100 la colonia è diventata più "furba". È nel pannello e nella finestra
 dei grafici (<kbd>H</kbd>).</p>
+
+<h2 id="reale">Simulatore realistico (lavoro della notte del 21/12)</h2>
+<p>Chicco ha chiesto di trasformare BACTERIALS in un simulatore di batteri iper realistico: tipi di cibo diversi,
+colonie concorrenti e alleate, incroci, fiumi, predatori esterni, una dashboard e parametri modificabili mentre la
+simulazione gira. Ogni parte è qui sotto.</p>
+<h3>Tipi di cibo e ricerca del cibo migliore</h3>
+<p>Ogni oasi produce un solo tipo di nutriente (il colore dell'oasi lo dice):</p>
+<ul><li><b>zuccheri</b> (verde): {fmt(round(C.FOOD_KIND_SHARE[0]*100))}% delle oasi, energia ×{fmt(C.FOOD_KIND_ENERGY[0])}, li digeriscono tutti;</li>
+<li><b>proteine</b> (arancio): {fmt(round(C.FOOD_KIND_SHARE[1]*100))}% delle oasi, energia ×{fmt(C.FOOD_KIND_ENERGY[1])}, servono le <i>proteasi</i>;</li>
+<li><b>grassi</b> (giallo): {fmt(round(C.FOOD_KIND_SHARE[2]*100))}% delle oasi, energia ×{fmt(C.FOOD_KIND_ENERGY[2])}, servono le <i>lipasi</i>.</li></ul>
+<p>Due geni nuovi, <i>proteasi</i> e <i>lipasi</i>, sono gli enzimi: un batterio digerisce proteine o grassi in proporzione
+al gene (almeno il {fmt(round(C.DIGEST_MIN*100))}%), ma ogni enzima costa {fmt(C.ENZYME_COST)} di energia per tick per unità di gene,
+come nei batteri veri che producono enzimi solo se conviene. La prima oasi è sempre di zuccheri.</p>
+<p><b>Intelligenza nella ricerca del cibo</b>: ogni volta che mangia il batterio impara quanto rende davvero quel tipo
+di cibo per lui (velocità {fmt(C.TASTE_LEARN)}) e ne ricava una <b>preferenza</b> (almeno {fmt(C.TASTE_MIN)}). La preferenza
+pesa l'odore che segue nel deserto (chemiotassi verso il cibo che rende di più) e la scelta dell'oasi nel piano di
+viaggio. I gusti imparati passano alle figlie. Nel pannello: oasi per tipo e gusto medio dei vegetariani; per il
+batterio selezionato: enzimi e gusto.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
