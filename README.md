@@ -27,7 +27,8 @@ python main.py
 | F | mostra / nasconde i nutrienti |
 | S | mostra i raggi di percezione |
 | R | ricomincia |
-| ESC / Q | esci |
+| Rotellina, E / Q | zoom avanti / indietro |
+| ESC | esci |
 
 Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la vista) e la minimappa in basso a destra mostra tutto il campo.
 

@@ -19,6 +19,9 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Zoom avanti/indietro (rotellina centrata sul mouse, tasti E/Q) con disegno contestuale: da "
+                   "vicino forma, flagello e nucleoide, da lontano solo punti colorati. Urti veri: i batteri non si "
+                   "sovrappongono più e dopo un urto girano in una direzione casuale. ESC per uscire (Q ora è zoom)."),
     ("2026-12-21", "Oasi e deserti: il cibo esiste solo in oasi sparse. Il cibo mangiato non ricresce sul posto ma "
                    "nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area "
                    "diversa. I batteri nel deserto seguono il profumo delle oasi. Tolte la ricrescita logistica "
@@ -174,13 +177,15 @@ python main.py</div>
 <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Velocità di movimento di tutti i batteri (da x0.1 a x3.0, passi di 0.1). Attenzione: nuotare più veloce costa più energia</td></tr>
 <tr><td><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>Z</kbd></td><td>Sposta la vista: A sinistra, D destra, W su, Z giù (tieni premuto; con <kbd>MAIUSC</kbd> 4 volte più veloce)</td></tr>
 <tr><td><kbd>C</kbd></td><td>Centra la vista sul batterio selezionato</td></tr>
+<tr><td>Rotellina del mouse</td><td>Zoom avanti/indietro sul punto sotto il mouse</td></tr>
+<tr><td><kbd>E</kbd> / <kbd>Q</kbd></td><td>Zoom avanti / indietro sul centro della vista</td></tr>
 <tr><td>Click sulla minimappa</td><td>Centra la vista sul punto cliccato (tenendo premuto la vista segue il mouse)</td></tr>
 <tr><td>Click sinistro</td><td>Su un batterio: lo seleziona e ne mostra i dati. Altrove: aggiunge cibo</td></tr>
 <tr><td>Click destro</td><td>Aggiunge un nuovo batterio con genoma iniziale</td></tr>
 <tr><td><kbd>F</kbd></td><td>Mostra / nasconde i nutrienti</td></tr>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
-<tr><td><kbd>ESC</kbd> / <kbd>Q</kbd></td><td>Esci</td></tr></table>
+<tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
 <h2 id="campo">Campo, vista e minimappa</h2>
 <p>Il campo di gioco è <b>{C.WORLD_W}×{C.WORLD_H}</b> pixel virtuali. Sullo schermo se ne vede una porzione di
@@ -188,6 +193,12 @@ python main.py</div>
 <ul><li>Sposta la vista con <kbd>A</kbd> (sinistra), <kbd>D</kbd> (destra), <kbd>W</kbd> (su) e <kbd>Z</kbd> (giù):
 {C.PAN_SPEED} pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
 <li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
+<li><b>Zoom</b>: la rotellina ingrandisce o rimpicciolisce tenendo fermo il punto sotto il mouse; <kbd>E</kbd> e
+<kbd>Q</kbd> fanno lo stesso sul centro della vista. Lo zoom va da ×{fmt(C.ZOOM_MIN)} (tutto il campo) a ×{fmt(C.ZOOM_MAX)},
+con passi di ×{fmt(C.ZOOM_STEP)}. Il valore è scritto nel pannello e il rettangolo della minimappa si allarga o si stringe.</li>
+<li><b>Disegno contestuale</b>: da vicino ogni batterio ha forma a bastoncello, flagello, nucleoide e scia di
+scatto; da più lontano restano solo forma e bordo; da molto lontano diventa un punto colorato (i carnivori un po'
+più grandi). Il cibo da vicino è fatto di granuli, da lontano diventa una macchia verde continua.</li>
 <li>La <b>minimappa</b> ({C.MINIMAP_W}×{C.MINIMAP_H}, in basso a destra) mostra tutto il campo: il cibo in verde,
 le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
 Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
@@ -378,7 +389,11 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
-<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a>.</li><li><b>Urti</b>: due batteri non possono sovrapporsi; se succede si spingono via (forza {fmt(C.PUSH_STRENGTH)}).</li>
+<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a>.</li>
+<li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
+{fmt(C.BODY_SCALE)} volte il suo raggio (è un bastoncello). Quando due batteri si toccano vengono separati del tutto,
+si fermano e ognuno gira in una <b>direzione casuale</b> che lo allontana dall'altro (entro ±90° dalla direzione opposta
+all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la inghiotte.</li>
 <li><b>Affollamento</b>: ogni batterio conta i vicini entro 30 pixel e lo sente come ingresso del cervello.</li>
 <li><b>Competizione</b>: indiretta, perché tutti mangiano dallo stesso terreno.</li></ul>
 

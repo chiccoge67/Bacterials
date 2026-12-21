@@ -242,15 +242,27 @@ class World:
                         a.target, a.target_d2 = b, d2   # preda più vicina
                     if a.predator and b.predator and d2 < C.PACK_RADIUS ** 2:
                         a.pack += 1
-                    min_d = a.radius + b.radius
+                    # raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
+                    min_d = (a.radius + b.radius) * C.BODY_SCALE
                     if d2 < min_d * min_d and a.can_eat(b):
                         self._meal(a, a.devour(b))   # PREDAZIONE
                         continue
-                    if d2 < min_d * min_d and d2 > 1e-6 and b.alive:
-                        d = math.sqrt(d2)
-                        push = (min_d - d) / d * C.PUSH_STRENGTH * 0.5
+                    if d2 < min_d * min_d and b.alive:
+                        # URTO: niente sovrapposizioni. Ognuno si sposta di metà
+                        # della sovrapposizione (l'altro fa lo stesso dal suo lato)
+                        # e gira in una direzione casuale, lontano dall'altro.
+                        if d2 < 1e-6:
+                            ang = random.uniform(0, 2 * math.pi)
+                            dx, dy, d = math.cos(ang), math.sin(ang), 1.0
+                            push = min_d * 0.5
+                        else:
+                            d = math.sqrt(d2)
+                            push = (min_d - d) / d * C.PUSH_STRENGTH * 0.5
                         a.x -= dx * push
                         a.y -= dy * push
+                        away = math.atan2(-dy, -dx)
+                        a.heading = away + random.uniform(-math.pi / 2, math.pi / 2)
+                        a.vx = a.vy = 0.0
 
     # --- intelligenza dei carnivori -----------------------------------------
     def _carnivore_radio(self):
@@ -341,8 +353,8 @@ class World:
         if len(self.bacteria) < C.MAX_BACTERIA:
             self.bacteria.append(Bacterium(x, y))
 
-    def bacterium_at(self, x, y):
-        best, best_d = None, 12.0 ** 2
+    def bacterium_at(self, x, y, tolerance=12.0):
+        best, best_d = None, tolerance ** 2
         for b in self.bacteria:
             d = (b.x - x) ** 2 + (b.y - y) ** 2
             if d < max(best_d, b.radius ** 2):

@@ -15,6 +15,9 @@ VIEW_W = 1000             # larghezza della vista (finestra sul campo)
 VIEW_H = 720              # altezza della vista
 PANEL_W = 300             # pannello laterale con le statistiche
 PAN_SPEED = 18            # pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC
+ZOOM_MIN = 0.033          # zoom minimo (vedi tutto il campo)
+ZOOM_MAX = 4.0            # zoom massimo (ingrandimento x4)
+ZOOM_STEP = 1.15          # fattore per ogni scatto della rotellina o pressione di E/Q
 MINIMAP_W = 300           # larghezza della minimappa (in basso a destra della vista)
 MINIMAP_H = 200           # altezza della minimappa
 FPS = 60                  # fotogrammi al secondo della finestra
@@ -80,7 +83,8 @@ CORPSE_TICKS = 90         # per quanti tick resta visibile il cadavere (solo gra
 MAX_TURN = 0.25           # rotazione massima per tick (radianti)
 MOVE_SCALE = 1.0          # moltiplicatore globale della velocità (frecce SU/GIÙ)
 FRICTION = 0.85           # attrito del mezzo (velocità mantenuta per tick)
-PUSH_STRENGTH = 0.5       # quanto i batteri si spingono quando si sovrappongono
+BODY_SCALE = 1.5          # ingombro di un batterio negli urti = 1.5 × raggio (è un bastoncello)
+PUSH_STRENGTH = 1.0       # 1 = gli urti separano del tutto i batteri (niente sovrapposizioni)
 
 # --- Genetica (MUTAZIONI) -----------------------------------------------------
 # Ogni gene ha (min, max, valore iniziale medio). Alla nascita il figlio copia i

@@ -28,8 +28,12 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_ESCAPE, pygame.K_q):
+                if event.key == pygame.K_ESCAPE:
                     running = False
+                elif event.key == pygame.K_e:                 # zoom avanti
+                    renderer.zoom_at(C.ZOOM_STEP)
+                elif event.key == pygame.K_q:                 # zoom indietro
+                    renderer.zoom_at(1 / C.ZOOM_STEP)
                 elif event.key == pygame.K_SPACE:
                     paused = not paused
                 elif event.key == pygame.K_n:
@@ -52,7 +56,16 @@ def main():
                     renderer.show_food = not renderer.show_food
                 elif event.key == pygame.K_s:
                     renderer.show_senses = not renderer.show_senses
+            elif event.type == pygame.MOUSEWHEEL:
+                # rotellina: zoom centrato sul punto sotto il mouse
+                sx, sy = pygame.mouse.get_pos()
+                if sx < C.VIEW_W and not renderer.minimap_rect.collidepoint(sx, sy):
+                    renderer.zoom_at(C.ZOOM_STEP ** event.y, sx, sy)
+                else:
+                    renderer.zoom_at(C.ZOOM_STEP ** event.y)
             elif event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button in (4, 5):
+                    continue   # rotellina su sistemi vecchi: gestita da MOUSEWHEEL
                 sx, sy = event.pos
                 if sx >= C.VIEW_W:
                     continue
@@ -63,7 +76,7 @@ def main():
                     continue
                 mx, my = renderer.screen_to_world(sx, sy)
                 if event.button == 1:
-                    hit = world.bacterium_at(mx, my)
+                    hit = world.bacterium_at(mx, my, tolerance=12 / renderer.zoom)
                     if hit is not None:
                         selected = hit
                     else:

@@ -42,13 +42,15 @@ python main.py</div>
 <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Velocità di movimento di tutti i batteri (da x0.1 a x3.0, passi di 0.1). Attenzione: nuotare più veloce costa più energia</td></tr>
 <tr><td><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>Z</kbd></td><td>Sposta la vista: A sinistra, D destra, W su, Z giù (tieni premuto; con <kbd>MAIUSC</kbd> 4 volte più veloce)</td></tr>
 <tr><td><kbd>C</kbd></td><td>Centra la vista sul batterio selezionato</td></tr>
+<tr><td>Rotellina del mouse</td><td>Zoom avanti/indietro sul punto sotto il mouse</td></tr>
+<tr><td><kbd>E</kbd> / <kbd>Q</kbd></td><td>Zoom avanti / indietro sul centro della vista</td></tr>
 <tr><td>Click sulla minimappa</td><td>Centra la vista sul punto cliccato (tenendo premuto la vista segue il mouse)</td></tr>
 <tr><td>Click sinistro</td><td>Su un batterio: lo seleziona e ne mostra i dati. Altrove: aggiunge cibo</td></tr>
 <tr><td>Click destro</td><td>Aggiunge un nuovo batterio con genoma iniziale</td></tr>
 <tr><td><kbd>F</kbd></td><td>Mostra / nasconde i nutrienti</td></tr>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
-<tr><td><kbd>ESC</kbd> / <kbd>Q</kbd></td><td>Esci</td></tr></table>
+<tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
 <h2 id="campo">Campo, vista e minimappa</h2>
 <p>Il campo di gioco è <b>30000×20000</b> pixel virtuali. Sullo schermo se ne vede una porzione di
@@ -56,6 +58,12 @@ python main.py</div>
 <ul><li>Sposta la vista con <kbd>A</kbd> (sinistra), <kbd>D</kbd> (destra), <kbd>W</kbd> (su) e <kbd>Z</kbd> (giù):
 18 pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
 <li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
+<li><b>Zoom</b>: la rotellina ingrandisce o rimpicciolisce tenendo fermo il punto sotto il mouse; <kbd>E</kbd> e
+<kbd>Q</kbd> fanno lo stesso sul centro della vista. Lo zoom va da ×0.033 (tutto il campo) a ×4,
+con passi di ×1.15. Il valore è scritto nel pannello e il rettangolo della minimappa si allarga o si stringe.</li>
+<li><b>Disegno contestuale</b>: da vicino ogni batterio ha forma a bastoncello, flagello, nucleoide e scia di
+scatto; da più lontano restano solo forma e bordo; da molto lontano diventa un punto colorato (i carnivori un po'
+più grandi). Il cibo da vicino è fatto di granuli, da lontano diventa una macchia verde continua.</li>
 <li>La <b>minimappa</b> (300×200, in basso a destra) mostra tutto il campo: il cibo in verde,
 le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
 Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
@@ -264,7 +272,11 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
-<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a>.</li><li><b>Urti</b>: due batteri non possono sovrapporsi; se succede si spingono via (forza 0.5).</li>
+<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a>.</li>
+<li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
+1.5 volte il suo raggio (è un bastoncello). Quando due batteri si toccano vengono separati del tutto,
+si fermano e ognuno gira in una <b>direzione casuale</b> che lo allontana dall'altro (entro ±90° dalla direzione opposta
+all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la inghiotte.</li>
 <li><b>Affollamento</b>: ogni batterio conta i vicini entro 30 pixel e lo sente come ingresso del cervello.</li>
 <li><b>Competizione</b>: indiretta, perché tutti mangiano dallo stesso terreno.</li></ul>
 
@@ -286,6 +298,9 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 <tr><td><code>VIEW_H</code></td><td class=num>720</td><td>altezza della vista</td></tr>
 <tr><td><code>PANEL_W</code></td><td class=num>300</td><td>pannello laterale con le statistiche</td></tr>
 <tr><td><code>PAN_SPEED</code></td><td class=num>18</td><td>pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC</td></tr>
+<tr><td><code>ZOOM_MIN</code></td><td class=num>0.033</td><td>zoom minimo (vedi tutto il campo)</td></tr>
+<tr><td><code>ZOOM_MAX</code></td><td class=num>4</td><td>zoom massimo (ingrandimento x4)</td></tr>
+<tr><td><code>ZOOM_STEP</code></td><td class=num>1.15</td><td>fattore per ogni scatto della rotellina o pressione di E/Q</td></tr>
 <tr><td><code>MINIMAP_W</code></td><td class=num>300</td><td>larghezza della minimappa (in basso a destra della vista)</td></tr>
 <tr><td><code>MINIMAP_H</code></td><td class=num>200</td><td>altezza della minimappa</td></tr>
 <tr><td><code>FPS</code></td><td class=num>60</td><td>fotogrammi al secondo della finestra</td></tr>
@@ -347,7 +362,8 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 <tr><td><code>MAX_TURN</code></td><td class=num>0.25</td><td>rotazione massima per tick (radianti)</td></tr>
 <tr><td><code>MOVE_SCALE</code></td><td class=num>1</td><td>moltiplicatore globale della velocità (frecce SU/GIÙ)</td></tr>
 <tr><td><code>FRICTION</code></td><td class=num>0.85</td><td>attrito del mezzo (velocità mantenuta per tick)</td></tr>
-<tr><td><code>PUSH_STRENGTH</code></td><td class=num>0.5</td><td>quanto i batteri si spingono quando si sovrappongono</td></tr>
+<tr><td><code>BODY_SCALE</code></td><td class=num>1.5</td><td>ingombro di un batterio negli urti = 1.5 × raggio (è un bastoncello)</td></tr>
+<tr><td><code>PUSH_STRENGTH</code></td><td class=num>1</td><td>1 = gli urti separano del tutto i batteri (niente sovrapposizioni)</td></tr>
 </table>
 <h3>Genetica (MUTAZIONI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;hue&#x27;: (0.0, 1.0, 0.55)}</td><td></td></tr>
@@ -386,7 +402,8 @@ nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) ch
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Oasi e deserti: il cibo esiste solo in oasi sparse. Il cibo mangiato non ricresce sul posto ma nell&#x27;oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un&#x27;area diversa. I batteri nel deserto seguono il profumo delle oasi. Tolte la ricrescita logistica e la diffusione del cibo.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Zoom avanti/indietro (rotellina centrata sul mouse, tasti E/Q) con disegno contestuale: da vicino forma, flagello e nucleoide, da lontano solo punti colorati. Urti veri: i batteri non si sovrappongono più e dopo un urto girano in una direzione casuale. ESC per uscire (Q ora è zoom).</td></tr>
+<tr><td class=num>2026-12-21</td><td>Oasi e deserti: il cibo esiste solo in oasi sparse. Il cibo mangiato non ricresce sul posto ma nell&#x27;oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un&#x27;area diversa. I batteri nel deserto seguono il profumo delle oasi. Tolte la ricrescita logistica e la diffusione del cibo.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Campo di gioco virtuale di 30000×20000 pixel con vista scorrevole (A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di tutti i batteri vengono calcolati insieme per andare più veloci.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Più intelligenza nel movimento: il consumo dipende dalla velocità (costo ∝ velocità²), nuova uscita del cervello &quot;scatto&quot; per fuggire più veloci, i batteri rallentano con poca energia e si fermano; da fermi il metabolismo cala e recuperano energia. Istinto di fuga dai carnivori. I carnivori, più lenti, hanno un metabolismo più lento (70%).</td></tr>
 <tr><td class=num>2026-12-21</td><td>I carnivori vivono 3 volte più a lungo dei vegetariani. La ricrescita del cibo è dimezzata (e anche il seme spontaneo), quindi la colonia è più piccola e la carestia più frequente.</td></tr>

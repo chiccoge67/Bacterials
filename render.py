@@ -34,32 +34,51 @@ class Renderer:
         self._food_key = None
         self._mini_tick = 0
         self.cam_x = self.cam_y = 0.0
+        self.zoom = 1.0
+        self._dot_cache = {}
         self.center_on(C.WORLD_W / 2, C.WORLD_H / 2)
-        # "granuli" di cibo: per ogni livello di nutriente una macchia di cella
-        n = C.FOOD_CELL
-        yy, xx = np.mgrid[:n, :n]
-        d = np.sqrt((xx - (n - 1) / 2) ** 2 + (yy - (n - 1) / 2) ** 2)
-        self._levels = 12
-        self._dots = np.stack([(d <= (n / 2) * np.sqrt(k / (self._levels - 1))).astype(np.float32)
-                               for k in range(self._levels)])
+        self._levels = 12   # livelli di grandezza dei granuli di cibo
 
-    # --- vista (camera) -----------------------------------------------------
+    # --- vista (camera) e zoom ----------------------------------------------
+    # cam_x, cam_y = angolo in alto a sinistra della vista, in coordinate del
+    # campo; zoom = pixel dello schermo per pixel del campo (1 = dimensione reale).
+    @property
+    def view_w(self):
+        return C.VIEW_W / self.zoom      # larghezza della vista nel campo
+
+    @property
+    def view_h(self):
+        return C.VIEW_H / self.zoom
+
     def center_on(self, x, y):
-        self.cam_x = x - C.VIEW_W / 2
-        self.cam_y = y - C.VIEW_H / 2
+        self.cam_x = x - self.view_w / 2
+        self.cam_y = y - self.view_h / 2
         self._clamp()
 
     def pan(self, dx, dy):
-        self.cam_x += dx
-        self.cam_y += dy
+        """Sposta la vista di dx, dy pixel DELLO SCHERMO."""
+        self.cam_x += dx / self.zoom
+        self.cam_y += dy / self.zoom
+        self._clamp()
+
+    def zoom_at(self, factor, sx=None, sy=None):
+        """Zoom tenendo fermo il punto dello schermo (sx, sy) (default: centro)."""
+        if sx is None:
+            sx, sy = C.VIEW_W / 2, C.VIEW_H / 2
+        wx, wy = self.screen_to_world(sx, sy)
+        self.zoom = max(C.ZOOM_MIN, min(C.ZOOM_MAX, self.zoom * factor))
+        self.cam_x = wx - sx / self.zoom
+        self.cam_y = wy - sy / self.zoom
         self._clamp()
 
     def _clamp(self):
-        self.cam_x = max(0.0, min(self.cam_x, C.WORLD_W - C.VIEW_W))
-        self.cam_y = max(0.0, min(self.cam_y, C.WORLD_H - C.VIEW_H))
+        for attr, size, world in (("cam_x", self.view_w, C.WORLD_W), ("cam_y", self.view_h, C.WORLD_H)):
+            v = getattr(self, attr)
+            v = (world - size) / 2 if size >= world else max(0.0, min(v, world - size))
+            setattr(self, attr, v)
 
     def screen_to_world(self, sx, sy):
-        return sx + self.cam_x, sy + self.cam_y
+        return self.cam_x + sx / self.zoom, self.cam_y + sy / self.zoom
 
     # --- minimappa ------------------------------------------------------------
     @property
@@ -91,7 +110,7 @@ class Renderer:
             scr.fill(col, (r.x + int(b.x * sx), r.y + int(b.y * sy), 2, 2))
         # la vista attuale
         vr = pygame.Rect(r.x + int(self.cam_x * sx), r.y + int(self.cam_y * sy),
-                         max(2, int(C.VIEW_W * sx)), max(2, int(C.VIEW_H * sy)))
+                         max(2, int(self.view_w * sx)), max(2, int(self.view_h * sy)))
         pygame.draw.rect(scr, (255, 255, 255), vr, 1)
         pygame.draw.rect(scr, (90, 96, 120), r, 1)
 
@@ -103,33 +122,52 @@ class Renderer:
             return
         # CIBO: ogni cella mostra un granulo verde, tanto più grande e
         # luminoso quanto più nutriente contiene, su un alone verde scuro.
-        # Si disegnano solo le celle visibili nella vista.
+        # Si disegnano solo le celle visibili, alla scala dello zoom.
         n = C.FOOD_CELL
-        i0, j0 = int(self.cam_x // n), int(self.cam_y // n)
-        i1 = min(world.gw, int((self.cam_x + C.VIEW_W) // n) + 1)
-        j1 = min(world.gh, int((self.cam_y + C.VIEW_H) // n) + 1)
-        key = (i0, j0, world.tick // C.FOOD_UPDATE_EVERY, id(world.food))
-        if key == self._food_key and not world.food_dirty:
-            self.screen.set_clip(view)
-            self.screen.blit(self._food_surf, (i0 * n - self.cam_x, j0 * n - self.cam_y))
-            self.screen.set_clip(None)
-            return
-        f = np.clip(world.food[i0:i1, j0:j1] / C.FOOD_MAX, 0, 1)
-        gw, gh = f.shape
-        lvl = (f * (self._levels - 1) + 0.5).astype(np.int32)
-        mask = self._dots[lvl].transpose(0, 2, 1, 3).reshape(gw * n, gh * n)
-        glow = np.repeat(np.repeat(f, n, 0), n, 1)
-        base = np.array(BG, dtype=np.float32)
-        halo = np.array((22, 60, 30), dtype=np.float32)
-        grain = np.array((95, 215, 90), dtype=np.float32)
-        rgb = base + (halo - base) * glow[..., None]
-        rgb += (grain - rgb) * (mask * (0.35 + 0.65 * glow))[..., None]
-        surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
-        self._food_surf, self._food_key = surf, key
-        world.food_dirty = False
+        z = self.zoom
+        i0, j0 = max(0, int(self.cam_x // n)), max(0, int(self.cam_y // n))
+        i1 = min(world.gw, int((self.cam_x + self.view_w) // n) + 1)
+        j1 = min(world.gh, int((self.cam_y + self.view_h) // n) + 1)
+        m = max(1, int(round(n * z)))          # lato di una cella sullo schermo
+        ox = int(round((i0 * n - self.cam_x) * z))
+        oy = int(round((j0 * n - self.cam_y) * z))
+        key = (i0, j0, m, world.tick // C.FOOD_UPDATE_EVERY, id(world.food))
+        if key != self._food_key or world.food_dirty:
+            f = np.clip(world.food[i0:i1, j0:j1] / C.FOOD_MAX, 0, 1)
+            gw, gh = f.shape
+            base = np.array(BG, dtype=np.float32)
+            halo = np.array((22, 60, 30), dtype=np.float32)
+            grain = np.array((95, 215, 90), dtype=np.float32)
+            if m >= 4:
+                # zoom vicino: granuli
+                dots = self._dots_for(m)
+                lvl = (f * (self._levels - 1) + 0.5).astype(np.int32)
+                mask = dots[lvl].transpose(0, 2, 1, 3).reshape(gw * m, gh * m)
+                glow = np.repeat(np.repeat(f, m, 0), m, 1)
+                rgb = base + (halo - base) * glow[..., None]
+                rgb += (grain - rgb) * (mask * (0.35 + 0.65 * glow))[..., None]
+                surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
+            else:
+                # zoom lontano: un colore per cella, poi ingrandito
+                rgb = base + ((grain * 0.75) - base) * f[..., None]
+                surf = pygame.surfarray.make_surface(rgb.astype(np.uint8))
+                surf = pygame.transform.scale(surf, (max(1, int(gw * n * z)), max(1, int(gh * n * z))))
+            self._food_surf, self._food_key = surf, key
+            world.food_dirty = False
+        self.screen.fill(BG, view)
         self.screen.set_clip(view)
-        self.screen.blit(surf, (i0 * n - self.cam_x, j0 * n - self.cam_y))
+        self.screen.blit(self._food_surf, (ox, oy))
         self.screen.set_clip(None)
+
+    def _dots_for(self, m):
+        dots = self._dot_cache.get(m)
+        if dots is None:
+            yy, xx = np.mgrid[:m, :m]
+            d = np.sqrt((xx - (m - 1) / 2) ** 2 + (yy - (m - 1) / 2) ** 2)
+            dots = np.stack([(d <= (m / 2) * np.sqrt(k / (self._levels - 1))).astype(np.float32)
+                             for k in range(self._levels)])
+            self._dot_cache[m] = dots
+        return dots
 
     # --- batteri ------------------------------------------------------------
     def _color(self, hue, energy_frac, carnivore=False):
@@ -158,62 +196,77 @@ class Renderer:
         return pts
 
     def draw_bacteria(self, world, selected):
+        """Disegno "contestuale": da vicino forma, flagello e nucleoide; da
+        lontano solo un punto colorato."""
         scr = self.screen
         scr.set_clip((0, 0, C.VIEW_W, C.VIEW_H))
-        cx, cy = self.cam_x, self.cam_y
-        m = 120  # margine: disegna anche ciò che sta appena fuori dalla vista
-        x0, y0, x1, y1 = cx - m, cy - m, cx + C.VIEW_W + m, cy + C.VIEW_H + m
+        cx, cy, z = self.cam_x, self.cam_y, self.zoom
+        m = 120 / z  # margine: disegna anche ciò che sta appena fuori dalla vista
+        x0, y0 = cx - m, cy - m
+        x1, y1 = cx + self.view_w + m, cy + self.view_h + m
 
         def visible(x, y):
             return x0 < x < x1 and y0 < y < y1
 
-        for (x, y, r, t) in world.corpses:
-            if not visible(x, y):
-                continue
-            a = t / C.CORPSE_TICKS
-            col = (int(60 + 40 * a), int(55 + 30 * a), int(50 + 25 * a))
-            pygame.draw.circle(scr, col, (int(x - cx), int(y - cy)), max(1, int(r * 0.8)), 1)
+        def S(x, y):
+            return (x - cx) * z, (y - cy) * z
+
+        if z >= 0.3:
+            for (x, y, r, t) in world.corpses:
+                if not visible(x, y):
+                    continue
+                a = t / C.CORPSE_TICKS
+                col = (int(60 + 40 * a), int(55 + 30 * a), int(50 + 25 * a))
+                px, py = S(x, y)
+                pygame.draw.circle(scr, col, (int(px), int(py)), max(1, int(r * 0.8 * z)), 1)
 
         # collegamenti radio tra carnivori (chi ha ricevuto una segnalazione)
         for c in world.carnivores:
             if (c.alive and c.informer is not None and c.informer.alive
                     and (visible(c.x, c.y) or visible(c.informer.x, c.informer.y))):
-                pygame.draw.line(scr, (120, 40, 40), (c.x - cx, c.y - cy),
-                                 (c.informer.x - cx, c.informer.y - cy), 1)
+                pygame.draw.line(scr, (120, 40, 40), S(c.x, c.y), S(c.informer.x, c.informer.y), 1)
 
         for b in world.bacteria:
             if not visible(b.x, b.y):
                 continue
-            px, py = b.x - cx, b.y - cy
+            px, py = S(b.x, b.y)
+            r = b.radius * z
             ef = max(0.0, min(1.0, b.energy / b.max_energy))
             col = self._color(b.genome["hue"], ef, b.predator)
-            pts = self._rod(px, py, b.heading, b.radius)
+            if r < 2.0:
+                # molto lontano: un punto (i carnivori un po' più grandi)
+                size = 3 if b.predator else 2
+                scr.fill(col, (int(px) - 1, int(py) - 1, size, size))
+                continue
+            pts = self._rod(px, py, b.heading, r)
             pygame.draw.polygon(scr, col, pts)
+            if b.predator:   # bordo chiaro: si riconoscono meglio
+                pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
+            if r < 3.5:
+                continue     # lontano: niente dettagli
             # flagello: più lungo con la spinta e con lo scatto; fermo = corto
-            tail = b.radius * (0.8 if b.resting else
-                               1.5 + 2.5 * b.last_thrust * (1 + b.last_sprint))
+            tail = r * (0.8 if b.resting else 1.5 + 2.5 * b.last_thrust * (1 + b.last_sprint))
             wig = math.sin(world.tick * 0.6 + b.id) * 0.5
             tx = px - math.cos(b.heading + wig) * tail
             ty = py - math.sin(b.heading + wig) * tail
-            bx = px - math.cos(b.heading) * b.radius * 1.4
-            by = py - math.sin(b.heading) * b.radius * 1.4
-            pygame.draw.line(scr, (col[0] // 2, col[1] // 2, col[2] // 2), (bx, by), (tx, ty), 1)
+            bx = px - math.cos(b.heading) * r * 1.4
+            by = py - math.sin(b.heading) * r * 1.4
+            w = max(1, int(z))
+            pygame.draw.line(scr, (col[0] // 2, col[1] // 2, col[2] // 2), (bx, by), (tx, ty), w)
             # nucleoide
             pygame.draw.circle(scr, (min(255, col[0] + 50), min(255, col[1] + 50),
-                                     min(255, col[2] + 50)), (int(px), int(py)),
-                               max(1, int(b.radius * 0.35)))
+                                     min(255, col[2] + 50)), (int(px), int(py)), max(1, int(r * 0.35)))
             if b.last_sprint > 0.6 and not b.resting:   # scia bianca = scatto
-                pygame.draw.line(scr, (235, 235, 235), (bx, by), (tx, ty), 2)
-            if b.predator:   # bordo chiaro: si riconoscono meglio
-                pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
+                pygame.draw.line(scr, (235, 235, 235), (bx, by), (tx, ty), w + 1)
             if self.show_senses:
                 pygame.draw.circle(scr, (60, 70, 90), (int(px), int(py)),
-                                   int(b.genome["sense_radius"]), 1)
+                                   int(b.genome["sense_radius"] * z), 1)
 
         if selected is not None and selected.alive and visible(selected.x, selected.y):
-            p = (int(selected.x - cx), int(selected.y - cy))
-            pygame.draw.circle(scr, (255, 255, 255), p, int(selected.radius * 1.8 + 4), 1)
-            pygame.draw.circle(scr, (90, 110, 150), p, int(selected.genome["sense_radius"]), 1)
+            p = S(selected.x, selected.y)
+            p = (int(p[0]), int(p[1]))
+            pygame.draw.circle(scr, (255, 255, 255), p, int(selected.radius * 1.8 * z + 4), 1)
+            pygame.draw.circle(scr, (90, 110, 150), p, max(2, int(selected.genome["sense_radius"] * z)), 1)
         scr.set_clip(None)
 
     # --- pannello -----------------------------------------------------------
@@ -231,9 +284,11 @@ class Renderer:
         y = self._text("BACTERIALS", x, y, (255, 230, 140), self.big)
         state = "PAUSA" if paused else f"velocità x{speed}"
         y = self._text(f"tick {world.tick}   {state}   {fps:.0f} fps", x, y, DIM)
-        y = self._text(f"movimento batteri x{move_scale:.1f}", x, y, DIM)
-        y = self._text(f"vista x {self.cam_x:.0f}-{self.cam_x + C.VIEW_W:.0f}"
-                       f"  y {self.cam_y:.0f}-{self.cam_y + C.VIEW_H:.0f}", x, y, DIM)
+        y = self._text(f"movimento batteri x{move_scale:.1f}   zoom x{self.zoom:.2f}", x, y, DIM)
+        vx0, vy0 = max(0, self.cam_x), max(0, self.cam_y)
+        vx1 = min(C.WORLD_W, self.cam_x + self.view_w)
+        vy1 = min(C.WORLD_H, self.cam_y + self.view_h)
+        y = self._text(f"vista x {vx0:.0f}-{vx1:.0f}  y {vy0:.0f}-{vy1:.0f}", x, y, DIM)
         y += 6
 
         s = world.stats()
@@ -284,10 +339,10 @@ class Renderer:
         help_lines = [
             "SPAZIO pausa · N passo · +/- tempo",
             "SU/GIÙ velocità · A D W Z vista",
+            "Rotellina o E/Q: zoom",
             "Click sx: cibo / seleziona",
-            "Click dx: nuovo batterio · C centra",
-            "Minimappa: click per spostarti",
-            "F cibo · S sensi · R reset",
+            "Click dx: nuovo · C centra",
+            "F cibo · S sensi · R reset · ESC",
         ]
         y = C.VIEW_H - len(help_lines) * 17 - 8
         for line in help_lines:
