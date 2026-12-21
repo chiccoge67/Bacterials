@@ -49,6 +49,7 @@ FOOD_CLICK_RADIUS = 5     # raggio (in celle) del cibo aggiunto col click
 
 # --- Popolazione --------------------------------------------------------------
 START_BACTERIA = 40
+VEG_POP_CAP = 0.85        # i vegetariani si dividono solo finché la popolazione è sotto l'85% del massimo
 MAX_BACTERIA = 1500       # tetto di sicurezza per non bloccare il computer
 
 # --- Energia e metabolismo (MANGIARE) -----------------------------------------
@@ -110,6 +111,12 @@ GENES = {
     "max_age":       (800, 6000, 2500),  # durata massima della vita (tick)
     "diet":          (0.0, 1.0, 0.5),    # dieta da carnivoro: 0 = caccia prede vive, 1 = mangia cadaveri (latente nei vegetariani)
     "hue":           (0.0, 1.0, 0.55),   # colore (solo estetico, utile per vedere le linee genetiche)
+    "toxin":         (0.0, 1.0, 0.03),   # produzione di tossine (antibiotici) che colpiscono i vicini
+    "resistance":    (0.0, 1.0, 0.05),   # resistenza alle tossine degli altri
+    "phage_res":     (0.0, 1.0, 0.05),   # resistenza ai batteriofagi (tipo CRISPR)
+    "temp_opt":      (0.0, 1.0, 0.5),    # temperatura preferita (0 = freddo, 1 = caldo)
+    "ph_opt":        (0.0, 1.0, 0.5),    # pH preferito (0 = acido, 1 = basico)
+    "sporulation":   (0.0, 1.0, 0.4),    # probabilità di diventare spora in carestia
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -170,8 +177,10 @@ ALARM_MIN = 0.2           # sotto questa forza l'allarme non viene più ripetuto
 PONDS_PER_CLUSTER = 6     # pozze d'acqua per ogni zona di oasi
 POND_RADIUS = (150, 350)  # raggio di una pozza (min, max)
 WATER_LOSS = 0.0002       # acqua persa per tick (una riserva piena dura 5000 tick)
-WATER_DRINK = 0.02        # acqua bevuta per tick dentro una pozza
-WATER_SEEK = 0.5          # sotto questa riserva un vegetariano va a cercare l'acqua
+WATER_DRINK = 0.05        # acqua bevuta per tick dentro una pozza (o sulla riva)
+WATER_SHORE = 40          # si può bere anche dalla riva, entro questa distanza dall'acqua
+WATER_FULL = 0.95         # chi ha cominciato a bere continua fino a questa riserva
+WATER_SEEK = 0.35         # sotto questa riserva un vegetariano va a cercare l'acqua
 WATER_URGENT = 0.2        # sotto questa anche un carnivoro lascia la caccia per bere
 THIRST_DAMAGE = 0.4       # energia persa per tick quando l'acqua è finita
 
@@ -189,3 +198,65 @@ HISTORY_EVERY = 15        # un punto ogni N tick
 # non consuma né energia né acqua, ma può essere mangiato e invecchia.
 DORMANCY_TICKS = 1000
 DORMANCY_WAKE_ENERGY = 0.25   # energia al risveglio (frazione dell'energia massima)
+
+
+# =============================================================================
+# AMBIENTE REALISTICO (le 10 idee): campi a grana grossa su tutto il campo
+# =============================================================================
+ENV_CELL = 200            # lato di una cella dei campi ambientali (px): 150×100 celle
+ENV_UPDATE_EVERY = 5      # i campi si aggiornano ogni 5 tick
+
+# 1) CHEMIOTASSI: i nutrienti si diffondono e formano gradienti
+CHEMO_DIFFUSION = 4       # passi di diffusione a ogni aggiornamento
+CHEMO_PROBE = 250         # distanza a cui il batterio confronta la concentrazione
+CHEMO_WEIGHT = 0.4        # peso del gradiente diffuso nei sensi del cibo
+CHEMO_SCALE = 0.3         # differenza di concentrazione che dà il segnale massimo (le briciole contano poco)
+
+# 2) QUORUM SENSING: molecole segnale rilasciate da ogni vegetariano
+QUORUM_THRESHOLD = 5.0    # segnale (≈ vegetariani per cella di 200 px, diffuso) oltre cui scatta il quorum
+
+# 3) BIOFILM
+BIOFILM_TICKS = 80        # tick di quorum quasi fermo per formare il biofilm
+BIOFILM_SPEED = 0.3       # nel biofilm la velocità scende al 30%
+BIOFILM_PROTECTION = 0.35 # probabilità che un attacco di un carnivoro fallisca
+BIOFILM_SHIELD = 0.5      # tossine e fagi colpiscono al 50%
+BIOFILM_FOOD = 0.2        # nutriente diffuso minimo: senza cibo il biofilm si dissolve
+BIOFILM_COST = 0.01       # energia per tick per produrre la matrice del biofilm
+
+# 4) SPORE
+SPORE_FOOD = 0.05         # in letargo, se il nutriente diffuso è sotto questo valore può sporulare
+SPORE_WAKE_FOOD = 0.15    # la spora germina quando il nutriente diffuso torna sopra questo
+SPORE_DRIFT = 0.4         # le spore sono trasportate a caso (px per tick)
+SPORE_LIFE = 20000        # dopo questi tick la spora muore
+
+# 5) TRASFERIMENTO GENICO ORIZZONTALE
+HGT_RATE = 0.002          # probabilità per tick di contatto di ricevere un gene dal vicino
+
+# 6) TOSSINE E RESISTENZA
+TOXIN_EMIT = 1.0          # tossina rilasciata per tick = gene tossina × raggio² × questo / 100
+TOXIN_DECAY = 0.85        # la tossina si degrada (fattore per aggiornamento)
+TOXIN_DAMAGE = 0.004      # energia persa per tick per unità di tossina
+TOXIN_COST = 0.08         # costo per tick di produrre tossine (× gene)
+RESISTANCE_COST = 0.04    # costo per tick della resistenza (× gene)
+
+# 7) TEMPERATURA E pH (campi fissi, generati a ogni partita)
+ENV_BLOBS = 14            # zone calde/fredde e acide/basiche
+ENV_STRESS_COST = 0.6     # costo per tick = questo × (scarto temperatura² + scarto pH²)
+
+# 8) RIFIUTI METABOLICI
+WASTE_PER_FOOD = 0.5      # rifiuti prodotti per unità di cibo mangiato
+WASTE_DECAY = 0.995       # i rifiuti si smaltiscono lentamente (per aggiornamento)
+WASTE_DAMAGE = 0.0008     # energia persa per tick per unità di rifiuti
+WASTE_ACID = 0.0015       # i rifiuti abbassano il pH (acidificano) di questo per unità
+
+# 9) BATTERIOFAGI
+PHAGE_INFECT = 0.008      # probabilità d'infezione per fago nella cella, per aggiornamento
+PHAGE_LATENCY = 300       # tick tra infezione ed esplosione del batterio
+PHAGE_BURST = 25          # fagi liberati quando il batterio esplode
+PHAGE_DECAY = 0.96        # i fagi liberi si degradano (per aggiornamento)
+PHAGE_OUTBREAK_EVERY = 3000   # ogni tanto arriva un'epidemia nella zona più affollata
+PHAGE_SEED = 40           # fagi dell'epidemia
+PHAGE_RES_COST = 0.04     # costo per tick della resistenza ai fagi (× gene)
+
+# 10) ALBERO GENEALOGICO E SPECIE
+SPECIES_DISTANCE = 0.22   # distanza genetica dal fondatore oltre cui nasce una nuova specie

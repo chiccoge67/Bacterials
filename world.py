@@ -7,6 +7,7 @@ import numpy as np
 
 import config as C
 from bacterium import Bacterium
+from environment import Environment, SpeciesTree, HGT_GENES
 from genome import think_all
 
 FOOD_AREA = (C.FOOD_CELL / 10.0) ** 2  # una cella contiene FOOD_AREA "unità 10×10" di nutriente
@@ -127,6 +128,13 @@ class World:
         for _ in range(C.START_BACTERIA):
             a, d = random.uniform(0, 2 * math.pi), random.uniform(0, 120)
             self.bacteria.append(Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d))
+        # AMBIENTE (campi chimici, temperatura, pH) e ALBERO DELLE SPECIE
+        self.env = Environment(self)
+        self.tree = SpeciesTree()
+        sid = self.tree.new_species(self.bacteria[0], None, 0)   # i fondatori: specie 1
+        for b in self.bacteria:
+            b.species = sid
+        self.tree.species[sid]["total"] = len(self.bacteria)
         self.corpses = []       # cadaveri sul campo (Corpse)
         self.corpses_eaten = 0
         self.cannibalized = 0
@@ -271,6 +279,7 @@ class World:
     def in_pond(self, x, y):
         for px, py, pr in self.ponds:
             dx, dy = px - x, py - y
+            pr += C.WATER_SHORE          # si beve anche dalla riva
             if dx * dx + dy * dy < pr * pr:
                 return True
         return False
@@ -348,9 +357,20 @@ class World:
                     # raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
                     min_d = (a.radius + b.radius) * C.BODY_SCALE
                     if d2 < min_d * min_d and a.can_eat(b):
-                        self._meal(a, a.devour(b))   # PREDAZIONE
-                        continue
+                        if b.biofilm and random.random() < C.BIOFILM_PROTECTION:
+                            a.digest = C.CARNIVORE_DIGEST // 4   # la matrice del biofilm lo respinge
+                        else:
+                            self._meal(a, a.devour(b))   # PREDAZIONE
+                            continue
                     if d2 < min_d * min_d and b.alive:
+                        # TRASFERIMENTO GENICO ORIZZONTALE: a contatto, a volte
+                        # a riceve da b una copia di un gene (come un plasmide)
+                        if (a.predator == b.predator and not a.spore and not b.spore
+                                and random.random() < C.HGT_RATE):
+                            name = random.choice(HGT_GENES)
+                            a.genome.genes[name] = b.genome.genes[name]
+                            a.hgt += 1
+                            self.env.hgt += 1
                         # URTO: niente sovrapposizioni. Ognuno si sposta di metà
                         # della sovrapposizione (l'altro fa lo stesso dal suo lato)
                         # e gira in una direzione casuale, lontano dall'altro.
@@ -530,6 +550,9 @@ class World:
         self.tick += 1
         if self.tick % 4 == 1 or self.tick == 1:
             self._update_scents()   # gli odori cambiano lentamente
+        if self.tick % C.ENV_UPDATE_EVERY == 1 or self.tick == 1:
+            self.env.update()       # campi chimici ed effetti sui batteri
+            self.tree.count(self.bacteria, self.tick)
         if self.bacteria:
             # 1) tutti percepiscono, 2) tutti i cervelli pensano insieme, 3) tutti agiscono
             X = np.array([b.sense(self) for b in self.bacteria])
@@ -547,10 +570,14 @@ class World:
             if not b.alive:
                 self._on_death(b)
                 population -= 1
-            elif b.can_divide() and population < C.MAX_BACTERIA:
+            elif b.can_divide() and population < (C.MAX_BACTERIA if b.predator else
+                                                  C.MAX_BACTERIA * C.VEG_POP_CAP):
+                # (una parte dei posti resta ai carnivori)
                 starving = self.food_at(b.x, b.y) < C.STARVATION_FOOD
                 hard = b.predator and self.prey_at(b.x, b.y) < C.CANNIBAL_PREY_SCARCE
                 daughters = b.divide(starving, hard)
+                for d in daughters:
+                    self.tree.check(d, self.tick)     # nuova specie?
                 self.predators_born += sum(1 for d in daughters if d.predator and not b.predator)
                 survivors.extend(daughters)
                 self.births += 2
@@ -600,7 +627,9 @@ class World:
     # --- utilità ------------------------------------------------------------
     def spawn(self, x, y):
         if len(self.bacteria) < C.MAX_BACTERIA:
-            self.bacteria.append(Bacterium(x, y))
+            b = Bacterium(x, y)
+            self.tree.check(b, self.tick)     # un ceppo nuovo è una specie nuova
+            self.bacteria.append(b)
 
     def bacterium_at(self, x, y, tolerance=12.0):
         best, best_d = None, tolerance ** 2
@@ -622,8 +651,18 @@ class World:
              "cannibali": sum(1 for b in self.bacteria if b.cannibal),
              "in_allarme": sum(1 for b in self.bacteria if not b.predator and b.alarm >= C.ALARM_MIN),
              "assetati": sum(1 for b in self.bacteria if b.water < C.WATER_SEEK),
-             "letargo": sum(1 for b in self.bacteria if b.dormant),
+             "letargo": sum(1 for b in self.bacteria if b.dormant and not b.spore),
              "morti_sete": self.deaths.get("sete", 0),
+             "morti_tossine": self.deaths.get("tossine", 0),
+             "morti_rifiuti": self.deaths.get("rifiuti", 0),
+             "morti_fagi": self.deaths.get("fago", 0),
+             "biofilm": sum(1 for b in self.bacteria if b.biofilm),
+             "quorum": sum(1 for b in self.bacteria if b.quorum),
+             "spore": sum(1 for b in self.bacteria if b.spore),
+             "infetti": sum(1 for b in self.bacteria if b.infected),
+             "geni_scambiati": self.env.hgt,
+             "specie_vive": len(self.tree.alive_species()),
+             "specie_totali": len(self.tree.species),
              "carnivori_mangiati": self.cannibalized,
              "cadaveri": len(self.corpses),
              "cadaveri_mangiati": self.corpses_eaten,

@@ -5,7 +5,7 @@ Avvio:  python main.py
 import pygame
 
 import config as C
-from render import Renderer
+from render import Renderer, OVERLAYS
 from world import World
 
 
@@ -56,6 +56,10 @@ def main():
                     renderer.show_food = not renderer.show_food
                 elif event.key == pygame.K_s:
                     renderer.show_senses = not renderer.show_senses
+                elif event.key == pygame.K_t:               # mappe dell'ambiente
+                    renderer.overlay = (renderer.overlay + 1) % len(OVERLAYS)
+                elif event.key == pygame.K_g:               # albero delle specie
+                    renderer.show_tree = not renderer.show_tree
             elif event.type == pygame.MOUSEWHEEL:
                 # rotellina: zoom centrato sul punto sotto il mouse
                 sx, sy = pygame.mouse.get_pos()
@@ -105,6 +109,8 @@ def main():
 
         renderer.draw_food(world)
         renderer.draw_bacteria(world, selected)
+        if renderer.show_tree:
+            renderer.draw_tree(world)
         renderer.draw_minimap(world)
         renderer.draw_panel(world, selected, paused, speed, clock.get_fps(),
                             world.move_scale)

@@ -1,5 +1,6 @@
 """Grafica pygame: terreno, batteri, pannello statistiche, grafico."""
 import colorsys
+from collections import defaultdict
 import math
 
 import numpy as np
@@ -26,6 +27,13 @@ VEG_COLOR = (110, 200, 255)
 VEG_HUE_MIN, VEG_HUE_MAX = 0.16, 0.80
 
 
+BIOFILM_COLOR = (38, 66, 44)
+SPORE_COLOR = (165, 130, 75)
+INFECT_COLOR = (200, 90, 240)
+# mappe dell'ambiente (tasto T)
+OVERLAYS = ["nessuna", "temperatura", "pH", "tossine", "rifiuti", "fagi", "quorum", "nutrienti diffusi"]
+
+
 class Renderer:
     def __init__(self, screen):
         self.screen = screen
@@ -43,6 +51,10 @@ class Renderer:
         self._dot_cache = {}
         self.center_on(C.WORLD_W / 2, C.WORLD_H / 2)
         self._levels = 12   # livelli di grandezza dei granuli di cibo
+        self.overlay = 0    # mappa dell'ambiente mostrata (OVERLAYS)
+        self._ov_surf = None
+        self._ov_key = None
+        self.show_tree = False
 
     # --- vista (camera) e zoom ----------------------------------------------
     # cam_x, cam_y = angolo in alto a sinistra della vista, in coordinate del
@@ -260,6 +272,17 @@ class Renderer:
             if rr > 4:
                 pygame.draw.circle(scr, POND_EDGE, (int(sx_), int(sy_)), rr, max(1, int(3 * z)))
 
+        # MAPPA DELL'AMBIENTE (tasto T)
+        if self.overlay:
+            self._draw_overlay(world)
+
+        # BIOFILM: la matrice gelatinosa sotto i batteri che l'hanno formata
+        for b in world.bacteria:
+            if b.biofilm and visible(b.x, b.y):
+                px_, py_ = S(b.x, b.y)
+                pygame.draw.circle(scr, BIOFILM_COLOR, (int(px_), int(py_)),
+                                   max(2, int(b.radius * 2.6 * z)))
+
         # CADAVERI: grigi, rimpiccioliscono man mano che vengono mangiati e
         # sbiadiscono man mano che si decompongono
         for c in world.corpses:
@@ -306,7 +329,16 @@ class Renderer:
             px, py = S(b.x, b.y)
             r = b.radius * z
             ef = max(0.0, min(1.0, b.energy / b.max_energy))
+            if b.spore:
+                # SPORA: un granello rotondo e duro, senza occhi né coda
+                rs = max(1, int(round(r * 0.7)))
+                pygame.draw.circle(scr, SPORE_COLOR, (int(px), int(py)), rs)
+                if rs > 2:
+                    pygame.draw.circle(scr, (225, 200, 140), (int(px), int(py)), rs, 1)
+                continue
             col = self._color(b.genome["hue"], ef, b.predator, b.scavenger)
+            if b.infected:
+                col = (col[0] // 2 + 90, col[1] // 2, col[2] // 2 + 110)   # infettato: violaceo
             if r < 2.0:
                 # molto lontano: un punto (i carnivori un po' più grandi)
                 size = 3 if b.predator else 2
@@ -318,6 +350,8 @@ class Renderer:
                 pygame.draw.polygon(scr, CANN_BORDER, pts, max(1, int(z)))
             elif b.predator:   # bordo chiaro: si riconoscono meglio
                 pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
+            if b.infected:     # infettato da un fago: bordo viola
+                pygame.draw.polygon(scr, INFECT_COLOR, pts, max(1, int(z)))
             if r < 3.5:
                 continue     # lontano: niente dettagli
             # flagello (coda): lungo 2 pixel, ondeggia; se scatta diventa bianco
@@ -351,6 +385,110 @@ class Renderer:
         scr.set_clip(None)
 
     # --- pannello -----------------------------------------------------------
+    # --- mappe dell'ambiente ------------------------------------------------------
+    def _overlay_rgb(self, env, kind):
+        """Colori (ew, eh, 3) della mappa scelta e modo di fusione."""
+        def ramp(v, c0, c1):
+            v = np.clip(v, 0, 1)[..., None]
+            return np.array(c0, float) + (np.array(c1, float) - np.array(c0, float)) * v
+        if kind == "temperatura":
+            return ramp(env.temp, (40, 90, 255), (255, 60, 30)), False
+        if kind == "pH":
+            return ramp(env.ph, (255, 200, 0), (150, 60, 255)), False
+        if kind == "tossine":
+            return ramp(env.toxin / 5.0, (0, 0, 0), (255, 0, 180)), True
+        if kind == "rifiuti":
+            return ramp(env.waste / 60.0, (0, 0, 0), (170, 110, 30)), True
+        if kind == "fagi":
+            return ramp(env.phage / 20.0, (0, 0, 0), (200, 90, 255)), True
+        if kind == "quorum":
+            return ramp(env.signal / (2 * C.QUORUM_THRESHOLD), (0, 0, 0), (0, 200, 220)), True
+        return ramp(env.chemo / C.FOOD_MAX, (0, 0, 0), (60, 255, 90)), True
+
+    def _draw_overlay(self, world):
+        env = world.env
+        kind = OVERLAYS[self.overlay]
+        key = (kind, world.tick // C.ENV_UPDATE_EVERY, id(env))
+        if key != self._ov_key:
+            rgb, add = self._overlay_rgb(env, kind)
+            self._ov_surf = (pygame.surfarray.make_surface(rgb.astype(np.uint8)), add)
+            self._ov_key = key
+        surf, add = self._ov_surf
+        n, z = C.ENV_CELL, self.zoom
+        i0, j0 = max(0, int(self.cam_x // n)), max(0, int(self.cam_y // n))
+        i1 = min(env.ew, int((self.cam_x + self.view_w) // n) + 1)
+        j1 = min(env.eh, int((self.cam_y + self.view_h) // n) + 1)
+        if i1 <= i0 or j1 <= j0:
+            return
+        part = surf.subsurface((i0, j0, i1 - i0, j1 - j0))
+        size = (max(1, int((i1 - i0) * n * z)), max(1, int((j1 - j0) * n * z)))
+        if size[0] > 6000 or size[1] > 6000:
+            return
+        img = pygame.transform.smoothscale(part.convert(), size)
+        pos = (int((i0 * n - self.cam_x) * z), int((j0 * n - self.cam_y) * z))
+        if add:
+            self.screen.blit(img, pos, special_flags=pygame.BLEND_ADD)
+        else:
+            img.set_alpha(95)
+            self.screen.blit(img, pos)
+        self._text(f"Mappa: {kind}  (T per cambiare)", 10, 8, (255, 255, 255))
+
+    # --- albero genealogico ---------------------------------------------------------
+    def draw_tree(self, world):
+        """Albero delle specie vive e dei loro antenati: ogni riga è una specie,
+        dalla nascita (sinistra) a oggi o all'estinzione; le linee verticali
+        legano ogni specie alla specie madre."""
+        tree = world.tree
+        nodes = tree.lineage()
+        if not nodes:
+            return
+        scr = self.screen
+        box = pygame.Rect(30, 30, C.VIEW_W - 60, C.VIEW_H - 220)
+        bg = pygame.Surface(box.size, pygame.SRCALPHA)
+        bg.fill((8, 10, 16, 225))
+        scr.blit(bg, box.topleft)
+        pygame.draw.rect(scr, (90, 96, 120), box, 1)
+        self._text(f"ALBERO DELLE SPECIE  ·  vive {len(tree.alive_species())}  ·  "
+                   f"nate {len(tree.species)}  ·  G per chiudere", box.x + 10, box.y + 6, (255, 230, 140))
+        # ordine delle righe: visita in profondità dalle radici
+        ids = {sp["id"] for sp in nodes}
+        children = defaultdict(list)
+        roots = []
+        for sp in nodes:
+            if sp["parent"] in ids:
+                children[sp["parent"]].append(sp["id"])
+            else:
+                roots.append(sp["id"])
+        order = []
+        stack = list(reversed(roots))
+        while stack:
+            sid = stack.pop()
+            order.append(sid)
+            stack.extend(reversed(children[sid]))
+        x0, x1 = box.x + 20, box.right - 110
+        y0, y1 = box.y + 30, box.bottom - 12
+        row = (y1 - y0) / max(1, len(order))
+        now = max(1, world.tick)
+
+        def X(t):
+            return x0 + (x1 - x0) * t / now
+        ypos = {sid: y0 + row * (k + 0.5) for k, sid in enumerate(order)}
+        for sid in order:
+            sp = tree.species[sid]
+            y = ypos[sid]
+            if sp["kind"] == "vegetariano":
+                col = self._color(sp["hue"], 1.0)
+            else:
+                col = CANN_BORDER if sp["kind"] == "cannibale" else CARN_COLOR
+            end = sp["extinct"] if sp["extinct"] is not None else now
+            width = 3 if sp["alive"] else 1
+            pygame.draw.line(scr, col, (X(sp["born"]), y), (X(end), y), width)
+            if sp["parent"] in ypos:
+                pygame.draw.line(scr, (110, 115, 135), (X(sp["born"]), ypos[sp["parent"]]),
+                                 (X(sp["born"]), y), 1)
+            if sp["alive"] and row >= 9:
+                self._text(f"S{sid} {sp['alive']}", X(end) + 6, y - 8, col)
+
     def _text(self, txt, x, y, color=TEXT, font=None):
         surf = (font or self.font).render(txt, True, color)
         self.screen.blit(surf, (x, y))
@@ -366,10 +504,6 @@ class Renderer:
         state = "PAUSA" if paused else f"velocità x{speed}"
         y = self._text(f"tick {world.tick}   {state}   {fps:.0f} fps", x, y, DIM)
         y = self._text(f"movimento batteri x{move_scale:.1f}   zoom x{self.zoom:.2f}", x, y, DIM)
-        vx0, vy0 = max(0, self.cam_x), max(0, self.cam_y)
-        vx1 = min(C.WORLD_W, self.cam_x + self.view_w)
-        vy1 = min(C.WORLD_H, self.cam_y + self.view_h)
-        y = self._text(f"vista x {vx0:.0f}-{vx1:.0f}  y {vy0:.0f}-{vy1:.0f}", x, y, DIM)
         y += 6
 
         s = world.stats()
@@ -379,23 +513,25 @@ class Renderer:
         y = self._text(f"    pred {s['predatori']} · sapr {s['saprofagi']} · cann {s['cannibali']}",
                        x, y, CARN_COLOR)
         y = self._text(f"Cibo totale:   {s['cibo']:.0f}", x, y, FOOD_COLOR)
-        y = self._text(f"Nascite:       {s['nascite']}   gen max {s.get('gen_max', 0)}", x, y)
+        y = self._text(f"Nascite {s['nascite']}  gen max {s.get('gen_max', 0)}"
+                       f"  E media {s.get('energia_media', 0):.0f}", x, y)
         y = self._text(f"Acqua: assetati {s['assetati']}  letargo {s['letargo']}", x, y, POND_EDGE)
+        y = self._text(f"Biofilm {s['biofilm']}  quorum {s['quorum']}  spore {s['spore']}", x, y, (150, 200, 140))
+        y = self._text(f"Fagi: infetti {s['infetti']}  geni scambiati {s['geni_scambiati']}", x, y, INFECT_COLOR)
+        y = self._text(f"Specie vive {s['specie_vive']} (nate {s['specie_totali']})  G albero", x, y, (255, 230, 140))
         y = self._text(f"Morti fame {s['morti_fame']}  età {s['morti_vecchiaia']}", x, y)
         y = self._text(f"      pred {s['morti_predati']}  sete {s['morti_sete']}", x, y)
+        y = self._text(f"      tossine {s['morti_tossine']} rifiuti {s['morti_rifiuti']}"
+                       f" fagi {s['morti_fagi']}", x, y)
         y = self._text(f"Cadaveri:      {s['cadaveri']} (mangiati {s['cadaveri_mangiati']})",
                        x, y, CORPSE_COLOR)
         if s["popolazione"]:
-            y = self._text(f"Energia media:   {s['energia_media']:.1f}", x, y)
-            y += 6
-            y = self._text("Geni medi:", x, y, DIM)
-            y = self._text(f" velocità     {s['max_speed']:.2f}", x, y)
-            y = self._text(f" percezione   {s['sense_radius']:.1f}", x, y)
-            y = self._text(f" efficienza   {s['efficiency']:.2f}", x, y)
-            y = self._text(f" taglia div.  {s['division_size']:.2f}", x, y)
-            y = self._text(f" età massima  {s['max_age']:.0f}", x, y)
+            y = self._text(f"Geni medi: vel {s['max_speed']:.2f} perc {s['sense_radius']:.0f}"
+                           f" eff {s['efficiency']:.2f}", x, y, DIM)
+            y = self._text(f"  tox {s['toxin']:.2f} res {s['resistance']:.2f} antifago {s['phage_res']:.2f}",
+                           x, y, DIM)
         y += 8
-        y = self._graph(world, x, y, C.PANEL_W - 28, 64)
+        y = self._graph(world, x, y, C.PANEL_W - 28, 50)
         y += 8
 
         if selected is not None:
@@ -411,9 +547,16 @@ class Renderer:
             y = self._text(f" raggio {b.radius:.1f}/{g['division_size']:.1f}", x, y)
             y = self._text(f" vel {g['max_speed']:.2f} perc {g['sense_radius']:.0f}"
                            f" eff {g['efficiency']:.2f}", x, y)
+            tags = [t for t, on in (("biofilm", b.biofilm), ("quorum", b.quorum),
+                                    (f"infetto {b.infected}", b.infected)) if on]
+            y = self._text(f" S{b.species} tox {g['toxin']:.2f} res {g['resistance']:.2f}"
+                           f" T {g['temp_opt']:.2f} pH {g['ph_opt']:.2f}", x, y)
+            if tags:
+                y = self._text(" " + " · ".join(tags), x, y, (150, 200, 140))
             y = self._text(f" AI rot {b.last_turn:+.1f} spinta {b.last_thrust:.1f}"
                            f" scatto {b.last_sprint:.1f}", x, y)
-            mode = (f"LETARGO {b.dormant}/{C.DORMANCY_TICKS}" if b.dormant else
+            mode = ("SPORA" if b.spore else
+                    f"LETARGO {b.dormant}/{C.DORMANCY_TICKS}" if b.dormant else
                     "BEVE" if b.drinking and b.water < 0.99 else
                     "FERMO (recupera)" if b.resting else
                     "SCATTO" if b.last_sprint > 0.6 else "in movimento")
@@ -430,10 +573,10 @@ class Renderer:
         help_lines = [
             "SPAZIO pausa · N passo · +/- tempo",
             "SU/GIÙ velocità · A D W Z vista",
-            "Rotellina o E/Q: zoom",
-            "Click sx: cibo / seleziona",
-            "Click dx: nuovo · C centra",
-            "F cibo · S sensi · R reset · ESC",
+            "Rotellina o E/Q zoom · C centra",
+            "Click sx cibo/seleziona · dx nuovo",
+            "F cibo · S sensi · T mappe",
+            "G specie · R reset · ESC esci",
         ]
         y = C.VIEW_H - len(help_lines) * 17 - 8
         for line in help_lines:

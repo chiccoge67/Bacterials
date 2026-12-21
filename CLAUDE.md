@@ -37,6 +37,8 @@ al manuale a ogni modifica delle regole.
   mutazioni (vegetariano→carnivoro, carnivoro→cannibale)
 - `bacterium.py` — sensi, movimento, metabolismo, acqua, riposo e letargo,
   caccia, divisione
+- `environment.py` — campi chimici a grana grossa (chemiotassi, quorum,
+  tossine, rifiuti, fagi, temperatura, pH) e albero delle specie
 - `world.py` — oasi e zone fertili, pozze, cadaveri, griglie spaziali, urti,
   radio dei carnivori, allarme dei vegetariani, statistiche
 - `render.py` — camera con zoom e pan, minimappa, disegno contestuale, pannello
@@ -49,7 +51,7 @@ SPAZIO pausa · N passo · +/- velocità del tempo · ↑/↓ velocità di movim
 batteri · A/D/W/Z sposta la vista (Z = giù, tastiera italiana; MAIUSC veloce) ·
 rotellina o E/Q zoom (Q non esce) · click sulla minimappa per centrare · click
 sinistro cibo/selezione · click destro nuovo batterio · C centra · F cibo ·
-S sensi · R reset · ESC esce.
+S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce.
 
 ## Regole della simulazione decise con Chicco (in ordine)
 
@@ -87,18 +89,37 @@ S sensi · R reset · ESC esce.
     sotto il 10% di energia si ferma da solo; a energia zero va in **letargo**
     per 1000 tick e poi si risveglia ricaricato invece di morire.
 
+16. Ambiente realistico (le 10 idee, tutte richieste da Chicco): chemiotassi
+    sui nutrienti diffusi; quorum sensing; biofilm (solo dove c'è cibo,
+    protegge da carnivori, tossine e fagi); spore; trasferimento genico
+    orizzontale; tossine e resistenza; temperatura e pH con geni di
+    tolleranza; rifiuti metabolici che avvelenano e acidificano; batteriofagi
+    con epidemie nelle zone affollate; albero genealogico e specie (tasto G).
+    Mappe dell'ambiente con il tasto T. Si beve anche dalla riva; il 15% dei
+    posti è riservato ai carnivori (`VEG_POP_CAP`).
+
 ## Prossimi lavori richiesti da Chicco
 
-Le 10 idee "più realistiche" (richiesta: implementarle tutte):
-chemiotassi con nutrienti che si diffondono; quorum sensing; biofilm; spore e
-dormienza; trasferimento genico orizzontale; tossine e resistenza; temperatura
-e pH con geni di tolleranza; rifiuti metabolici; batteriofagi; albero
-genealogico e riconoscimento delle specie.
+Le 10 idee sull'intelligenza (richiesta: implementarle tutte): memoria a breve
+termine; mappa mentale di cibo e acqua; apprendimento in vita; cervello che
+evolve la forma (stile NEAT); imitazione dei vicini in salute; ruoli nel branco
+dei carnivori (inseguitori e chi taglia la strada); vedette tra i vegetariani;
+mimetismo e falsi allarmi; cooperazione tra parenti; gene di curiosità
+(esplorare o sfruttare).
+
+## Problemi noti
+
+- In alcune partite (per esempio seme 5) dopo ~6000 tick la colonia resta
+  lontana dalle oasi piene: i batteri a corto di energia non riescono a
+  viaggiare per migliaia di pixel e sopravvivono in letargo o come spore.
+  La mappa mentale e la curiosità dovrebbero aiutare.
 
 ## Note tecniche
 
 - Prove senza grafica: creare un `World()`, chiamare `w.step()` in ciclo e
-  leggere `w.stats()`. Con 1500 batteri un tick costa circa 30–45 ms.
+  leggere `w.stats()`. Con 1500 batteri un tick costa circa 40–50 ms.
+- I costi dei geni chimici e dell'ambiente vanno moltiplicati per il fattore
+  di metabolismo dei carnivori (0.1), altrimenti i carnivori si estinguono.
 - Per gli screenshot senza finestra: `SDL_VIDEODRIVER=dummy`.
 - L'equilibrio vegetariani/carnivori è delicato: dopo ogni modifica
   controllare che nessuna delle due specie si estingua o domini.

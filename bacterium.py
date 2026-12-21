@@ -46,6 +46,15 @@ class Bacterium:
         self.water = 1.0           # riserva d'acqua (0..1): si beve nelle pozze
         self.drinking = False
         self.dormant = 0           # tick di letargo trascorsi (0 = sveglio)
+        self.spore = False         # spora: immobile, quasi immortale, germina col cibo
+        self.spore_age = 0
+        self.env_stress = 0.0      # costo per temperatura/pH lontani dai preferiti
+        self.quorum = False        # sente il quorum (tanti compagni intorno)
+        self.settle = 0            # tick di quorum quasi fermo (-> biofilm)
+        self.biofilm = False
+        self.infected = 0          # tick prima di esplodere per un fago (0 = sano)
+        self.hgt = 0               # geni ricevuti per contatto
+        self.species = None        # specie (albero genealogico)
         self.shared = None         # preda segnalata da un compagno (carnivori)
         self.informer = None
         self.hops = 0              # passaggi del richiamo ricevuto
@@ -80,11 +89,17 @@ class Bacterium:
         speed2 = self.vx * self.vx + self.vy * self.vy
         k = C.CARNIVORE_METABOLISM if self.predator else 1.0
         rest = C.REST_METABOLISM if self.resting else 1.0
-        return k * (rest * C.BASE_METABOLISM * self.radius * self.radius
-                + C.MOVE_COST * speed2 * self.radius
-                + C.SENSE_COST * g["sense_radius"]
-                + C.SPEED_TRAIT_COST * g["max_speed"]
-                + C.EFFICIENCY_TRAIT_COST * g["efficiency"])
+        return (k * (rest * C.BASE_METABOLISM * self.radius * self.radius
+                     + C.MOVE_COST * speed2 * self.radius
+                     + C.SENSE_COST * g["sense_radius"]
+                     + C.SPEED_TRAIT_COST * g["max_speed"]
+                     + C.EFFICIENCY_TRAIT_COST * g["efficiency"]
+                     # geni "chimici" (tossine, resistenze), biofilm e ambiente
+                     + C.TOXIN_COST * g["toxin"]
+                     + C.RESISTANCE_COST * g["resistance"]
+                     + C.PHAGE_RES_COST * g["phage_res"]
+                     + (C.BIOFILM_COST if self.biofilm else 0.0)
+                     + self.env_stress))
 
     # --- sensi --------------------------------------------------------------
     def sense(self, world):
@@ -123,6 +138,21 @@ class Bacterium:
             ahead = 0.3 * max(0.0, math.cos(rel))
             left = 0.3 * max(0.0, -math.sin(rel))
             right = 0.3 * max(0.0, math.sin(rel))
+        if not self.predator:
+            # CHEMIOTASSI: i nutrienti si diffondono dalle oasi e creano un
+            # gradiente; il batterio confronta la concentrazione davanti e ai
+            # lati con quella dove si trova e risale verso il più concentrato
+            env = world.env
+            c0 = env.chemo_at(self.x, self.y)
+            d = C.CHEMO_PROBE
+
+            def grad(angle):
+                a = self.heading + angle
+                c = env.chemo_at(self.x + math.cos(a) * d, self.y + math.sin(a) * d)
+                return max(0.0, min(1.0, (c - c0) / C.CHEMO_SCALE))
+            ahead += C.CHEMO_WEIGHT * grad(0.0)
+            left += C.CHEMO_WEIGHT * grad(-math.pi / 4)
+            right += C.CHEMO_WEIGHT * grad(math.pi / 4)
         if self.predator:
             # Un carnivoro punta la preda che vede lui; se non ne vede, quella
             # che gli ha segnalato un compagno via radio (COMM_RADIUS).
@@ -148,7 +178,7 @@ class Bacterium:
         # SETE: con poca acqua il batterio va alla pozza più vicina e beve.
         # Un vegetariano ci va appena la riserva scende sotto WATER_SEEK; un
         # carnivoro preferisce finire la caccia, a meno che la sete sia urgente.
-        thirsty = self.water < C.WATER_SEEK
+        thirsty = self.water < C.WATER_SEEK or (self.drinking and self.water < C.WATER_FULL)
         if self.predator and thirsty:
             busy = ((self.target is not None and self.target.alive) or
                     (self.shared is not None and self.shared.alive))
@@ -189,6 +219,14 @@ class Bacterium:
         if self.digest > 0:
             self.digest -= 1
 
+        if self.spore:
+            # SPORA: non invecchia, non consuma; è trasportata a caso dal mezzo
+            self.age -= 1
+            self.x += random.gauss(0, C.SPORE_DRIFT)
+            self.y += random.gauss(0, C.SPORE_DRIFT)
+            self.vx = self.vy = 0.0
+            self._walls()
+            return
         if self.dormant:
             # LETARGO: immobile, non consuma; dopo DORMANCY_TICKS si ricarica
             self.vx = self.vy = 0.0
@@ -218,6 +256,8 @@ class Bacterium:
         speed = thrust * g["max_speed"] * (1 + C.SPRINT_BONUS * sprint) * world.move_scale
         if self.predator:
             speed *= C.CARNIVORE_SPEED_FACTOR
+        if self.biofilm:
+            speed *= C.BIOFILM_SPEED      # attaccato al biofilm si muove poco
         k = 1.0 - C.FRICTION
         self.vx = self.vx * C.FRICTION + math.cos(self.heading) * speed * k
         self.vy = self.vy * C.FRICTION + math.sin(self.heading) * speed * k
@@ -230,6 +270,8 @@ class Bacterium:
         #  vedi World._predation)
         factor = C.CARNIVORE_PLANT_FACTOR if self.predator else 1.0
         eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius * factor)
+        if eaten > 0:
+            world.env.add_waste(self.x, self.y, eaten)    # mangiare produce rifiuti
         self.energy += eaten * C.FOOD_TO_ENERGY * g["efficiency"]
 
         # 4) CONSUMARE energia (metabolismo)
@@ -266,9 +308,15 @@ class Bacterium:
             if self.water <= 0:
                 self.die("sete")
             elif not self.predator:
-                # un vegetariano senza energia va in LETARGO invece di morire
+                # un vegetariano senza energia va in LETARGO invece di morire;
+                # se intorno non c'è proprio cibo può diventare SPORA
                 self.energy = 0.0
                 self.dormant = 1
+                if (world.env.chemo_at(self.x, self.y) < C.SPORE_FOOD
+                        and random.random() < self.genome["sporulation"]):
+                    self.spore = True
+                    self.spore_age = 0
+                    self.infected = 0
             else:
                 self.die("fame")
         elif self.age > self.lifespan:
@@ -288,6 +336,12 @@ class Bacterium:
         elif self.y > C.WORLD_H - r:
             self.y, self.vy = C.WORLD_H - r, -abs(self.vy)
             self.heading = -self.heading
+
+    def wake_up(self):
+        """Fine del letargo o germinazione della spora."""
+        self.spore = False
+        self.dormant = 0
+        self.energy = C.DORMANCY_WAKE_ENERGY * self.max_energy
 
     def die(self, cause):
         self.alive = False
@@ -313,6 +367,7 @@ class Bacterium:
         ratio = C.PREY_SIZE_RATIO + C.PACK_SIZE_BONUS * self.pack
         # i cannibali possono mangiare anche altri carnivori
         return (self.predator and self.alive and prey.alive and prey is not self
+                and not prey.spore                       # le spore sono troppo dure
                 and (not prey.predator or self.cannibal)
                 and not getattr(prey, "corpse", False)
                 and self.digest == 0
@@ -340,6 +395,7 @@ class Bacterium:
     # --- MOLTIPLICARSI ------------------------------------------------------
     def can_divide(self):
         return (self.alive
+                and not self.infected and not self.dormant
                 and self.cooldown == 0
                 and self.radius >= self.genome["division_size"]
                 and self.energy >= C.DIVISION_MIN_ENERGY)
@@ -359,6 +415,7 @@ class Bacterium:
                           heading=self.heading + (0 if sign > 0 else math.pi))
             d.cooldown = C.DIVISION_COOLDOWN
             d.water = self.water
+            d.species = self.species
             daughters.append(d)
         self.alive = False
         self.cause = "divisione"

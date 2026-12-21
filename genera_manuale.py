@@ -19,6 +19,11 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Ambiente realistico (10 idee): chemiotassi sui nutrienti che si diffondono, quorum sensing e "
+                   "biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni "
+                   "di tolleranza, rifiuti metabolici, batteriofagi, albero genealogico con riconoscimento delle "
+                   "specie. Tasto T per le mappe dell'ambiente, G per l'albero delle specie. Correzioni: si beve "
+                   "anche dalla riva e fino a riserva piena; una parte dei posti è riservata ai carnivori."),
     ("2026-12-21", f"Riposo corretto: prima un vegetariano fermo consumava più di quanto recuperava e non si ricaricava "
                    f"mai (bug). Ora da fermo non consuma e recupera il {C.VEG_REST_GAIN*100:g}% dell'energia massima per "
                    f"tick; sotto il {C.EXHAUSTED*100:g}% si ferma da solo. Letargo: un vegetariano senza energia non "
@@ -76,6 +81,12 @@ GENI_DESCR = {
     "division_size": ("Taglia di divisione", "Raggio a cui il batterio si divide. Piccola = si riproduce spesso con figlie fragili; grande = meno figlie ma più robuste."),
     "max_age": ("Età massima", f"Numero di tick dopo i quali il batterio muore di vecchiaia. I carnivori vivono {C.CARNIVORE_LIFESPAN_FACTOR:g} volte tanto."),
     "diet": ("Dieta", "Solo per i carnivori: 0 = predatore (caccia prede vive), 1 = saprofago (mangia cadaveri). Vedi Cadaveri e saprofagi."),
+    "toxin": ("Tossine", "Quante tossine (antibiotici) produce: avvelenano i vicini, ma il produttore è immune alle proprie. Costa energia."),
+    "resistance": ("Resistenza", "Quanto resiste alle tossine degli altri. Costa energia."),
+    "phage_res": ("Antifago", "Resistenza ai batteriofagi (come il sistema CRISPR dei batteri veri). Costa energia."),
+    "temp_opt": ("Temperatura preferita", "0 = ama il freddo, 1 = ama il caldo. Lontano dalla sua temperatura il batterio consuma di più."),
+    "ph_opt": ("pH preferito", "0 = ama l'acido, 1 = ama il basico. Lontano dal suo pH il batterio consuma di più."),
+    "sporulation": ("Sporulazione", "Probabilità di diventare spora quando va in letargo in una zona senza cibo."),
     "hue": ("Colore", "Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
 }
 
@@ -180,7 +191,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -208,6 +219,8 @@ python main.py</div>
 <tr><td>Click destro</td><td>Aggiunge un nuovo batterio con genoma iniziale</td></tr>
 <tr><td><kbd>F</kbd></td><td>Mostra / nasconde i nutrienti</td></tr>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
+<tr><td><kbd>T</kbd></td><td>Cambia la mappa dell'ambiente sopra il campo: nessuna, temperatura, pH, tossine, rifiuti, fagi, quorum, nutrienti diffusi</td></tr>
+<tr><td><kbd>G</kbd></td><td>Mostra / nasconde l'albero genealogico delle specie</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
@@ -310,7 +323,8 @@ mangia di più ma costa di più tenerlo in vita.</p>
 {C.POND_RADIUS[1]} pixel), al bordo delle oasi. Le pozze sono fisse e non si esauriscono; si vedono anche sulla minimappa.</p>
 <ul><li>Ogni batterio ha una <b>riserva d'acqua</b> da 0 a 100%: nasce pieno e la figlia eredita la riserva della madre.</li>
 <li>La riserva cala di {fmt(C.WATER_LOSS*100)}% per tick (una riserva piena dura {round(1/C.WATER_LOSS)} tick).</li>
-<li>Dentro una pozza il batterio <b>beve</b>: +{fmt(C.WATER_DRINK*100)}% per tick.</li>
+<li>Dentro una pozza, o sulla riva entro {C.WATER_SHORE} pixel dall'acqua, il batterio <b>beve</b>: +{fmt(C.WATER_DRINK*100)}% per tick.
+Chi ha cominciato a bere continua finché la riserva arriva al {fmt(C.WATER_FULL*100)}%.</li>
 <li>Sotto il {fmt(C.WATER_SEEK*100)}% un vegetariano ha sete: va verso la pozza più vicina e, arrivato, si ferma a bere.
 Un carnivoro con sete finisce prima la caccia in corso, a meno che la riserva scenda sotto il {fmt(C.WATER_URGENT*100)}%.</li>
 <li>Con la riserva a zero il batterio si disidrata: perde {fmt(C.THIRST_DAMAGE)} energia per tick e, quando l'energia finisce,
@@ -362,7 +376,9 @@ generazione    = generazione madre + 1</div>
 
 <h2 id="morte">Morte</h2>
 <ul><li><b>Fame</b>: l'energia scende a zero (solo i carnivori: un vegetariano va in <a href="#scatto">letargo</a>).</li>
-<li><b>Sete</b>: l'energia finisce mentre la riserva d'acqua è vuota.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} per i carnivori).</li>
+<li><b>Sete</b>: l'energia finisce mentre la riserva d'acqua è vuota.</li>
+<li><b>Tossine</b> e <b>rifiuti</b>: l'energia finisce per avvelenamento (vedi <a href="#ambiente">Ambiente realistico</a>).</li>
+<li><b>Fago</b>: il batterio infettato esplode. <b>Spora</b>: una spora che non germina per troppo tempo.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
 <p>Negli altri casi resta un <b>cadavere</b> sul campo per {C.CORPSE_TICKS} tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>).
 Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle intorno:</p>
@@ -492,6 +508,74 @@ tenui mostrano chi ha passato l'allarme a chi. Il pannello conta quanti vegetari
 predati sono scesi da circa 1.035 a 760 e i vegetariani vivi sono saliti da circa 470 a 665, mentre i carnivori sono
 scesi da circa 790 a 550.</div>
 
+<h2 id="ambiente">Ambiente realistico</h2>
+<p>Oltre al cibo, il campo ha alcuni <b>campi chimici</b> a grana grossa: celle di {C.ENV_CELL}×{C.ENV_CELL} pixel,
+aggiornate ogni {C.ENV_UPDATE_EVERY} tick. Con il tasto <kbd>T</kbd> si vedono sopra la mappa.</p>
+<h3>1. Chemiotassi</h3>
+<p>I nutrienti delle oasi si <b>diffondono</b> intorno ({C.CHEMO_DIFFUSION} passi di diffusione a ogni aggiornamento)
+e formano gradienti che arrivano più lontano dei sensi. Ogni vegetariano confronta la concentrazione dove si trova
+con quella a {C.CHEMO_PROBE} pixel davanti, a sinistra e a destra, e risale verso la più alta: il segnale si aggiunge
+ai sensi del cibo (peso {fmt(C.CHEMO_WEIGHT)}; il segnale è massimo per una differenza di {fmt(C.CHEMO_SCALE)}, così le
+briciole di un'oasi svuotata contano poco).</p>
+<h3>2. Quorum sensing</h3>
+<p>Ogni vegetariano rilascia <b>molecole segnale</b> che si spandono nelle celle vicine. Quando il segnale supera
+{fmt(C.QUORUM_THRESHOLD)} (circa quel numero di vegetariani in una cella) il batterio "sente il quorum": sa di essere
+in un gruppo numeroso e cambia comportamento.</p>
+<h3>3. Biofilm</h3>
+<p>Un vegetariano che sente il quorum, sta quasi fermo e si trova dove c'è nutrimento (nutriente diffuso sopra
+{fmt(C.BIOFILM_FOOD)}) per {C.BIOFILM_TICKS} tick si attacca agli altri e forma un <b>biofilm</b> (alone verde scuro sotto i batteri):</p>
+<ul><li>si muove al {fmt(C.BIOFILM_SPEED*100)}% della velocità;</li>
+<li>un attacco di un carnivoro fallisce con probabilità {fmt(C.BIOFILM_PROTECTION*100)}% (e il carnivoro deve riprendersi);</li>
+<li>tossine e fagi lo colpiscono solo al {fmt(C.BIOFILM_SHIELD*100)}%;</li>
+<li>costa {fmt(C.BIOFILM_COST)} energia per tick per produrre la matrice;</li>
+<li>quando il cibo finisce o il quorum si perde, il biofilm si dissolve e i batteri si disperdono.</li></ul>
+<h3>4. Spore</h3>
+<p>Un vegetariano che va in letargo dove il nutriente diffuso è sotto {fmt(C.SPORE_FOOD)} può diventare <b>spora</b>
+(probabilità = gene <i>sporulazione</i>). La spora è un granello marrone: non invecchia, non consuma, non può essere
+mangiata e non teme tossine né fagi. È trasportata a caso dal mezzo ({fmt(C.SPORE_DRIFT)} pixel per tick) e
+<b>germina</b> quando il nutriente diffuso torna sopra {fmt(C.SPORE_WAKE_FOOD)}. Dopo {C.SPORE_LIFE} tick muore.</p>
+<h3>5. Trasferimento genico orizzontale</h3>
+<p>Due batteri dello stesso tipo che si toccano possono scambiarsi geni, come fanno i batteri veri con i plasmidi:
+a ogni tick di contatto, con probabilità {fmt(C.HGT_RATE*100)}%, uno riceve una copia di un gene a caso dell'altro
+(tutti tranne colore e dieta). Così una resistenza utile si diffonde anche tra linee diverse. Il pannello conta i geni scambiati.</p>
+<h3>6. Tossine e resistenza</h3>
+<p>Il gene <i>tossine</i> fa rilasciare antibiotici nella cella (gene × raggio² × {fmt(C.TOXIN_EMIT)} / 100 per tick),
+che si degradano (×{fmt(C.TOXIN_DECAY)} a ogni aggiornamento) e si spandono. Ogni batterio nella zona perde</p>
+<div class=formula>energia persa per tick = tossina × {fmt(C.TOXIN_DAMAGE)} × max(0, 1 − resistenza − tossine proprie) × (biofilm {fmt(C.BIOFILM_SHIELD)})</div>
+<p>Produrre tossine costa {fmt(C.TOXIN_COST)} × gene per tick, la resistenza {fmt(C.RESISTANCE_COST)} × gene. Chi muore così muore "di tossine".</p>
+<h3>7. Temperatura e pH</h3>
+<p>Ogni partita genera due mappe fisse e lisce, <b>temperatura</b> e <b>pH</b>, fatte di {C.ENV_BLOBS} zone calde/fredde e
+acide/basiche. Ogni batterio ha una temperatura e un pH preferiti (geni) e paga</p>
+<div class=formula>costo extra per tick = {fmt(C.ENV_STRESS_COST)} × ((temperatura − preferita)² + (pH − preferito)²)</div>
+<p>(per i carnivori ridotto come il resto del metabolismo). Così linee diverse si adattano a nicchie diverse.</p>
+<h3>8. Rifiuti metabolici</h3>
+<p>Mangiare produce <b>rifiuti</b>: {fmt(C.WASTE_PER_FOOD)} per unità di cibo, nella cella. Si smaltiscono lentamente
+(×{fmt(C.WASTE_DECAY)} a ogni aggiornamento) e:</p>
+<ul><li>avvelenano: {fmt(C.WASTE_DAMAGE)} energia per tick per unità di rifiuti;</li>
+<li>acidificano: abbassano il pH della zona di {fmt(C.WASTE_ACID)} per unità.</li></ul>
+<p>Una colonia che resta troppo a lungo nello stesso posto si avvelena e deve spostarsi.</p>
+<h3>9. Batteriofagi</h3>
+<p>I <b>fagi</b> sono virus dei batteri. Ogni {C.PHAGE_OUTBREAK_EVERY} tick un'epidemia arriva nella zona più affollata
+({C.PHAGE_SEED} fagi). Un batterio in una cella con fagi si infetta con probabilità {fmt(C.PHAGE_INFECT)} × fagi ×
+(1 − antifago) per aggiornamento (dimezzata nel biofilm). Infettato diventa violaceo, non si divide più e dopo
+{C.PHAGE_LATENCY} tick <b>esplode</b> liberando {C.PHAGE_BURST} nuovi fagi: per questo i fagi colpiscono soprattutto
+le zone affollate. I fagi liberi si degradano (×{fmt(C.PHAGE_DECAY)} a ogni aggiornamento). La resistenza (gene
+<i>antifago</i>) costa {fmt(C.PHAGE_RES_COST)} × gene per tick.</p>
+<p><b>Batteri in letargo.</b> Come le "cellule persistenti" vere, chi è in letargo non è colpito da tossine, rifiuti e fagi.</p>
+<p><b>Posti per i carnivori.</b> I vegetariani si dividono solo finché la popolazione è sotto il {fmt(C.VEG_POP_CAP*100)}%
+del massimo ({C.MAX_BACTERIA}): il resto è riservato ai carnivori, che altrimenti non troverebbero posto per nascere.</p>
+
+<h2 id="specie">Specie e albero genealogico</h2>
+<p>All'inizio tutti i fondatori sono la specie <b>S1</b>. Ogni specie ricorda il genoma del suo fondatore. Quando nasce
+una figlia, si misura la sua distanza genetica dal fondatore della sua specie (media degli scarti dei geni, ognuno
+riportato da 0 a 1, colore escluso):</p>
+<ul><li>se supera {fmt(C.SPECIES_DISTANCE)} la figlia fonda una <b>nuova specie</b>, figlia della precedente;</li>
+<li>se cambia dieta (diventa carnivora o cannibale) si unisce a una specie dello stesso tipo già nata dalla sua
+specie madre, se le somiglia abbastanza, altrimenti ne fonda una nuova.</li></ul>
+<p>Con il tasto <kbd>G</kbd> si apre l'<b>albero genealogico</b>: ogni riga è una specie, dalla nascita (a sinistra)
+a oggi o all'estinzione; le linee verticali la legano alla specie madre. Le specie vive hanno la riga spessa e il
+numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
+
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti
 (attivazione tanh) → 3 uscite.</p>
@@ -526,11 +610,12 @@ traffico defluisce invece di creare ingorghi.</li>
 
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>
-<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete.</li>
+<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete; biofilm, quorum, spore,
+infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
-<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: riserva d'acqua, le tre uscite del cervello, se è fermo, beve, è in letargo o in scatto, e quanta energia consuma per tick.</li></ul>
+<li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: specie, geni chimici e ambientali, se è nel biofilm, sente il quorum o è infetto, riserva d'acqua, le tre uscite del cervello, se è fermo, beve, è in letargo o in scatto, e quanta energia consuma per tick.</li></ul>
 
 <h2 id="parametri">Tutti i parametri</h2>
 <p>Questa tabella è generata automaticamente da <code>config.py</code>: i valori sono sempre quelli in uso.</p>
