@@ -13,8 +13,8 @@ WORLD_W = 30000           # larghezza del campo di gioco (pixel virtuali)
 WORLD_H = 20000           # altezza del campo di gioco
 VIEW_W = 1000             # larghezza della vista (usata solo se non si conosce lo schermo)
 VIEW_H = 720              # altezza della vista (idem)
-WINDOW_W_FRAC = 0.90      # all'avvio la finestra occupa il 90% della larghezza dello schermo...
-WINDOW_H_FRAC = 0.75      # ...e il 75% dell'altezza (la vista è la finestra meno il pannello)
+WINDOW_W_FRAC = 0.95      # all'avvio la finestra occupa il 95% della larghezza dello schermo...
+WINDOW_H_FRAC = 0.80      # ...e il 80% dell'altezza (la vista è la finestra meno il pannello)
 PANEL_W = 300             # pannello laterale con le statistiche
 PAN_SPEED = 18            # pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC
 ZOOM_MIN = 0.033          # zoom minimo (vedi tutto il campo)
@@ -151,13 +151,14 @@ CARNIVORE_MUTATION_STRESS = 0.03  # probabilità per figlia quando il cibo scars
 STARVATION_FOOD = 0.15            # sotto questo nutriente nella cella = "carestia"
 CARNIVORE_REVERT = 0.002          # probabilità che un carnivoro torni vegetariano
 CARNIVORE_LIFESPAN_FACTOR = 5.0  # i carnivori vivono 5 volte più a lungo (età massima del gene × 5)
-CARNIVORE_SPEED_FACTOR = 0.75     # i carnivori sono più lenti: 75% della loro velocità genetica
+CARNIVORE_SPEED_FACTOR = 0.85     # i carnivori sono più lenti: 85% della loro velocità genetica (prima 75%)
 CARNIVORE_METABOLISM = 0.1        # metabolismo più basso del 90%: consumano il 10% di un vegetariano
 CARNIVORE_PLANT_FACTOR = 0.0      # i carnivori NON mangiano i nutrienti: solo prede
-PREY_SIZE_RATIO = 1.2             # da solo inghiotte prede fino a 1.2 volte il suo raggio
-PREDATION_EFFICIENCY = 0.8        # frazione dell'energia della preda che ottiene
+PREY_SIZE_RATIO = 1.4             # da solo inghiotte prede fino a 1.4 volte il suo raggio (prima 1.2)
+PREDATION_EFFICIENCY = 0.9        # frazione dell'energia della preda che ottiene (prima 0.8)
+CATCH_REACH = 1.3                 # BALZO: cattura una preda già a 1.3 volte la distanza di contatto
 PREY_BIOMASS = 4.0                # energia extra per unità di raggio² della preda
-CARNIVORE_DIGEST = 60             # tick di digestione dopo un pasto (non può cacciare)
+CARNIVORE_DIGEST = 40             # tick di digestione dopo un pasto (non può cacciare; prima 60)
 SCENT_CELL = 40                   # griglia per "fiutare" prede e carnivori a distanza
 # Specializzazione: gene "dieta" (0 = predatore puro, 1 = saprofago puro)
 SCAVENGE_RATE = 0.8       # energia che un carnivoro stacca da un cadavere per tick, per unità di raggio
@@ -215,6 +216,12 @@ HISTORY_EVERY = 15        # un punto ogni N tick
 # non consuma né energia né acqua, ma può essere mangiato e invecchia.
 DORMANCY_TICKS = 1000
 DORMANCY_WAKE_ENERGY = 0.25   # energia al risveglio (frazione dell'energia massima)
+# Risveglio per il cibo: un batterio in letargo che vede del cibo vicino si
+# riprende subito, con un po' di energia, per andare a mangiare
+DORMANCY_FOOD_WAKE = 0.3      # cibo minimo (in una cella) che lo fa risvegliare
+DORMANCY_FOOD_ENERGY = 0.15   # energia con cui si risveglia (sopra la soglia di sfinimento del 10%)
+DORMANCY_LOOK_EVERY = 10      # ogni quanti tick di letargo si guarda intorno
+DORMANCY_LOOK_MIN = 20        # tick minimi di letargo prima di guardarsi intorno
 
 
 # =============================================================================
@@ -246,6 +253,7 @@ SPORE_FOOD = 0.05         # in letargo, se il nutriente diffuso è sotto questo 
 SPORE_WAKE_FOOD = 0.15    # la spora germina quando il nutriente diffuso torna sopra questo
 SPORE_DRIFT = 0.4         # le spore sono trasportate a caso (px per tick)
 SPORE_LIFE = 20000        # dopo questi tick la spora muore
+SPORE_EDIBLE = True       # i carnivori mangiano anche le spore (letargo profondo), non solo i batteri in letargo
 
 # 5) TRASFERIMENTO GENICO ORIZZONTALE
 HGT_RATE = 0.002          # probabilità per tick di contatto di ricevere un gene dal vicino

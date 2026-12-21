@@ -430,7 +430,8 @@ class World:
                             if d2 < b.vis2 and not a.fooled_by(b):
                                 if d2 < a.target_d2:
                                     a.target, a.target_d2 = b, d2   # preda più vicina
-                                a.seen.append((b.x - a.x, b.y - a.y, d2, EYE_FOOD))
+                                if d2 < a.eye_r2:        # (un carnivoro cieco non vede coi raggi)
+                                    a.seen.append((b.x - a.x, b.y - a.y, d2, EYE_FOOD))
                         else:
                             if a.cannibal and d2 < a.alt_d2:
                                 a.alt, a.alt_d2 = b, d2             # carnivoro più vicino
@@ -470,7 +471,8 @@ class World:
                         a.pack += 1
                     # raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
                     min_d = (a.radius + b.radius) * C.BODY_SCALE
-                    if d2 < min_d * min_d and a.can_eat(b):
+                    lunge = min_d * C.CATCH_REACH     # BALZO del carnivoro sulla preda
+                    if d2 < lunge * lunge and a.can_eat(b):
                         if b.biofilm and random.random() < self._biofilm_shield(b):
                             a.digest = C.CARNIVORE_DIGEST // 4   # la matrice del biofilm lo respinge
                         else:
@@ -636,6 +638,8 @@ class World:
             if not b.seen:
                 continue
             v = view[k_]
+            if v <= 0:
+                continue
             for dx, dy, dd, kind in b.seen:
                 rel = math.atan2(dy, dx) - b.heading
                 ray = int(round(rel / step)) % R

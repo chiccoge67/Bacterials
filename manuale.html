@@ -71,8 +71,8 @@ python main.py</div>
 <h2 id="campo">Campo, vista e minimappa</h2>
 <p>Il campo di gioco è <b>30000×20000</b> pixel virtuali. Sullo schermo se ne vede una porzione:
 la <b>vista</b>, cioè tutta la finestra tranne il pannello a destra. All'avvio la finestra occupa il
-90% della larghezza e il 75% dell'altezza dello schermo
-(su uno schermo 1920×1080 la vista è 1428×810 pixel). Le sue coordinate attuali sono scritte in alto nel pannello.</p>
+95% della larghezza e il 80% dell'altezza dello schermo
+(su uno schermo 1920×1080 la vista è 1524×864 pixel). Le sue coordinate attuali sono scritte in alto nel pannello.</p>
 <ul><li>Sposta la vista con <kbd>A</kbd> (sinistra), <kbd>D</kbd> (destra), <kbd>W</kbd> (su) e <kbd>Z</kbd> (giù):
 18 pixel per fotogramma, ×4 tenendo premuto <kbd>MAIUSC</kbd>.</li>
 <li><kbd>C</kbd> centra la vista sul batterio selezionato.</li>
@@ -140,7 +140,7 @@ La colonia parte con 40 batteri al centro del campo; il tetto massimo è 1500.</
 <li><b>Percepire</b> – legge i suoi 8 sensi.</li>
 <li><b>Pensare</b> – il cervello trasforma i sensi in due comandi: rotazione e spinta.</li>
 <li><b>Muoversi</b> – ruota (al massimo 0.25 radianti per tick, più un piccolo tremolio casuale, il moto browniano) e accelera fino a
-<code>spinta × velocità_max × movimento</code> (il moltiplicatore delle frecce SU/GIÙ, ×0.75 per i carnivori). L'attrito del liquido conserva il 85% della velocità a ogni tick. Sui bordi rimbalza.</li>
+<code>spinta × velocità_max × movimento</code> (il moltiplicatore delle frecce SU/GIÙ, ×0.85 per i carnivori). L'attrito del liquido conserva il 85% della velocità a ogni tick. Sui bordi rimbalza.</li>
 <li><b>Mangiare</b> – preleva nutriente dalla cella sotto di sé.</li>
 <li><b>Consumare</b> – paga il costo del metabolismo.</li>
 <li><b>Crescere</b> – se ha energia in eccesso, aumenta il raggio.</li>
@@ -200,9 +200,14 @@ un <b>carnivoro</b> recupera 0.06 energia per tick meno il suo metabolismo;</li>
 <p><b>Sfinimento.</b> Un vegetariano con meno del 10% di energia si ferma da solo a recuperare,
 qualunque cosa decida il cervello. Fugge comunque se vede lui stesso un carnivoro, ma non per un allarme passato dai compagni.</p>
 <p><b>Letargo.</b> Un vegetariano che arriva a energia zero non muore di fame: entra in <b>letargo</b>. Resta immobile
-con gli occhi chiusi per 1000 tick, senza consumare energia né acqua, poi si risveglia con il
+con gli occhi chiusi per 1000 tick (e i carnivori possono mangiarlo, come una spora), senza consumare energia né acqua, poi si risveglia con il
 25% dell'energia massima. Durante il letargo invecchia e può essere mangiato. Il pannello
 conta i batteri in letargo; la scheda del batterio selezionato mostra a che punto è.</p>
+<p><b>Risveglio per il cibo.</b> Dopo almeno 20 tick di letargo, ogni 10 tick il batterio
+si guarda intorno: sotto di sé e in 8 direzioni, fino a metà e fino al limite della sua vista (30 pixel,
+50 per le vedette). Se vede una cella con almeno 0.3 di cibo, si riprende subito con il
+15% dell'energia massima (abbastanza per non sentirsi sfinito), si gira verso il posto
+con più cibo, se lo ricorda e ci va a mangiare per ricaricarsi.</p>
 <div class=box><b>Il compromesso.</b> Fermarsi salva un batterio dalla fame, ma un vegetariano fermo è una preda
 facile. Un carnivoro affamato invece può fermarsi e aspettare: un agguato.</div>
 
@@ -287,16 +292,17 @@ carnivore, salvo una rara retromutazione (0.2% per figlia).</p>
 <li><b>Vita lunga</b>: vivono 5 volte più a lungo di un vegetariano con lo stesso gene <i>età massima</i>.</li>
 <li><b>Branco</b>: comunicano e collaborano (vedi sotto).</li></ul>
 <h3>Punti deboli</h3>
-<ul><li><b>Più lenti</b>: nuotano al 75% della loro velocità genetica, quindi
+<ul><li><b>Più lenti</b>: nuotano al 85% della loro velocità genetica, quindi
 da soli faticano a raggiungere un vegetariano.</li>
 <li><b>Solo prede</b>: non mangiano i nutrienti delle oasi; vivono solo dei batteri che catturano.</li>
-<li><b>Digestione</b>: dopo un pasto non possono cacciare per 60 tick.</li></ul>
+<li><b>Digestione</b>: dopo un pasto non possono cacciare per 40 tick.</li></ul>
 <h3>Caccia</h3>
 <p>Un carnivoro ha una vista migliore dei vegetariani: "vede" la preda più vicina entro 100 pixel
 (un vegetariano vede solo a 30 pixel) e la punta. Se la tocca e la preda non è troppo
-grande, la inghiotte:</p>
-<div class=formula>taglia massima preda = raggio × (1.2 + 0.35 × alleati entro 40 px)
-energia del pasto    = (energia preda + 4 × raggio_preda²) × 0.8</div>
+grande, la inghiotte. Non serve toccarla del tutto: con un <b>balzo</b> la cattura già a 1.3 volte
+la distanza di contatto.</p>
+<div class=formula>taglia massima preda = raggio × (1.4 + 0.35 × alleati entro 40 px)
+energia del pasto    = (energia preda + 4 × raggio_preda²) × 0.9</div>
 <h3>Intelligenza di branco</h3>
 <ol class=steps>
 <li><b>Richiamo</b>: un carnivoro che vede una preda la segnala a tutti i carnivori entro 130 pixel.</li>
@@ -405,8 +411,8 @@ in un gruppo numeroso e cambia comportamento.</p>
 <li>quando il cibo finisce o il quorum si perde, il biofilm si dissolve e i batteri si disperdono.</li></ul>
 <h3>4. Spore</h3>
 <p>Un vegetariano che va in letargo dove il nutriente diffuso è sotto 0.05 può diventare <b>spora</b>
-(probabilità = gene <i>sporulazione</i>). La spora è un granello marrone: non invecchia, non consuma, non può essere
-mangiata e non teme tossine né fagi. È trasportata a caso dal mezzo (0.4 pixel per tick) e
+(probabilità = gene <i>sporulazione</i>). La spora è un granello marrone: non invecchia, non consuma e non teme
+tossine né fagi, ma i carnivori la mangiano come un batterio in letargo. È trasportata a caso dal mezzo (0.4 pixel per tick) e
 <b>germina</b> quando il nutriente diffuso torna sopra 0.15. Dopo 20000 tick muore.</p>
 <h3>5. Trasferimento genico orizzontale</h3>
 <p>Due batteri dello stesso tipo che si toccano possono scambiarsi geni, come fanno i batteri veri con i plasmidi:
@@ -788,8 +794,8 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>WORLD_H</code></td><td class=num>20000</td><td>altezza del campo di gioco</td></tr>
 <tr><td><code>VIEW_W</code></td><td class=num>1000</td><td>larghezza della vista (usata solo se non si conosce lo schermo)</td></tr>
 <tr><td><code>VIEW_H</code></td><td class=num>720</td><td>altezza della vista (idem)</td></tr>
-<tr><td><code>WINDOW_W_FRAC</code></td><td class=num>0.9</td><td>all&#x27;avvio la finestra occupa il 90% della larghezza dello schermo...</td></tr>
-<tr><td><code>WINDOW_H_FRAC</code></td><td class=num>0.75</td><td>...e il 75% dell&#x27;altezza (la vista è la finestra meno il pannello)</td></tr>
+<tr><td><code>WINDOW_W_FRAC</code></td><td class=num>0.95</td><td>all&#x27;avvio la finestra occupa il 95% della larghezza dello schermo...</td></tr>
+<tr><td><code>WINDOW_H_FRAC</code></td><td class=num>0.8</td><td>...e il 80% dell&#x27;altezza (la vista è la finestra meno il pannello)</td></tr>
 <tr><td><code>PANEL_W</code></td><td class=num>300</td><td>pannello laterale con le statistiche</td></tr>
 <tr><td><code>PAN_SPEED</code></td><td class=num>18</td><td>pixel per fotogramma quando sposti la vista (A/D/W/Z), x4 con MAIUSC</td></tr>
 <tr><td><code>ZOOM_MIN</code></td><td class=num>0.033</td><td>zoom minimo (vedi tutto il campo)</td></tr>
@@ -884,13 +890,14 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>STARVATION_FOOD</code></td><td class=num>0.15</td><td>sotto questo nutriente nella cella = &quot;carestia&quot;</td></tr>
 <tr><td><code>CARNIVORE_REVERT</code></td><td class=num>0.002</td><td>probabilità che un carnivoro torni vegetariano</td></tr>
 <tr><td><code>CARNIVORE_LIFESPAN_FACTOR</code></td><td class=num>5</td><td>i carnivori vivono 5 volte più a lungo (età massima del gene × 5)</td></tr>
-<tr><td><code>CARNIVORE_SPEED_FACTOR</code></td><td class=num>0.75</td><td>i carnivori sono più lenti: 75% della loro velocità genetica</td></tr>
+<tr><td><code>CARNIVORE_SPEED_FACTOR</code></td><td class=num>0.85</td><td>i carnivori sono più lenti: 85% della loro velocità genetica (prima 75%)</td></tr>
 <tr><td><code>CARNIVORE_METABOLISM</code></td><td class=num>0.1</td><td>metabolismo più basso del 90%: consumano il 10% di un vegetariano</td></tr>
 <tr><td><code>CARNIVORE_PLANT_FACTOR</code></td><td class=num>0</td><td>i carnivori NON mangiano i nutrienti: solo prede</td></tr>
-<tr><td><code>PREY_SIZE_RATIO</code></td><td class=num>1.2</td><td>da solo inghiotte prede fino a 1.2 volte il suo raggio</td></tr>
-<tr><td><code>PREDATION_EFFICIENCY</code></td><td class=num>0.8</td><td>frazione dell&#x27;energia della preda che ottiene</td></tr>
+<tr><td><code>PREY_SIZE_RATIO</code></td><td class=num>1.4</td><td>da solo inghiotte prede fino a 1.4 volte il suo raggio (prima 1.2)</td></tr>
+<tr><td><code>PREDATION_EFFICIENCY</code></td><td class=num>0.9</td><td>frazione dell&#x27;energia della preda che ottiene (prima 0.8)</td></tr>
+<tr><td><code>CATCH_REACH</code></td><td class=num>1.3</td><td>BALZO: cattura una preda già a 1.3 volte la distanza di contatto</td></tr>
 <tr><td><code>PREY_BIOMASS</code></td><td class=num>4</td><td>energia extra per unità di raggio² della preda</td></tr>
-<tr><td><code>CARNIVORE_DIGEST</code></td><td class=num>60</td><td>tick di digestione dopo un pasto (non può cacciare)</td></tr>
+<tr><td><code>CARNIVORE_DIGEST</code></td><td class=num>40</td><td>tick di digestione dopo un pasto (non può cacciare; prima 60)</td></tr>
 <tr><td><code>SCENT_CELL</code></td><td class=num>40</td><td>griglia per &quot;fiutare&quot; prede e carnivori a distanza</td></tr>
 <tr><td><code>SCAVENGE_RATE</code></td><td class=num>0.8</td><td>energia che un carnivoro stacca da un cadavere per tick, per unità di raggio</td></tr>
 <tr><td><code>DIET_MIN_SKILL</code></td><td class=num>0.1</td><td>resa minima (con la specializzazione opposta) di prede o cadaveri</td></tr>
@@ -939,6 +946,10 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <h3>LETARGO dei vegetariani</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>DORMANCY_TICKS</code></td><td class=num>1000</td><td></td></tr>
 <tr><td><code>DORMANCY_WAKE_ENERGY</code></td><td class=num>0.25</td><td>energia al risveglio (frazione dell&#x27;energia massima)</td></tr>
+<tr><td><code>DORMANCY_FOOD_WAKE</code></td><td class=num>0.3</td><td>cibo minimo (in una cella) che lo fa risvegliare</td></tr>
+<tr><td><code>DORMANCY_FOOD_ENERGY</code></td><td class=num>0.15</td><td>energia con cui si risveglia (sopra la soglia di sfinimento del 10%)</td></tr>
+<tr><td><code>DORMANCY_LOOK_EVERY</code></td><td class=num>10</td><td>ogni quanti tick di letargo si guarda intorno</td></tr>
+<tr><td><code>DORMANCY_LOOK_MIN</code></td><td class=num>20</td><td>tick minimi di letargo prima di guardarsi intorno</td></tr>
 </table>
 <h3>Ambiente realistico</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>ENV_CELL</code></td><td class=num>200</td><td>lato di una cella dei campi ambientali (px): 150×100 celle</td></tr>
@@ -958,6 +969,7 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 <tr><td><code>SPORE_WAKE_FOOD</code></td><td class=num>0.15</td><td>la spora germina quando il nutriente diffuso torna sopra questo</td></tr>
 <tr><td><code>SPORE_DRIFT</code></td><td class=num>0.4</td><td>le spore sono trasportate a caso (px per tick)</td></tr>
 <tr><td><code>SPORE_LIFE</code></td><td class=num>20000</td><td>dopo questi tick la spora muore</td></tr>
+<tr><td><code>SPORE_EDIBLE</code></td><td class=num>True</td><td>i carnivori mangiano anche le spore (letargo profondo), non solo i batteri in letargo</td></tr>
 <tr><td><code>HGT_RATE</code></td><td class=num>0.002</td><td>probabilità per tick di contatto di ricevere un gene dal vicino</td></tr>
 <tr><td><code>TOXIN_EMIT</code></td><td class=num>1</td><td>tossina rilasciata per tick = gene tossina × raggio² × questo / 100</td></tr>
 <tr><td><code>TOXIN_DECAY</code></td><td class=num>0.85</td><td>la tossina si degrada (fattore per aggiornamento)</td></tr>
@@ -1133,7 +1145,10 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Finestra di gioco ridimensionata: all&#x27;avvio occupa il 90% della larghezza e il 75% dell&#x27;altezza dello schermo, centrata.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>I carnivori mangiano i vegetariani anche in letargo, spore comprese (prima le spore erano &quot;troppo dure&quot;: i carnivori le inseguivano senza poterle mangiare).</td></tr>
+<tr><td class=num>2026-12-21</td><td>Risveglio per il cibo: un batterio in letargo che vede del cibo vicino (sotto di sé o entro la sua vista) si riprende subito con un po&#x27; di energia e va a mangiare.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Carnivori più forti: velocità all&#x27;85% (prima 75%, restano più lenti dei vegetariani), balzo sulla preda (cattura a 1.3 volte la distanza di contatto), prede fino a 1.4 volte il loro raggio (prima 1.2), 90% dell&#x27;energia della preda (prima 80%), digestione di 40 tick (prima 60).</td></tr>
+<tr><td class=num>2026-12-21</td><td>Finestra di gioco ridimensionata e centrata (Chicco poi ha scelto il 95% della larghezza e l&#x27;80% dell&#x27;altezza dello schermo).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Altre 10 idee di intelligenza: cervello ricorrente con 2 celle di memoria, attenzione sui raggi degli occhi, modello degli altri (si mira dove l&#x27;altro sta andando), cultura (il sapere imparato passa a figlie e giovani senza i geni), specializzazione nel biofilm (raccoglitori, riproduttori, difensori), costruzione di muri e orti, scambio di informazioni e alleanze, evoluzione dei sensi (occhi, udito, olfatto), gioco dei giovani, indice di intelligenza (QI) nel pannello.</td></tr>
 <tr><td class=num>2026-12-21</td><td>AI avanzata (10 idee): occhi veri a 8 raggi, linguaggio che evolve (uscita voce), previsione del futuro con sorpresa e curiosità intrinseca, pianificazione del viaggio verso l&#x27;oasi, ormoni ed emozioni (fame, paura, sazietà), sonno che consolida i ricordi, fiducia e reputazione negli allarmi, falchi e colombe per il cibo conteso, finta morte e trappole vicino alle pozze, allevamento con il mouse (6/7) e arena dei campioni (O/P).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Strumenti: salvataggio e caricamento (K/L), grafici storici (H), cervello del selezionato (B), eventi ambientali (V o a caso), pennelli da dio (1-5), regioni isolate (X), modalità veloce (M e --veloce), esportazione CSV (J), segui un batterio con diario (I), suoni (U), elenco comandi (F1 o ?).</td></tr>

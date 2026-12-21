@@ -32,7 +32,7 @@ python main.py
 | Rotellina, E / Q | zoom avanti / indietro |
 | ESC | esci |
 
-Il campo di gioco è 30000×20000 pixel: la finestra (all'avvio il 90% della larghezza e il 75% dell'altezza dello schermo) ne mostra una porzione (la vista) e la minimappa in basso a destra mostra tutto il campo.
+Il campo di gioco è 30000×20000 pixel: la finestra (all'avvio il 95% della larghezza e l'80% dell'altezza dello schermo) ne mostra una porzione (la vista) e la minimappa in basso a destra mostra tutto il campo.
 
 Senza grafica: `python main.py --veloce 20000 --seme 3` (alla fine salva ed esporta i CSV).
 
@@ -51,7 +51,7 @@ I segui un batterio con il suo diario · U suoni ·
 - **Muoversi**: il cervello riceve 29 sensi (naso, 8 occhi con attenzione, memoria, 2 celle di memoria lunga, voce sentita, sorpresa, ormoni) e decide rotazione, spinta, scatto e voce. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.
 - **Acqua**: pozze vicino alle oasi. La riserva d'acqua cala sempre; con sete il batterio va alla pozza più vicina a bere; a riserva vuota si disidrata e può morire di sete.
 - **Vista**: i vegetariani vedono a 30 px, i carnivori a 100 px. L'allarme dei vegetariani si passa entro 260 px, il doppio del richiamo dei carnivori.
-- **Riposo e letargo**: un vegetariano fermo non consuma e si ricarica; sotto il 10% di energia si ferma da solo; a energia zero va in letargo per 1000 tick e poi si risveglia ricaricato invece di morire.
+- **Riposo e letargo**: un vegetariano fermo non consuma e si ricarica; sotto il 10% di energia si ferma da solo; a energia zero va in letargo per 1000 tick e poi si risveglia ricaricato invece di morire; se in letargo vede del cibo vicino si riprende subito e va a mangiare.
 - **Ambiente realistico**: chemiotassi sui nutrienti che si diffondono, quorum sensing e biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni di tolleranza, rifiuti metabolici, batteriofagi. Tasto T per vedere le mappe dell'ambiente.
 - **Specie**: le linee che si allontanano geneticamente dal fondatore diventano nuove specie; tasto G per l'albero genealogico.
 - **Intelligenza**: memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma, imitazione, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità.
@@ -64,7 +64,7 @@ I segui un batterio con il suo diario · U suoni ·
 - **Cannibali**: quando le prede scarseggiano alcuni carnivori mutano in cannibali (bordo giallo), che mangiano anche altri carnivori ma preferiscono sempre i vegetariani.
 - **Allarme e richiamo**: un vegetariano che vede un carnivoro dà l'allarme, che passa di compagno in compagno e fa fuggire tutti; un carnivoro che vede una preda richiama il branco, e il richiamo viene ripetuto dai compagni.
 - **Urti**: niente sovrapposizioni; dopo un urto il batterio sceglie la direzione più libera.
-- **Carnivori**: con il cibo scarso un vegetariano può mutare in carnivoro (rosso). I carnivori sono più lenti ma si segnalano le prede via radio, cacciano in branco e dividono il pasto.
+- **Carnivori**: con il cibo scarso un vegetariano può mutare in carnivoro (rosso). I carnivori sono un po' più lenti (85%), catturano con un balzo e possono mangiare prede fino a 1,4 volte la loro taglia ma si segnalano le prede via radio, cacciano in branco e dividono il pasto.
 
 ## File
 

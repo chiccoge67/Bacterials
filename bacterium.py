@@ -444,6 +444,17 @@ class Bacterium:
                 self.dormant = 0
                 self.energy = C.DORMANCY_WAKE_ENERGY * self.max_energy
                 self.log(world.tick, "si risveglia dal letargo")
+            elif (self.dormant >= C.DORMANCY_LOOK_MIN
+                  and (self.dormant + self.id) % C.DORMANCY_LOOK_EVERY == 0):
+                # CIBO VICINO: se lo vede (sotto di sé o entro la sua vista) si
+                # riprende con un po' di energia e ci va
+                spot = self.food_in_sight(world)
+                if spot is not None:
+                    self.dormant = 0
+                    self.energy = max(self.energy, C.DORMANCY_FOOD_ENERGY * self.max_energy)
+                    self.food_mem = (spot[0], spot[1], world.tick, spot[2])
+                    self.heading = math.atan2(spot[1] - self.y, spot[0] - self.x)
+                    self.log(world.tick, "vede del cibo vicino: esce dal letargo per mangiare")
             if self.age > self.lifespan:
                 self.die("vecchiaia")
             return
@@ -626,6 +637,23 @@ class Bacterium:
         """Scrive una riga nel diario del batterio."""
         self.diary.append((tick, text))
 
+    def food_in_sight(self, world):
+        """Cibo vicino: guarda sotto di sé e in 8 direzioni fino alla sua vista.
+        Restituisce (x, y, quanto) del posto con più cibo, o None."""
+        best = None
+        here = world.food_at(self.x, self.y)
+        if here >= C.DORMANCY_FOOD_WAKE:
+            best = (self.x, self.y, here)
+        view = C.SENTINEL_VIEW if self.is_sentinel else C.VEG_VIEW
+        for k in range(8):
+            a = k * math.pi / 4
+            for d in (view / 2, view):
+                x, y = self.x + math.cos(a) * d, self.y + math.sin(a) * d
+                f = world.food_at(x, y)
+                if f >= C.DORMANCY_FOOD_WAKE and (best is None or f > best[2]):
+                    best = (x, y, f)
+        return best
+
     def dream(self):
         """SONNO CHE CONSOLIDA: rivive un ricordo importante e ne rafforza la
         lezione (premiata se era andata bene, punita se era andata male)."""
@@ -676,7 +704,7 @@ class Bacterium:
         ratio = C.PREY_SIZE_RATIO + C.PACK_SIZE_BONUS * self.pack
         # i cannibali possono mangiare anche altri carnivori
         return (self.predator and self.alive and prey.alive and prey is not self
-                and not prey.spore                       # le spore sono troppo dure
+                and (C.SPORE_EDIBLE or not prey.spore)   # anche in letargo profondo (spora) si mangia
                 and not (prey.predator and self.is_kin(prey))   # i parenti non si mangiano
                 and not self.fooled_by(prey)             # crede che sia morto
                 and (not prey.predator or self.cannibal)

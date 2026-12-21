@@ -19,8 +19,15 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
-    ("2026-12-21", "Finestra di gioco ridimensionata: all'avvio occupa il 90% della larghezza e il 75% dell'altezza "
-                   "dello schermo, centrata."),
+    ("2026-12-21", "I carnivori mangiano i vegetariani anche in letargo, spore comprese (prima le spore erano "
+                   "\"troppo dure\": i carnivori le inseguivano senza poterle mangiare)."),
+    ("2026-12-21", "Risveglio per il cibo: un batterio in letargo che vede del cibo vicino (sotto di sé o entro la "
+                   "sua vista) si riprende subito con un po' di energia e va a mangiare."),
+    ("2026-12-21", "Carnivori più forti: velocità all'85% (prima 75%, restano più lenti dei vegetariani), balzo "
+                   "sulla preda (cattura a 1.3 volte la distanza di contatto), prede fino a 1.4 volte il loro raggio "
+                   "(prima 1.2), 90% dell'energia della preda (prima 80%), digestione di 40 tick (prima 60)."),
+    ("2026-12-21", "Finestra di gioco ridimensionata e centrata (Chicco poi ha scelto il 95% della larghezza e "
+                   "l'80% dell'altezza dello schermo)."),
     ("2026-12-21", "Altre 10 idee di intelligenza: cervello ricorrente con 2 celle di memoria, attenzione sui raggi "
                    "degli occhi, modello degli altri (si mira dove l'altro sta andando), cultura (il sapere imparato "
                    "passa a figlie e giovani senza i geni), specializzazione nel biofilm (raccoglitori, riproduttori, "
@@ -423,9 +430,14 @@ un <b>carnivoro</b> recupera {fmt(C.REST_RECOVERY)} energia per tick meno il suo
 <p><b>Sfinimento.</b> Un vegetariano con meno del {fmt(C.EXHAUSTED*100)}% di energia si ferma da solo a recuperare,
 qualunque cosa decida il cervello. Fugge comunque se vede lui stesso un carnivoro, ma non per un allarme passato dai compagni.</p>
 <p><b>Letargo.</b> Un vegetariano che arriva a energia zero non muore di fame: entra in <b>letargo</b>. Resta immobile
-con gli occhi chiusi per {C.DORMANCY_TICKS} tick, senza consumare energia né acqua, poi si risveglia con il
+con gli occhi chiusi per {C.DORMANCY_TICKS} tick (e i carnivori possono mangiarlo, come una spora), senza consumare energia né acqua, poi si risveglia con il
 {fmt(C.DORMANCY_WAKE_ENERGY*100)}% dell'energia massima. Durante il letargo invecchia e può essere mangiato. Il pannello
 conta i batteri in letargo; la scheda del batterio selezionato mostra a che punto è.</p>
+<p><b>Risveglio per il cibo.</b> Dopo almeno {C.DORMANCY_LOOK_MIN} tick di letargo, ogni {C.DORMANCY_LOOK_EVERY} tick il batterio
+si guarda intorno: sotto di sé e in 8 direzioni, fino a metà e fino al limite della sua vista ({C.VEG_VIEW} pixel,
+{C.SENTINEL_VIEW} per le vedette). Se vede una cella con almeno {fmt(C.DORMANCY_FOOD_WAKE)} di cibo, si riprende subito con il
+{fmt(round(C.DORMANCY_FOOD_ENERGY*100))}% dell'energia massima (abbastanza per non sentirsi sfinito), si gira verso il posto
+con più cibo, se lo ricorda e ci va a mangiare per ricaricarsi.</p>
 <div class=box><b>Il compromesso.</b> Fermarsi salva un batterio dalla fame, ma un vegetariano fermo è una preda
 facile. Un carnivoro affamato invece può fermarsi e aspettare: un agguato.</div>
 
@@ -489,7 +501,8 @@ da soli faticano a raggiungere un vegetariano.</li>
 <h3>Caccia</h3>
 <p>Un carnivoro ha una vista migliore dei vegetariani: "vede" la preda più vicina entro {C.CARN_VIEW} pixel
 (un vegetariano vede solo a {C.VEG_VIEW} pixel) e la punta. Se la tocca e la preda non è troppo
-grande, la inghiotte:</p>
+grande, la inghiotte. Non serve toccarla del tutto: con un <b>balzo</b> la cattura già a {fmt(C.CATCH_REACH)} volte
+la distanza di contatto.</p>
 <div class=formula>taglia massima preda = raggio × ({fmt(C.PREY_SIZE_RATIO)} + {fmt(C.PACK_SIZE_BONUS)} × alleati entro {C.PACK_RADIUS} px)
 energia del pasto    = (energia preda + {fmt(C.PREY_BIOMASS)} × raggio_preda²) × {fmt(C.PREDATION_EFFICIENCY)}</div>
 <h3>Intelligenza di branco</h3>
@@ -600,8 +613,8 @@ in un gruppo numeroso e cambia comportamento.</p>
 <li>quando il cibo finisce o il quorum si perde, il biofilm si dissolve e i batteri si disperdono.</li></ul>
 <h3>4. Spore</h3>
 <p>Un vegetariano che va in letargo dove il nutriente diffuso è sotto {fmt(C.SPORE_FOOD)} può diventare <b>spora</b>
-(probabilità = gene <i>sporulazione</i>). La spora è un granello marrone: non invecchia, non consuma, non può essere
-mangiata e non teme tossine né fagi. È trasportata a caso dal mezzo ({fmt(C.SPORE_DRIFT)} pixel per tick) e
+(probabilità = gene <i>sporulazione</i>). La spora è un granello marrone: non invecchia, non consuma e non teme
+tossine né fagi, ma i carnivori la mangiano come un batterio in letargo. È trasportata a caso dal mezzo ({fmt(C.SPORE_DRIFT)} pixel per tick) e
 <b>germina</b> quando il nutriente diffuso torna sopra {fmt(C.SPORE_WAKE_FOOD)}. Dopo {C.SPORE_LIFE} tick muore.</p>
 <h3>5. Trasferimento genico orizzontale</h3>
 <p>Due batteri dello stesso tipo che si toccano possono scambiarsi geni, come fanno i batteri veri con i plasmidi:

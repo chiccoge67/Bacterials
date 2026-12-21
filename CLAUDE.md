@@ -150,10 +150,25 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     sotto 0.1); gioco dei giovani vicino ad adulti parenti; indice di
     intelligenza (`World._measure_iq`, 100 = prima misura). Ora 29 ingressi.
 
-21. Finestra: all'avvio occupa il 90% della larghezza e il 75% dell'altezza
+21. Finestra: all'avvio occupa il 95% della larghezza e l'80% dell'altezza
     dello schermo (`WINDOW_W_FRAC`, `WINDOW_H_FRAC`), centrata; `main.py`
     ricalcola `C.VIEW_W`/`C.VIEW_H` prima di aprirla (VIEW_W/H in config sono
     solo il ripiego). Tutto il disegno legge `C.VIEW_W`/`C.VIEW_H` al momento.
+
+22. Risveglio per il cibo: in letargo, ogni `DORMANCY_LOOK_EVERY` tick
+    (dopo `DORMANCY_LOOK_MIN`) il batterio guarda sotto di sé e in 8
+    direzioni fino alla vista; con cibo ≥ `DORMANCY_FOOD_WAKE` si sveglia con
+    il 15% di energia (sopra la soglia di sfinimento), punta il cibo e se lo
+    ricorda (`Bacterium.food_in_sight`).
+
+23. Carnivori più forti (chiesto da Chicco, che qui ha voluto cambiare
+    l'equilibrio): velocità 85% (resta sotto i vegetariani), `CATCH_REACH`
+    1.3 (balzo), `PREY_SIZE_RATIO` 1.4, `PREDATION_EFFICIENCY` 0.9,
+    `CARNIVORE_DIGEST` 40. Chicco ha cambiato a mano la finestra a 95% × 80%.
+
+24. I carnivori mangiano i vegetariani in letargo e anche le spore
+    (`SPORE_EDIBLE = True`, chiesto da Chicco). Prima il 40% dei bersagli dei
+    carnivori era una spora che non potevano mangiare.
 
 ## Prossimi lavori
 
@@ -168,6 +183,8 @@ Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
   le cose evolvano naturalmente". Non correggere l'equilibrio a mano se non
   lo chiede lui. Con l'AI di gruppo (prova del 21/12): seme 2 a 8000 tick
   788 vegetariani e 272 carnivori; seme 5 498 vegetariani e solo 2 carnivori.
+  Con il risveglio per il cibo: seme 2 1065 vegetariani e 210 carnivori;
+  seme 5 344 vegetariani e carnivori estinti a 8000 tick.
 - Indice di intelligenza: la base (100) è la prima misura, presa quando la
   colonia è piccola e il cibo abbonda, quindi poi il QI sta sotto 100
   (55–78 nelle prove). Muri costruiti e difensori del biofilm per ora
