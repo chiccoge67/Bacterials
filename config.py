@@ -145,6 +145,11 @@ GENES = {
     "mutator":       (0.0, 1.0, 0.05),   # BIOLOGIA: ceppo mutatore (corregge male il DNA: figli più diversi)
     "pigment":       (0.0, 1.0, 0.1),    # BIOLOGIA: pigmenti che proteggono dai raggi UV di mezzogiorno
     "magneto":       (0.0, 1.0, 0.05),   # BIOLOGIA: magnetosomi, bussola interna per viaggiare dritto
+    "gram":          (0.0, 1.0, 0.3),    # NATURA: parete (0 = Gram-negativo, 1 = Gram-positivo)
+    "capsule":       (0.0, 1.0, 0.15),   # NATURA: capsula viscida (protegge, ma pesa)
+    "t6ss":          (0.0, 1.0, 0.1),    # NATURA: siringa molecolare contro le colonie nemiche
+    "nfix":          (0.0, 1.0, 0.1),    # NATURA: azotofissatore
+    "osmo":          (0.0, 1.0, 0.2),    # NATURA: osmoprotettori contro il sale
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -710,6 +715,7 @@ ACETATE_GAIN = 0.03       # energia per tick dall'acetato (cross-feeding, solo c
 ACETATE_ACID = 0.02       # l'acetato acidifica (pH più basso)
 ACETATE_DECAY = 0.9
 OVERFLOW_FOOD = 0.85      # metabolismo di trabocco: con cibo oltre l'85% anche chi respira fa un po' di acetato
+SHADE = 0.15              # ombra: la luce per la fotosintesi cala con i vicini (÷ (1 + questo × vicini))
 PHOTO_GAIN = 0.12         # fotosintesi: energia per tick in piena luce (× gene)
 PHOTO_COST = 0.02         # costo dei pigmenti fotosintetici (× gene)
 Q10 = 1.5                 # metabolismo e crescita ×1.5 ogni "10 gradi" (0.5 di temperatura nel campo 0..1)
@@ -803,3 +809,98 @@ CIRCADIAN_REST = 0.7      # di notte i fotosintetici riposano (metabolismo al 70
 TRANSPOSON = 0.003        # trasposone: un gene a caso si spegne (va al minimo) in una figlia su ~300
 GENE_DUP = 0.003          # duplicazione genica: un gene a caso si rafforza
 GENE_DUP_BOOST = 0.15     # ...di questa frazione dell'intervallo
+
+# --- Natura (secondo blocco di migliorie, natura.py) ---------------------------------
+# Bdellovibrio: piccoli predatori che entrano nella preda
+BDELLO_FIRST = 2000       # i primi arrivano a questo tick
+BDELLO_EVERY = 1500       # poi ogni quanti tick controlla se ne servono altri
+BDELLO_MIN = 4            # ...se ce ne sono meno di così
+BDELLO_ARRIVE = 8         # quanti ne arrivano
+BDELLO_ARRIVE_DIST = 300  # a che distanza da un batterio a caso
+BDELLO_SPEED = 2.6        # velocità (molto più veloci dei batteri)
+BDELLO_VIEW = 120         # distanza a cui sentono le prede
+BDELLO_LIFE = 700         # tick di vita senza preda
+BDELLO_TICKS = 180        # tick dentro la preda prima di farla esplodere
+BDELLO_BURST = 4          # nuovi Bdellovibrio che escono
+BDELLO_MAX = 120          # al massimo
+GRAM_POSITIVE = 0.5       # gene gram sopra questo: Gram-positivo, immune al Bdellovibrio
+# parete e capsula
+GRAM_DRY = 0.3            # un Gram-positivo perde fino al 30% d'acqua in meno
+GRAM_BACT = 0.5           # le batteriocine colpiscono i Gram-positivi fino al 50% in meno
+GRAM_COST = 0.006         # costo per tick della parete spessa (× gene)
+ANTIBIOTIC_GRAM = 0.02    # danno extra per tick durante la pioggia di antibiotici (× gene gram)
+CAPSULE_GRAZE = 0.5       # probabilità (× gene) che il morso di un protozoo scivoli via
+CAPSULE_PHAGE = 0.5       # infezioni da fago in meno (× gene)
+CAPSULE_DRY = 0.3         # acqua persa in meno (× gene)
+CAPSULE_BDELLO = 0.6      # probabilità (× gene) di respingere il Bdellovibrio
+CAPSULE_SLOW = 0.15       # velocità in meno (× gene)
+CAPSULE_COST = 0.008      # costo per tick (× gene)
+# siringa molecolare (T6SS)
+T6SS_FIRE = 0.2           # probabilità di colpo per tick di contatto (× gene)
+T6SS_DAMAGE = 1.5         # energia tolta al nemico
+T6SS_COST = 0.01          # costo per tick (× gene)
+# fagi temperati
+LYSOGENY = 0.3            # probabilità che un fago diventi profago invece di uccidere
+PROPHAGE_INDUCE = 0.004   # probabilità per tick di risveglio sotto stress (SOS, UV)
+PROPHAGE_SPONT = 0.00003  # probabilità per tick di risveglio spontaneo
+LYSO_BONUS = 0.05         # conversione lisogenica: resa del cibo +5%
+ABI_CHANCE = 0.3          # suicidio altruista: probabilità (× gene phage_res) quando è infettato
+LYSIS_FOOD = 1.5          # cibo liberato da una cellula che esplode
+# azoto
+N_BASE = 0.7              # azoto medio del terreno (0-1)
+N_USE = 0.0004            # consumo per tick per batterio attivo nella cella grande
+N_REGEN = 0.0005          # ritorno verso N_BASE per tick
+N_FIX = 0.002             # azoto fissato per tick (× gene × assenza di ossigeno)
+N_RAIN = 0.05             # azoto portato dalla pioggia (fulmini) a ogni aggiornamento
+N_MIN_GROWTH = 0.5        # senza azoto si cresce al 50%
+NFIX_COST = 0.02          # la nitrogenasi costa (per tick × gene)
+# umidità e sale
+MOIST_EVERY = 500         # ogni quanti tick si ricalcola l'umidità (le pozze cambiano)
+MOIST_SPREAD = 8          # quanto si allarga l'umidità attorno all'acqua (celle grandi)
+MOIST_DECAY = 0.85        # a ogni cella di distanza l'umidità cala così
+MOIST_MIN_SPEED = 0.85    # nel secco si nuota all'85%
+MOIST_SAVE = 0.3          # sul terreno umido si perde fino al 30% d'acqua in meno
+DEW_MOIST = 0.3           # la rugiada inumidisce all'alba
+EVAPORATION = 0.5         # col caldo massimo si perde il 50% d'acqua in più
+SALINA_SALT = 0.9         # sale al centro della salina
+SALINA_RADIUS = 6         # raggio della salina (celle grandi)
+POND_SALT = 0.25          # sale sulle rive in piena estate
+SALT_DAMAGE = 0.05        # danno per tick per unità di sale sopra il gene osmo
+OSMO_COST = 0.005         # costo degli osmoprotettori (× gene)
+# temperatura
+HOT_SPRING_HEAT = 0.45    # la sorgente calda alza la temperatura di tanto al centro
+HOT_SPRING_RADIUS = 4     # raggio (celle grandi)
+HOT_SPRING_IRON = 0.5     # ferro in più vicino alla sorgente
+ACCLIM_RATE = 0.002       # velocità di acclimatazione per tick
+ACCLIM_MAX = 0.15         # quanto si sposta al massimo la temperatura preferita
+COLD_SHOCK = 0.25         # calo di temperatura che provoca lo shock
+COLD_SHOCK_TICKS = 100
+COLD_SHOCK_SPEED = 0.6
+# fame
+RPOS_HUNGER = 0.8         # fame oltre la quale parte il conto per la fase stazionaria
+RPOS_TICKS = 300          # tick di fame per entrare in fase stazionaria
+RPOS_PROTECT = 0.6        # in fase stazionaria i danni sono al 60%
+RPOS_METAB = 0.8
+RPOS_GROWTH = 0.5
+SKF_CHANCE = 0.5          # probabilità di cannibalismo (× gene sporulation) invece di andare in letargo
+SKF_TAKE = 0.5            # frazione dell'energia della sorella che prende
+FLAGELLA_BIOFILM = 0.3    # nel biofilm il costo della velocità è al 30%
+# spore
+FRUIT_HUNGER = 0.85       # fame per radunarsi in un corpo fruttifero
+FRUIT_RANGE = 1500        # solo se il centro della colonia è entro questa distanza
+FRUIT_PULL = 0.4          # forza del richiamo verso il centro
+FRUIT_MIN = 5             # vicini per essere una spora "del corpo fruttifero"
+FRUIT_AGE = 0.5           # le spore del corpo fruttifero invecchiano a metà velocità
+WIND_CHANCE = 0.0002      # probabilità per tick che una spora sia portata dal vento
+WIND_MIN = 300
+WIND_MAX = 2500
+# genetica
+TA_KILL = 0.1             # chi perde del tutto il plasmide muore con questa probabilità
+COMPETENCE_HUNGER = 0.7   # fame oltre la quale si diventa competenti
+TRANSFORM_CHANCE = 0.002  # probabilità per tick di prendere DNA
+TRANSFORM_RANGE = 80      # da un cadavere entro questa distanza
+# protozoi che evolvono
+PROTO_MUT = 0.08          # mutazione della velocità e dei gusti alla divisione
+# osservazione
+NEWS_KEEP = 6             # notizie in diretta mostrate
+NEWS_TICKS = 1500         # per quanti tick resta una notizia

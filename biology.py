@@ -261,7 +261,7 @@ class Biology:
         if f_age > C.SENESCENCE_START:
             metab *= 1.0 + C.SENESCENCE_COST * (f_age - C.SENESCENCE_START) / (1 - C.SENESCENCE_START)
         # shock termico
-        b.heat_shock = abs(T - g["temp_opt"]) > C.HEAT_SHOCK
+        b.heat_shock = abs(T - g["temp_opt"] - b.temp_shift) > C.HEAT_SHOCK
         if b.heat_shock:
             metab *= C.HEAT_SHOCK_METAB
         # risposta stringente
@@ -306,14 +306,17 @@ class Biology:
             self.counts["acetato"] = self.counts.get("acetato", 0) + 1
         # FOTOSINTESI
         if g["photo"] > 0.1 and self.light > 0 and not b.dormant:
-            b.energy = min(b.max_energy, b.energy + C.PHOTO_GAIN * g["photo"] * self.light * k)
+            # (OMBRA: in mezzo alla folla arriva meno luce)
+            b.energy = min(b.max_energy, b.energy + C.PHOTO_GAIN * g["photo"] * self.light * k
+                           / (1.0 + C.SHADE * b.neighbors))
         # UV di mezzogiorno
         b.uv = self.noon and not b.biofilm
         if b.uv:
             dmg += C.UV_DAMAGE * (1 - g["pigment"]) * k * km
         # FERRO: limita la crescita; i siderofori della cella aiutano tutti
         iron = min(1.0, self.iron[i, j] * (1 + C.IRON_GAIN_SID * min(1.0, self.siderophore[i, j] / 3)))
-        b.bio_grow *= C.IRON_MIN_GROWTH + (1 - C.IRON_MIN_GROWTH) * iron
+        b.iron_f = C.IRON_MIN_GROWTH + (1 - C.IRON_MIN_GROWTH) * iron
+        b.bio_grow *= b.iron_f
         # ESOENZIMI condivisi e temperatura degli enzimi
         b.exo = (float(self.exo[0, i, j]), float(self.exo[1, i, j]))
         b.enzyme_temp = 1.0 - C.TEMP_ENZYME * min(1.0, abs(T - g["temp_opt"]) * 2)
@@ -361,9 +364,22 @@ class Biology:
             enemy = any(fld[c] > 0.5 for c in range(nc) if c != b.colony)
             if not enemy:
                 g.genes["bacteriocin"] = max(0.0, g["bacteriocin"] - C.PLASMID_LOSS)
+                if g["bacteriocin"] < 0.05:
+                    g.genes["bacteriocin"] = 0.0          # plasmide perso del tutto
+                if g["bacteriocin"] == 0.0 and random.random() < C.TA_KILL:
+                    # DIPENDENZA DAL PLASMIDE: l'antitossina finisce, la tossina resta
+                    b.log(w.tick, "perde il plasmide: il sistema tossina-antitossina lo uccide")
+                    b.die("dipendenza dal plasmide")
+                    w.natura.count("morti per dipendenza dal plasmide")
+                    return dmg
         # RUGIADA
         if self.dawn:
             b.water = min(1.0, b.water + C.DEW_WATER * 50)
         # FATICA (recupero)
         b.fatigue = max(0.0, b.fatigue - C.FATIGUE_RECOVER * k)
         return dmg
+
+
+# secondo blocco (natura.py): numerato di seguito a questo
+from natura import MIGLIORIE_NATURA  # noqa: E402
+MIGLIORIE += MIGLIORIE_NATURA

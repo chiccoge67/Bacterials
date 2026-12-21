@@ -14,6 +14,7 @@ from pathlib import Path
 
 import config as C
 import biology
+import natura
 import dashboard
 import genome
 
@@ -21,6 +22,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", f"Natura: altre {len(natura.MIGLIORIE_NATURA)} migliorie (Bdellovibrio, fagi temperati, siringa T6SS, parete "
+                   "di Gram e capsula, azoto e azotofissatori, umidità, sale, sorgente calda, acclimatazione, fase "
+                   "stazionaria, corpi fruttiferi, vento sulle spore, protozoi che evolvono, notizie in diretta, "
+                   "record, indice di diversità, foto con F12)."),
     ("2026-12-22", f"Biologia reale: {len(biology.MIGLIORIE)} regole numerate prese dai batteri veri (ossigeno, luce, "
                    "stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, "
                    "fermentazione, diauxia, ...). Sesta scheda della dashboard, nuove mappe ed eventi; i nuotatori "
@@ -117,6 +122,11 @@ CRONOLOGIA = [
 ]
 
 GENI_DESCR = {
+    "gram": ("Parete di Gram", "0 = Gram-negativo (membrana esterna: resiste agli antibiotici), 1 = Gram-positivo (parete spessa: perde meno acqua, immune al Bdellovibrio, meno colpito dalle batteriocine). La parete spessa costa."),
+    "capsule": ("Capsula", "Strato viscido attorno alla cellula: protegge da protozoi, fagi, secchezza e Bdellovibrio, ma rallenta e costa."),
+    "t6ss": ("Siringa T6SS", "A contatto con un batterio di una colonia nemica (non alleata) gli inietta una tossina. Costa tenerla carica."),
+    "nfix": ("Azotofissatore", "Cattura l'azoto dall'aria e lo rilascia nel terreno; funziona solo con poco ossigeno o nel biofilm. Costa."),
+    "osmo": ("Osmoprotettori", "Soluti compatibili che proteggono dal sale (salina, rive salmastre d'estate). Costano."),
     "aerobic": ("Aerobico", "Quanto usa l'ossigeno: alto = resa migliore dove c'è ossigeno, ma soffre dove manca; basso = fermenta (resa minore, produce acetato)."),
     "photo": ("Fotosintesi", "Ricava un po' di energia dalla luce di giorno; costa mantenere i pigmenti."),
     "siderophore": ("Sideroforo", "Produce molecole che catturano il ferro; il ferro raccolto aiuta a crescere anche i vicini (che possono approfittarne)."),
@@ -321,7 +331,8 @@ python main.py</div>
 <tr><td><kbd>S</kbd></td><td>Mostra il raggio di percezione di tutti i batteri</td></tr>
 <tr><td><kbd>T</kbd></td><td>Cambia la mappa dell'ambiente sopra il campo: nessuna, temperatura, pH, tossine, rifiuti, fagi, quorum, nutrienti diffusi</td></tr>
 <tr><td><kbd>G</kbd></td><td>Mostra / nasconde l'albero genealogico delle specie</td></tr>
-<tr><td><kbd>TAB</kbd></td><td><b>Dashboard</b>: panoramica, colonie, ecologia, evoluzione dei geni e parametri da cambiare in tempo reale</td></tr>
+<tr><td><kbd>TAB</kbd></td><td><b>Dashboard</b>: panoramica, colonie, ecologia, evoluzione dei geni, biologia e parametri da cambiare in tempo reale</td></tr>
+<tr><td><kbd>F12</kbd></td><td>Foto della finestra, salvata in <code>esportazioni/</code></td></tr>
 <tr><td><kbd>F1</kbd> o <kbd>?</kbd></td><td>Elenco di tutti i comandi sullo schermo</td></tr>
 <tr><td><kbd>K</kbd> / <kbd>L</kbd></td><td>Salva la colonia / carica l'ultimo salvataggio (premendo ancora L, quelli più vecchi)</td></tr>
 <tr><td><kbd>H</kbd></td><td>Finestra dei grafici storici</td></tr>
@@ -1023,16 +1034,43 @@ lineetta indica il valore iniziale; "Ripristina valori iniziali" torna a quelli 
 scritti in <code>config.py</code>.</li></ul>
 
 <h2 id="biologia">Biologia reale: le migliorie numerate</h2>
-<p>Oltre alle grandi novità qui sopra, il file <code>biology.py</code> aggiunge {len(biology.MIGLIORIE)} regole prese da quello che
+<p>Oltre alle grandi novità qui sopra, i file <code>biology.py</code> e <code>natura.py</code> aggiungono {len(biology.MIGLIORIE)} regole prese da quello che
 succede davvero ai batteri. Sono calcolate su griglie a grana grossa ogni {C.ENV_UPDATE_EVERY} tick (ossigeno, acetato, ferro,
 siderofori, esoenzimi, segnali di morte, luce e stagioni) e poi applicate a ogni batterio come fattori su metabolismo,
-crescita, velocità e resa del cibo. Nuove mappe con il tasto <kbd>T</kbd>: ossigeno, acetato, ferro, segnali di morte.
+crescita, velocità e resa del cibo. Nuove mappe con il tasto <kbd>T</kbd>: ossigeno, acetato, ferro, segnali di morte, azoto, umidità, sale.
 Nuovi geni: <i>aerobico</i>, <i>fotosintesi</i>, <i>sideroforo</i>, <i>mutatore</i>, <i>pigmento</i>, <i>magneto</i>.
 Nuovi eventi (tasto <kbd>V</kbd>): pioggia, ondata di calore, fioritura, metalli pesanti. Il giorno e la notte scuriscono la
 vista; l'orologio e la stagione sono in alto.</p>
 <p>I nuotatori ora <b>esplorano</b> i fiumi: ogni {C.RIVER_LOOK_EVERY} tick un nuotatore in forze (energia sopra
 {fmt(round(C.RIVER_VENTURE_ENERGY*100))}%) guarda entro {C.RIVER_LOOK} pixel e, con probabilità {fmt(C.RIVER_VENTURE)}, si avventura verso
 il fiume per {C.RIVER_VENTURE_TICKS} tick per colonizzare l'altra riva.</p>
+<h3>Secondo blocco: la natura intorno (natura.py)</h3>
+<p>Dalla voce {len(biology.MIGLIORIE) - len(natura.MIGLIORIE_NATURA) + 1} in poi le migliorie vengono da <code>natura.py</code>:</p>
+<ul><li><b>Bdellovibrio</b> (puntini gialli con la coda): dal tick {C.BDELLO_FIRST} arrivano {C.BDELLO_ARRIVE} piccoli batteri predatori,
+velocissimi (velocità {fmt(C.BDELLO_SPEED)}), che sentono le prede entro {C.BDELLO_VIEW} px. Entrano nella preda (che diventa un
+<b>bdelloplasto</b>: rotondo, fermo, con un puntino giallo dentro) e dopo {C.BDELLO_TICKS} tick la fanno esplodere uscendone in
+{C.BDELLO_BURST}. Senza preda muoiono dopo {C.BDELLO_LIFE} tick. I Gram-positivi (gene <i>gram</i> ≥ {fmt(C.GRAM_POSITIVE)}) sono immuni; la capsula
+li respinge con probabilità {fmt(C.CAPSULE_BDELLO)} × gene.</li>
+<li><b>Fagi temperati</b>: un fago che infetta diventa profago nel {fmt(round(C.LYSOGENY*100))}% dei casi; il lisogeno è immune ad altri fagi e
+rende il {fmt(round(C.LYSO_BONUS*100))}% in più, le figlie ereditano il profago; con lo stress (SOS, UV) il profago si risveglia e la
+cellula esplode liberando fagi che colpiscono i vicini senza profago. Una cellula resistente infettata può suicidarsi
+(probabilità {fmt(C.ABI_CHANCE)} × resistenza ai fagi) per salvare le vicine. Ogni lisi libera cibo.</li>
+<li><b>Siringa T6SS</b>: a contatto con un nemico (colonia diversa e non alleata) toglie {fmt(C.T6SS_DAMAGE)} di energia con probabilità
+{fmt(C.T6SS_FIRE)} × gene per tick.</li>
+<li><b>Azoto</b> (mappa con <kbd>T</kbd>): ogni batterio attivo ne consuma, torna piano verso {fmt(C.N_BASE)}, la pioggia ne porta; gli
+azotofissatori ne aggiungono dove manca l'ossigeno. La crescita segue la <b>legge del minimo</b> tra ferro e azoto.</li>
+<li><b>Umidità</b> (mappa): alta vicino a pozze e fiumi; nel secco si nuota all'{fmt(round(C.MOIST_MIN_SPEED*100))}% e si perde più acqua;
+il caldo fa evaporare fino al {fmt(round(C.EVAPORATION*100))}% in più. <b>Sale</b> (mappa): una salina fissa e le rive delle pozze
+d'estate; il gene osmoprotettore protegge.</li>
+<li><b>Sorgente calda</b>: un punto più caldo (fino a +{fmt(C.HOT_SPRING_HEAT)}) e ricco di ferro, dove stanno bene i termofili.</li>
+<li><b>Acclimatazione</b> (fino a ±{fmt(C.ACCLIM_MAX)} sulla temperatura preferita), <b>shock da freddo</b>, <b>fase stazionaria</b> dopo
+{C.RPOS_TICKS} tick di fame (danni al {fmt(round(C.RPOS_PROTECT*100))}%), <b>cannibalismo prima della spora</b>, flagelli che costano meno nel biofilm.</li>
+<li><b>Corpi fruttiferi</b>: affamati e in quorum ci si raduna verso il centro della colonia; le spore nate in gruppo invecchiano a
+metà velocità. Il <b>vento</b> porta le spore da {C.WIND_MIN} a {C.WIND_MAX} px, anche oltre i fiumi.</li>
+<li><b>Genetica</b>: dipendenza dal plasmide (tossina-antitossina), competenza in carestia e trasformazione con il DNA dei cadaveri.</li>
+<li><b>Protozoi che evolvono</b>: alla divisione mutano velocità (correre costa) e preferenza per le prede piccole.</li>
+<li><b>Osservazione</b>: notizie in diretta sotto l'orologio, record e indice di diversità di Shannon nella scheda Biologia,
+<kbd>F12</kbd> per salvare una foto.</li></ul>
 {elenco_migliorie()}
 
 <h2 id="interazioni">Interazioni tra batteri</h2>

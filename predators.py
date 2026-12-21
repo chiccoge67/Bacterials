@@ -25,6 +25,8 @@ _next = [1]
 
 
 class Protozoan:
+    speed_k = 1.0       # NATURA: velocità che evolve (corsa agli armamenti)
+    small_k = 1.0       # NATURA: quanto preferisce le prede piccole (evolve)
     def __init__(self, x, y, energy=C.PROTO_ENERGY, heading=None):
         self.id = _next[0]
         _next[0] += 1
@@ -162,7 +164,7 @@ class Protozoa:
                         self._bite(p, b, hunter)
                 elif not (hunter and p.infected):
                     # PASCOLO SELETTIVO: preferisce le prede piccole
-                    score = d2 * (b.radius / C.GRAZE_SMALL)
+                    score = d2 * (b.radius / C.GRAZE_SMALL) ** p.small_k
                     if score < best_d:
                         best, best_d = b, score
             # CISTI: affamato si chiude e aspetta; si riapre se sente prede
@@ -194,7 +196,7 @@ class Protozoa:
                     p.heading += max(-0.08, min(0.08, diff)) + random.gauss(0, 0.1)
                 else:
                     p.heading += random.gauss(0, 0.2)
-            sp = C.PROTO_SPEED * w.move_scale * (0.5 if p.infected else 1.0) * (
+            sp = C.PROTO_SPEED * p.speed_k * w.move_scale * (0.5 if p.infected else 1.0) * (
                 C.PROTO_SATED_SLOW if p.digest else 1.0)           # sazio rallenta
             p.vx = p.vx * 0.8 + math.cos(p.heading) * sp * 0.2
             p.vy = p.vy * 0.8 + math.sin(p.heading) * sp * 0.2
@@ -208,7 +210,7 @@ class Protozoa:
                 fx, fy = w.flow_at(p.x, p.y)       # la corrente trascina anche loro
                 p.x = min(max(p.x + fx * C.RIVER_FLOW, r), C.WORLD_W - r)
                 p.y = min(max(p.y + fy * C.RIVER_FLOW, r), C.WORLD_H - r)
-            p.energy -= C.PROTO_METABOLISM
+            p.energy -= C.PROTO_METABOLISM * p.speed_k * p.speed_k     # correre costa
             if p.infected:
                 p.infected += 1
                 if p.infected >= C.HUNTER_INFECT_TICKS:
@@ -220,6 +222,9 @@ class Protozoa:
             if p.energy >= C.PROTO_DIVIDE and len(self.list) + len(born) < C.PROTO_MAX:
                 p.energy /= 2
                 q = Protozoan(p.x + 10, p.y + 10, p.energy, p.heading + math.pi)
+                # NATURA: le figlie mutano velocità e gusti
+                q.speed_k = min(1.6, max(0.6, p.speed_k + random.gauss(0, C.PROTO_MUT)))
+                q.small_k = min(2.0, max(0.0, p.small_k + random.gauss(0, C.PROTO_MUT * 2)))
                 born.append(q)
         self.list = [p for p in self.list if p.alive] + born
 
@@ -230,6 +235,8 @@ class Protozoa:
             return                              # il biofilm resiste
         if b.spore and random.random() < 0.5:
             return                              # la spora è dura
+        if random.random() < C.CAPSULE_GRAZE * b.genome["capsule"]:
+            return                              # la capsula fa scivolare via il morso
         if b.filament and random.random() < C.FILAMENT_GRAZE:
             return                              # troppo lungo da inghiottire
         if b.neighbors >= C.MICROCOLONY and random.random() < C.MICROCOLONY_GRAZE:

@@ -45,8 +45,11 @@ EYE_COLORS = [(110, 220, 110), (90, 160, 255), (200, 200, 200), (150, 150, 160),
 SPORE_COLOR = (165, 130, 75)
 INFECT_COLOR = (200, 90, 240)
 # mappe dell'ambiente (tasto T)
+BDELLO_COLOR = (250, 230, 60)
+CAPSULE_COLOR = (170, 200, 230)
 OVERLAYS = ["nessuna", "temperatura", "pH", "tossine", "rifiuti", "fagi", "quorum", "nutrienti diffusi",
-            "colonie (batteriocine)", "ossigeno", "acetato", "ferro", "segnali di morte"]
+            "colonie (batteriocine)", "ossigeno", "acetato", "ferro", "segnali di morte",
+            "azoto", "umidità", "sale"]
 
 
 class Renderer:
@@ -383,6 +386,16 @@ class Renderer:
                     pygame.draw.circle(scr, (120, 255, 140), (int(cxs + math.cos(a_) * rr * 0.4),
                                                               int(cys + math.sin(a_) * rr * 0.4)), max(1, int(rr * 0.07)))
 
+        # BDELLOVIBRIO: piccolissimi, gialli, con una coda (flagello)
+        for bx_, by_, hd_, _ in world.natura.bdellos:
+            if x0 < bx_ < x1 and y0 < by_ < y1:
+                sx_, sy_ = S(bx_, by_)
+                rr = max(1, int(1.6 * z))
+                pygame.draw.circle(scr, BDELLO_COLOR, (int(sx_), int(sy_)), rr)
+                if z >= 0.8:
+                    pygame.draw.line(scr, BDELLO_COLOR, (int(sx_), int(sy_)),
+                                     (int(sx_ - math.cos(hd_) * 5 * z), int(sy_ - math.sin(hd_) * 5 * z)), 1)
+
         # BIOFILM: la matrice gelatinosa sotto i batteri che l'hanno formata
         for b in world.bacteria:
             if b.biofilm and visible(b.x, b.y):
@@ -460,6 +473,14 @@ class Renderer:
                 scr.fill(col, (int(px) - 1, int(py) - 1, size, size))
                 continue
             # FILAMENTO (risposta SOS): la cellula si allunga; PERSISTENTE: più scura
+            if b.bdello:
+                # BDELLOPLASTO: la preda gonfia e rotonda con il Bdellovibrio dentro
+                pygame.draw.circle(scr, (col[0] // 2 + 60, col[1] // 2 + 60, col[2] // 2), (int(px), int(py)), int(r * 1.3))
+                pygame.draw.circle(scr, BDELLO_COLOR, (int(px), int(py)), max(1, int(r * 0.4)))
+                continue
+            if b.genome["capsule"] >= 0.5 and r >= 3:
+                # CAPSULA: un alone viscido attorno alla cellula
+                pygame.draw.circle(scr, CAPSULE_COLOR, (int(px), int(py)), int(r * 1.9), 1)
             pts = self._rod(px, py, b.heading, r, 3.0 if b.filament else 1.5)
             if b.persister:
                 col = (col[0] // 2, col[1] // 2, col[2] // 2)
@@ -591,6 +612,13 @@ class Renderer:
             return ramp(bio.acetate / 3.0, (0, 0, 0), (255, 170, 60)), True
         if kind == "ferro":
             return ramp(bio.iron, (20, 20, 20), (200, 90, 50)), False
+        nat = self._world.natura
+        if kind == "azoto":
+            return ramp(nat.nitrogen, (30, 20, 0), (120, 230, 255)), False
+        if kind == "umidità":
+            return ramp(getattr(nat, "moist_now", nat.moisture), (90, 60, 20), (40, 120, 255)), False
+        if kind == "sale":
+            return ramp(nat.salt, (0, 0, 0), (240, 240, 255)), True
         if kind == "segnali di morte":
             return ramp(bio.necromone / 3.0, (0, 0, 0), (255, 60, 60)), True
         if kind == "quorum":
@@ -735,6 +763,17 @@ class Renderer:
         clock = f"giorno {day}  {hour:02d}:00  {bio.season_name()}"
         img = self.font.render(clock, True, (255, 230, 140) if bio.light > 0 else (150, 170, 230))
         scr.blit(img, (C.VIEW_W - img.get_width() - 12, 8))
+        # NOTIZIE IN DIRETTA: gli ultimi fatti importanti, sotto l'orologio
+        news = [(t_, x_) for t_, x_ in world.colonies.log + world.natura.news
+                if world.tick - t_ < C.NEWS_TICKS]
+        news.sort(key=lambda e: e[0])
+        yy = 30
+        for t_, x_ in news[-C.NEWS_KEEP:][::-1]:
+            age = (world.tick - t_) / C.NEWS_TICKS
+            c_ = int(230 - 120 * age)
+            img = self.font.render(x_, True, (c_, c_, int(c_ * 0.85)))
+            scr.blit(img, (C.VIEW_W - img.get_width() - 12, yy))
+            yy += 18
         if world.event is not None:
             ev = world.event
             txt = f"EVENTO: {ev['nome'].upper()}  ({ev['ticks']} tick)"
@@ -904,6 +943,7 @@ class Renderer:
 
     HELP = [
         ("TAB", "DASHBOARD: grafici, colonie, parametri live"),
+        ("F12", "foto della finestra in esportazioni/"),
         ("SPAZIO", "pausa / riprendi"), ("N", "un tick alla volta (in pausa)"),
         ("+ / -", "velocità del tempo"), ("SU / GIÙ", "velocità di movimento dei batteri"),
         ("A D W Z", "sposta la vista (MAIUSC = veloce)"), ("Rotellina, E / Q", "zoom"),
@@ -991,6 +1031,8 @@ class Renderer:
                        f" uccisi {s['protozoi_uccisi']}", x, y, PROTO_EDGE)
         y = self._text(f"  batteri mangiati {s['mangiati_protozoi']} cacciatori {s['cacciatori']}",
                        x, y, PROTO_EDGE)
+        y = self._text(f"Bdellovibrio {s['bdellovibrio']} dentro {s['bdelloplasti']}"
+                       f"  profagi {s['lisogeni']}", x, y, BDELLO_COLOR)
         y = self._text(f"Fiumi: acqua {s['in_acqua']} anneg {s['annegati']}"
                        f" passati {s['attraversamenti']}", x, y, POND_EDGE)
         y = self._text(f"Specie vive {s['specie_vive']} (nate {s['specie_totali']})  G albero", x, y, (255, 230, 140))
@@ -1056,7 +1098,11 @@ class Renderer:
                                     ("CRISPR", b.crispr), ("ibrido lontano", b.hybrid_far),
                                     ("respira" if g["aerobic"] > 0.5 else "fermenta", True),
                                     ("fotosintetico", g["photo"] > 0.5),
-                                    (f"riserva {b.reserve:.0f}", b.reserve > 1)) if on]
+                                    (f"riserva {b.reserve:.0f}", b.reserve > 1),
+                                    ("Gram+" if g["gram"] >= C.GRAM_POSITIVE else "Gram-", True),
+                                    ("capsula", g["capsule"] >= 0.5), ("siringa T6SS", g["t6ss"] >= 0.5),
+                                    ("fissa azoto", g["nfix"] >= 0.5), ("profago", b.prophage),
+                                    ("fase stazionaria", b.rpos), ("bdelloplasto", b.bdello)) if on]
             tags += mind
             y = self._text(f" cervello {int(br.active.sum())}n {br.size}c cur {g['curiosity']:.2f}"
                            f" camo {g['camo']:.2f}", x, y)

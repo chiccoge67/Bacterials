@@ -75,6 +75,17 @@ class Bacterium:
     diauxie = 0
     fatigue = 0.0
     crispr = False                 # memoria CRISPR contro i fagi
+    # NATURA (natura.py)
+    iron_f = 1.0                   # fattore del ferro sulla crescita (legge del minimo)
+    dry_k = 1.0                    # quanta acqua perde (caldo, umidità, parete, capsula)
+    acclim = None                  # temperatura a cui si è abituato
+    temp_shift = 0.0               # spostamento della temperatura preferita (acclimatazione)
+    cold_shock = 0
+    starve_t = 0                   # tick di fame (fase stazionaria)
+    rpos = False                   # fase stazionaria
+    prophage = False               # porta un profago (lisogeno)
+    bdello = 0                     # tick prima che il Bdellovibrio dentro lo faccia esplodere
+    fruit = False                  # spora di un corpo fruttifero
     heat_shock = False
     uv = False
     exo = (0.0, 0.0)               # esoenzimi dei vicini (proteasi, lipasi)
@@ -178,7 +189,7 @@ class Bacterium:
         return (k * (rest * C.BASE_METABOLISM * self.radius * self.radius
                      + C.MOVE_COST * speed2 * self.radius
                      + C.SENSE_COST * g["sense_radius"]
-                     + C.SPEED_TRAIT_COST * g["max_speed"]
+                     + C.SPEED_TRAIT_COST * g["max_speed"] * (C.FLAGELLA_BIOFILM if self.biofilm else 1.0)
                      + C.EFFICIENCY_TRAIT_COST * g["efficiency"]
                      # geni "chimici" (tossine, resistenze), biofilm e ambiente
                      + C.TOXIN_COST * g["toxin"]
@@ -258,6 +269,9 @@ class Bacterium:
                  + C.PIGMENT_COST * g["pigment"] + C.MAGNETO_COST * g["magneto"])
         cost += C.SWIM_COST * g["swim"]              # FIUMI: flagelli da nuotatore
         cost += C.HUNTER_COST * g["hunter"]          # armi contro i protozoi
+        # NATURA: parete spessa, capsula, siringa, nitrogenasi, osmoprotettori
+        cost += (C.GRAM_COST * g["gram"] + C.CAPSULE_COST * g["capsule"] + C.T6SS_COST * g["t6ss"]
+                 + C.NFIX_COST * g["nfix"] + C.OSMO_COST * g["osmo"])
         if not self.predator:            # COLONIE: produrre batteriocine costa
             cost += C.BACTERIOCIN_COST * g["bacteriocin"]
         return cost
@@ -286,7 +300,7 @@ class Bacterium:
 
     def sense(self, world):
         r = self.genome["sense_radius"]
-        g = self.genome
+        g = self.genome.genes          # (dizionario dei geni: più veloce)
         # per un predatore il "cibo" sono le prede
         if self.predator:
             smell = world.prey_at
@@ -493,7 +507,7 @@ class Bacterium:
     # --- un passo di vita ---------------------------------------------------
     def step(self, world, decision):
         """decision = (rotazione, spinta, scatto) calcolata dal cervello."""
-        g = self.genome
+        g = self.genome.genes          # (dizionario dei geni: più veloce)
         self.age += 1
         if self.cooldown > 0:
             # il riproduttore del biofilm è pronto a dividersi prima
@@ -504,6 +518,13 @@ class Bacterium:
         if self.digest > 0:
             self.digest -= 1
 
+        if self.bdello:
+            # BDELLOPLASTO: un Bdellovibrio lo sta mangiando da dentro
+            self.vx = self.vy = 0.0
+            self.resting = True
+            self.voice = 0.0
+            self.last_turn = self.last_thrust = self.last_sprint = 0.0
+            return
         if self.spore:
             # SPORA: non invecchia, non consuma; è trasportata a caso dal mezzo
             self.age -= 1
@@ -769,7 +790,8 @@ class Bacterium:
         self.energy -= self.drowning
 
         # 6) BERE: l'acqua cala sempre; dentro una pozza si beve
-        self.water -= C.WATER_LOSS * world.water_mult * (C.BIOFILM_WATER if self.biofilm else 1.0)
+        self.water -= (C.WATER_LOSS * world.water_mult * self.dry_k
+                       * (C.BIOFILM_WATER if self.biofilm else 1.0))
         was = self.drinking
         self.drinking = world.in_pond(self.x, self.y) or self.river_in is not None
         if self.drinking and not was and self.water < 0.6:
@@ -788,6 +810,8 @@ class Bacterium:
                 self.die("sete")
             elif self.drowning > 0:
                 self.die("annegato")         # sfinito nell'acqua: annega
+            elif not self.predator and self._skf(world):
+                pass                         # CANNIBALISMO: ha mangiato una sorella
             elif not self.predator:
                 # un vegetariano senza energia va in LETARGO invece di morire;
                 # se intorno non c'è proprio cibo può diventare SPORA
@@ -800,6 +824,7 @@ class Bacterium:
                     self.spore = True
                     self.spore_age = 0
                     self.infected = 0
+                    self.fruit = self.neighbors >= C.FRUIT_MIN    # CORPO FRUTTIFERO
                     self.log(world.tick, "senza cibo né energia diventa spora")
                 else:
                     self.log(world.tick, "senza energia, va in letargo")
@@ -908,6 +933,25 @@ class Bacterium:
         self.dormant = 0
         self.energy = C.DORMANCY_WAKE_ENERGY * self.max_energy
 
+    def _skf(self, world):
+        """CANNIBALISMO PRIMA DELLA SPORA (Bacillus subtilis): invece di
+        fermarsi, il batterio affamato uccide una sorella della sua colonia
+        che non ha ancora deciso e ne prende l'energia."""
+        if self.genome["sporulation"] < 0.3 or random.random() > C.SKF_CHANCE * self.genome["sporulation"]:
+            return False
+        for o in self.crowd:
+            if (o.alive and o.colony == self.colony and not o.predator and not o.spore
+                    and not o.dormant and o.energy > 0.2 * o.max_energy
+                    and o.genome["sporulation"] < self.genome["sporulation"]):
+                take = o.energy * C.SKF_TAKE
+                o.energy = 0.0
+                o.die("cannibalismo (SKF)")
+                self.energy = take
+                self.log(world.tick, f"affamato, uccide la sorella #{o.id} e ne prende l'energia")
+                world.natura.count("cannibalismo prima della spora")
+                return True
+        return False
+
     def die(self, cause):
         self.alive = False
         self.cause = cause
@@ -963,7 +1007,7 @@ class Bacterium:
     # --- MOLTIPLICARSI ------------------------------------------------------
     def can_divide(self):
         return (self.alive
-                and not self.infected and not self.dormant
+                and not self.infected and not self.dormant and not self.bdello
                 and self.cooldown == 0
                 and self.radius >= self.genome["division_size"] * self.bio_divsize
                 and self.energy >= C.DIVISION_MIN_ENERGY
@@ -1001,6 +1045,7 @@ class Bacterium:
             d.fear = self.fear * C.EPIGENETIC
             d.hunger = self.hunger * C.EPIGENETIC
             d.crispr = self.crispr                     # la memoria CRISPR è nel DNA
+            d.prophage = self.prophage                 # il profago è nel DNA
             d.hybrid_far = self.hybrid_far
             # MUTAZIONI LETALI: con tante mutazioni a volte la figlia non è vitale
             if rate > 1.5 and random.random() < C.LETHAL_MUTATION * (rate - 1.0) / (C.MUTATOR_BOOST + 1):

@@ -143,6 +143,7 @@ class Environment:
         # BIOLOGIA REALE: ossigeno, acetato, ferro, luce, stagioni
         bio = w.bio
         bio.update(bac, ci, cj, k)
+        w.natura.update(bac, ci, cj, k)
         # COLONIE: batteriocine di ogni colonia (danno per tick a ogni batterio)
         bact = w.colonies.chemistry(bac, ci, cj, k)
 
@@ -154,7 +155,7 @@ class Environment:
             g = b.genome
             if b.spore:
                 # 4) SPORA: germina quando torna il cibo, muore se resta troppo a lungo
-                b.spore_age += k
+                b.spore_age += k * (C.FRUIT_AGE if b.fruit else 1.0)
                 if chemo[i, j] > C.SPORE_WAKE_FOOD:
                     b.wake_up()
                     b.log(w.tick, "la spora germina: è tornato il cibo")
@@ -162,7 +163,7 @@ class Environment:
                     b.die("spora")
                 continue
             # 7) TEMPERATURA e pH: lo scarto dal preferito costa energia
-            dt = temp[i, j] - g["temp_opt"]
+            dt = temp[i, j] - g["temp_opt"] - b.temp_shift     # (ACCLIMATAZIONE)
             dp = ph[i, j] - g["ph_opt"]
             b.env_stress = C.ENV_STRESS_COST * (dt * dt + dp * dp)
             # 2-3) QUORUM e BIOFILM (solo vegetariani)
@@ -188,6 +189,10 @@ class Environment:
                 # rifiuti e fagi non lo colpiscono finché non si risveglia
                 continue
             dmg_bio = bio.cell(b, i, j, k)       # ossigeno, UV, fotosintesi, Q10...
+            if b.alive:
+                dmg_bio += w.natura.cell(b, i, j, k)   # azoto, sale, umidità, profagi...
+            if not b.alive:
+                continue
             # 6) TOSSINE: chi le produce è immune alle sue; gli altri resistono col gene
             hurt = max(0.0, 1.0 - g["resistance"] - g["toxin"])
             if b.persister:
@@ -199,8 +204,10 @@ class Environment:
             dmg_waste = waste[i, j] * C.WASTE_DAMAGE * k
             # BATTERIOCINE delle colonie rivali (i carnivori non ne sono colpiti)
             dmg_bact = 0.0 if (b.predator or b.persister) else (
-                bact[idx] * (1.0 - 0.5 * g["resistance"]) * shield * k)
+                bact[idx] * (1.0 - 0.5 * g["resistance"]) * (1.0 - C.GRAM_BACT * g["gram"]) * shield * k)
             dmg = dmg_tox + dmg_waste + dmg_bact + dmg_bio
+            if b.rpos:
+                dmg *= C.RPOS_PROTECT           # FASE STAZIONARIA: più robusto
             # FILAMENTAZIONE (risposta SOS): con un forte danno smette di dividersi
             if dmg_tox + dmg_bact + dmg_bio > C.FILAMENT_DAMAGE * k and not b.filament:
                 b.filament = C.FILAMENT_TICKS
@@ -221,12 +228,14 @@ class Environment:
                 if b.infected <= 0:
                     b.die("fago")
                     self.phage[i, j] += C.PHAGE_BURST
+                    w.add_food(b.x, b.y, C.LYSIS_FOOD, radius=1)     # LA LISI NUTRE
                     # TRASDUZIONE: i fagi nuovi portano con sé un gene dell'ospite
                     name = random.choice(HGT_GENES)
                     self.transduce[(i, j)] = (name, g[name])
                     continue
-            elif phage[i, j] > 0.5:
-                p = C.PHAGE_INFECT * phage[i, j] * (1.0 - g["phage_res"]) * shield
+            elif phage[i, j] > 0.5 and not b.prophage:      # (IMMUNITÀ DA SUPERINFEZIONE)
+                p = (C.PHAGE_INFECT * phage[i, j] * (1.0 - g["phage_res"]) * shield
+                     * (1.0 - C.CAPSULE_PHAGE * g["capsule"]))
                 if b.crispr:
                     p *= C.CRISPR_PROTECT          # MEMORIA CRISPR
                 if random.random() < p:
@@ -237,6 +246,18 @@ class Environment:
                             b.crispr = True
                             self.crispr_new += 1
                             b.log(w.tick, "sconfigge un fago e se lo ricorda (CRISPR)")
+                        continue
+                    if random.random() < C.LYSOGENY:
+                        # LISOGENIA: il fago si nasconde nel DNA come profago
+                        b.prophage = True
+                        b.log(w.tick, "un fago entra nel suo DNA: ora porta un profago")
+                        w.natura.count("lisogeni nuovi")
+                        continue
+                    if random.random() < C.ABI_CHANCE * g["phage_res"]:
+                        # SUICIDIO ALTRUISTA: muore prima che il fago si moltiplichi
+                        b.log(w.tick, "infettato, si uccide per non far moltiplicare il fago")
+                        b.die("suicidio altruista")
+                        w.natura.count("suicidi altruisti")
                         continue
                     b.infected = C.PHAGE_LATENCY
                     b.log(w.tick, "viene infettato da un fago")

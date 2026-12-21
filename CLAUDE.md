@@ -53,6 +53,9 @@ al manuale a ogni modifica delle regole.
 - `biology.py` — biologia reale: lista `MIGLIORIE` (numerata nel manuale), campi
   (ossigeno, acetato, ferro, siderofori, esoenzimi, segnali di morte, luce,
   stagioni) e `Biology.cell()` che imposta i fattori `bio_*` del batterio
+- `natura.py` — secondo blocco di migliorie (`MIGLIORIE_NATURA`, aggiunte in
+  coda a `biology.MIGLIORIE`): Bdellovibrio, profagi, T6SS, azoto, umidità,
+  sale, sorgente calda, corpi fruttiferi, vento, record e diversità
 - `genera_manuale.py` → `manuale.html`
 
 ## Comandi
@@ -62,7 +65,7 @@ batteri · A/D/W/Z sposta la vista (Z = giù, tastiera italiana; MAIUSC veloce) 
 rotellina o E/Q zoom (Q non esce) · click sulla minimappa per centrare · click
 sinistro cibo/selezione · click destro nuovo batterio · C centra · F cibo ·
 S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce.
-TAB dashboard (5 schede, parametri live).
+TAB dashboard (6 schede, parametri live) · F12 foto della finestra.
 Strumenti: F1/? elenco comandi · K salva · L carica · H grafici · B cervello ·
 V evento · 1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno ·
 X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
@@ -214,6 +217,15 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     Cacciatori: fiutano i protozoi (`HUNTER_SMELL`) e li inseguono (`hunt_t`).
     Sesta scheda "Biologia" nella dashboard.
 
+31. Natura (`natura.py`, stessa notte): `World.natura`; `Natura.update`
+    (azoto, umidità, sale, vento sulle spore) e `Natura.cell` (chiamata da
+    `Environment.update` dopo `bio.cell`) che imposta `b.dry_k`, `temp_shift`,
+    `rpos` e altri; `Natura.step` muove i Bdellovibrio (`natura.bdellos`,
+    prede con `b.bdello` > 0 ferme); `syringe` dal ciclo delle coppie in
+    `world.py`. Nuovi geni gram, capsule, t6ss, nfix, osmo. Fagi temperati in
+    `environment.py` (`b.prophage`). Mappe T: azoto, umidità, sale. F12 foto.
+    Notizie in diretta in `draw_hud` (log delle colonie + `natura.news`).
+
 ## Prossimi lavori
 
 Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
@@ -229,6 +241,9 @@ Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
   788 vegetariani e 272 carnivori; seme 5 498 vegetariani e solo 2 carnivori.
   Con il risveglio per il cibo: seme 2 1065 vegetariani e 210 carnivori;
   seme 5 344 vegetariani e carnivori estinti a 8000 tick.
+  Con colonie, fiumi, protozoi e biologia (notte del 22/12, 8000 tick): seme 2
+  1037 vegetariani e 238 carnivori, 24 traversate, 31 protozoi uccisi; seme 5
+  1101 e 175, 30 traversate, 26 protozoi uccisi.
 - Indice di intelligenza: la base (100) è la prima misura, presa quando la
   colonia è piccola e il cibo abbonda, quindi poi il QI sta sotto 100
   (55–78 nelle prove). Muri costruiti e difensori del biofilm per ora

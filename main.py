@@ -84,6 +84,13 @@ def main():
                 k = event.key
                 if k == pygame.K_TAB:
                     dash.open = True
+                elif k == pygame.K_F12:
+                    # FOTO DEL CAMPO: salva la finestra in esportazioni/
+                    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "esportazioni")
+                    os.makedirs(folder, exist_ok=True)
+                    path = os.path.join(folder, f"foto_tick{world.tick}.png")
+                    pygame.image.save(pygame.display.get_surface(), path)
+                    renderer.toast(f"Foto salvata: esportazioni/{os.path.basename(path)}")
                 elif k == pygame.K_F1 or getattr(event, "unicode", "") == "?":
                     renderer.show_help = not renderer.show_help
                 elif k == pygame.K_ESCAPE:

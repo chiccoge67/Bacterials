@@ -51,7 +51,7 @@ I segui un batterio con il suo diario · U suoni ·
 - **Fiumi**: separano le colonie; chi non sa nuotare annega; il nuoto si evolve (gene) e si impara attraversando.
 - **Protozoi**: amebe predatrici che arrivano dall'esterno; i batteri cacciatori le avvelenano e le uccidono da dentro.
 - **Dashboard** (TAB): panoramica, colonie, ecologia, evoluzione dei geni, biologia e parametri modificabili in tempo reale.
-- **Biologia reale** (`biology.py`): un elenco numerato di migliorie prese dai batteri veri (ossigeno, luce, giorno e notte, stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, fermentazione, diauxia...). L'elenco completo è nel manuale.
+- **Biologia reale** (`biology.py`): un elenco numerato di migliorie prese dai batteri veri (ossigeno, luce, giorno e notte, stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, fermentazione, diauxia...). Il secondo blocco (`natura.py`) aggiunge Bdellovibrio (piccoli predatori che mangiano la preda da dentro), fagi temperati, siringa T6SS, parete di Gram e capsula, azoto e azotofissatori, umidità, sale, sorgente calda, corpi fruttiferi, vento sulle spore e protozoi che evolvono. L'elenco completo e numerato è nel manuale.
 - **Mangiare**: ogni tick il batterio preleva nutrienti dalla cella in cui si trova (più è grande, più mangia) e li trasforma in energia secondo il gene *efficienza*.
 - **Metabolismo**: costo fisso ∝ area, costo di movimento ∝ velocità², costo dei sensori, e un costo per i geni "di lusso" (velocità, efficienza).
 - **Muoversi**: il cervello riceve 29 sensi (naso, 8 occhi con attenzione, memoria, 2 celle di memoria lunga, voce sentita, sorpresa, ormoni) e decide rotazione, spinta, scatto e voce. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.
@@ -84,6 +84,7 @@ I segui un batterio con il suo diario · U suoni ·
 - `predators.py` — protozoi e cacciatori
 - `dashboard.py` — dashboard (TAB) e parametri in tempo reale
 - `biology.py` — migliorie di biologia reale (elenco numerato)
+- `natura.py` — secondo blocco di migliorie (Bdellovibrio, profagi, azoto, sale...)
 - `world.py` — terreno, popolazione, interazioni, statistiche
 - `render.py` — grafica e pannello
 - `main.py` — finestra e comandi

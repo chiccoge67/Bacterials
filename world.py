@@ -11,6 +11,7 @@ from environment import Environment, SpeciesTree, HGT_GENES
 from colonies import Colonies
 from predators import Protozoa
 from biology import Biology
+from natura import Natura
 from genome import think_all
 import genome as genome_mod
 
@@ -73,6 +74,7 @@ class Corpse:
     """Cadavere: resta sul campo CORPSE_TICKS tick. I carnivori possono
     mangiarlo; quando scade, quel che resta torna nel terreno come nutriente."""
     corpse = True
+    genes = None              # DNA del morto (per la trasformazione)
     predator = False
 
     def __init__(self, b):
@@ -82,6 +84,7 @@ class Corpse:
         self.ticks = C.CORPSE_TICKS
         self.hue = b.genome["hue"]
         self.was_carnivore = b.predator
+        self.genes = dict(b.genome.genes)     # il DNA del morto (TRASFORMAZIONE)
 
     @property
     def alive(self):          # "disponibile come cibo"
@@ -119,6 +122,8 @@ class World:
             self.regrow_season = 1.0
         if not hasattr(self, "protozoa"):
             self.protozoa = Protozoa(self)
+        if not hasattr(self, "natura"):
+            self.natura = Natura(self)
         if not hasattr(self, "colonies"):
             # salvataggio di prima delle colonie: tutti in un'unica colonia
             self.colonies = Colonies(self)
@@ -274,6 +279,7 @@ class World:
         self.prey_scent = np.zeros((self.sw, self.sh))
         self.danger_scent = np.zeros((self.sw, self.sh))
         self.cannibal_scent = np.zeros((self.sw, self.sh))
+        self.natura = Natura(self)            # NATURA (secondo blocco di migliorie)
 
     # --- cibo ---------------------------------------------------------------
     def _cell(self, x, y):
@@ -665,6 +671,11 @@ class World:
                             a.genome.genes[name] = b.genome.genes[name]
                             a.hgt += 1
                             self.env.hgt += 1
+                        # SIRINGA MOLECOLARE (T6SS) contro le colonie nemiche
+                        if (a.colony != b.colony and not a.predator and not b.predator
+                                and a.genome["t6ss"] > 0.05 and not b.spore
+                                and not self.colonies.allied(a.colony, b.colony)):
+                            self.natura.syringe(a, b)
                         # INCROCI TRA COLONIE (coniugazione con il pilo)
                         if (a.colony != b.colony and not a.predator and not b.predator
                                 and a.mate is None and not a.spore and not b.spore
@@ -1466,6 +1477,7 @@ class World:
         self._carnivores_and_corpses()
         self._carnivore_radio()
         self.protozoa.step()          # PREDATORI ESTERNI
+        self.natura.step()            # BDELLOVIBRIO
         self._vegetarian_alarm()
 
         survivors = []
@@ -1513,6 +1525,7 @@ class World:
             self._measure_iq()
         if self.tick % C.COLONY_EVERY == 0:
             self.colonies.update()
+            self.natura.observe()
         self._age_corpses()
         self._events()
         if self.tick % C.HISTORY_EVERY == 0:
@@ -1522,7 +1535,8 @@ class World:
                       "spore", "biofilm", "infetti", "vedette", "aggiratori", "neuroni_medi",
                       "colonie_vive", "protozoi", "cacciatori", "nuotatori", "annegati",
                       "ibridi", "attraversamenti", "mangiati_protozoi", "persistenti", "filamenti",
-                      "sciamatori", "fotosintetici", "aerobi", "con_crispr", "ossigeno", "luce"):
+                      "sciamatori", "fotosintetici", "aerobi", "con_crispr", "ossigeno", "luce",
+                      "bdellovibrio", "lisogeni", "diversita", "gram_pos", "capsulati", "fase_stazionaria"):
                 row[k] = st.get(k, 0)
             row["qi"] = self.iq if self.iq is not None else 100.0
             for g in C.GENES:
@@ -1710,6 +1724,15 @@ class World:
                                if not b.predator and b.genome["hunter"] >= C.HUNTER_MIN),
              "nuotatori": sum(1 for b in self.bacteria if b.swim_power() >= C.SWIM_SAFE),
              "attraversamenti": self.river_crossings,
+             # NATURA
+             "bdellovibrio": len(self.natura.bdellos),
+             "bdelloplasti": sum(1 for b in self.bacteria if b.bdello),
+             "lisogeni": sum(1 for b in self.bacteria if b.prophage),
+             "gram_pos": sum(1 for b in self.bacteria if b.genome["gram"] >= C.GRAM_POSITIVE),
+             "capsulati": sum(1 for b in self.bacteria if b.genome["capsule"] >= 0.5),
+             "fase_stazionaria": sum(1 for b in self.bacteria if b.rpos),
+             "diversita": getattr(self.natura, "shannon", 0.0),
+             "azoto": float(self.natura.nitrogen.mean()),
              "in_acqua": sum(1 for b in self.bacteria if b.river_in is not None),
              "oasi_tipo": [sum(1 for o in self.oases if getattr(o, "kind", 0) == k)
                            for k in range(len(C.FOOD_KINDS))],
