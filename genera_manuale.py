@@ -19,6 +19,8 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "I carnivori non mangiano più i nutrienti delle oasi: vivono solo di prede (scelta di Chicco "
+                   "per evitare che dominassero la colonia)."),
     ("2026-12-21", "Carnivori: vita 5 volte più lunga e metabolismo più basso del 90% (10% di un vegetariano). "
                    "Coda dei batteri lunga 2 pixel. Due occhi animati per ogni batterio: guardano dove il batterio "
                    "sta per girare (i carnivori fissano la preda) e ogni tanto sbattono le palpebre."),
@@ -353,7 +355,7 @@ carnivore, salvo una rara retromutazione ({fmt(C.CARNIVORE_REVERT*100)}% per fig
 <h3>Punti deboli</h3>
 <ul><li><b>Più lenti</b>: nuotano al {fmt(C.CARNIVORE_SPEED_FACTOR*100)}% della loro velocità genetica, quindi
 da soli faticano a raggiungere un vegetariano.</li>
-<li><b>Digeriscono male i nutrienti</b>: dal terreno ricavano solo il {fmt(C.CARNIVORE_PLANT_FACTOR*100)}% rispetto a un vegetariano.</li>
+<li><b>Solo prede</b>: non mangiano i nutrienti delle oasi; vivono solo dei batteri che catturano.</li>
 <li><b>Digestione</b>: dopo un pasto non possono cacciare per {C.CARNIVORE_DIGEST} tick.</li></ul>
 <h3>Caccia</h3>
 <p>Un carnivoro "vede" la preda più vicina entro 48 pixel e la punta. Se la tocca e la preda non è troppo
@@ -369,8 +371,8 @@ energia del pasto    = (energia preda + {fmt(C.PREY_BIOMASS)} × raggio_preda²)
 </ol>
 <div class=box><b>Cosa si osserva.</b> I carnivori compaiono già nei primi mille tick, nelle zone spolpate.
 Con il metabolismo al {fmt(C.CARNIVORE_METABOLISM*100)}% e la vita {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} volte più lunga
-quasi non muoiono di fame: nelle prove superano i vegetariani in circa 3.000 tick e arrivano a riempire quasi
-tutta la colonia, lasciando poche decine di vegetariani. I vegetariani nascono con un istinto di fuga
+muoiono di fame molto lentamente, ma possono nutrirsi solo di prede: nelle prove crescono fino a circa metà
+della colonia (circa 600 carnivori e 600 vegetariani dopo 7.000 tick) e le due specie convivono. I vegetariani nascono con un istinto di fuga
 (scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
 
 <h2 id="cervello">Il cervello (AI)</h2>

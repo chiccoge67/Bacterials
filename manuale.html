@@ -222,7 +222,7 @@ carnivore, salvo una rara retromutazione (0.2% per figlia).</p>
 <h3>Punti deboli</h3>
 <ul><li><b>Più lenti</b>: nuotano al 75% della loro velocità genetica, quindi
 da soli faticano a raggiungere un vegetariano.</li>
-<li><b>Digeriscono male i nutrienti</b>: dal terreno ricavano solo il 11% rispetto a un vegetariano.</li>
+<li><b>Solo prede</b>: non mangiano i nutrienti delle oasi; vivono solo dei batteri che catturano.</li>
 <li><b>Digestione</b>: dopo un pasto non possono cacciare per 60 tick.</li></ul>
 <h3>Caccia</h3>
 <p>Un carnivoro "vede" la preda più vicina entro 48 pixel e la punta. Se la tocca e la preda non è troppo
@@ -238,8 +238,8 @@ energia del pasto    = (energia preda + 4 × raggio_preda²) × 0.8</div>
 </ol>
 <div class=box><b>Cosa si osserva.</b> I carnivori compaiono già nei primi mille tick, nelle zone spolpate.
 Con il metabolismo al 10% e la vita 5 volte più lunga
-quasi non muoiono di fame: nelle prove superano i vegetariani in circa 3.000 tick e arrivano a riempire quasi
-tutta la colonia, lasciando poche decine di vegetariani. I vegetariani nascono con un istinto di fuga
+muoiono di fame molto lentamente, ma possono nutrirsi solo di prede: nelle prove crescono fino a circa metà
+della colonia (circa 600 carnivori e 600 vegetariani dopo 7.000 tick) e le due specie convivono. I vegetariani nascono con un istinto di fuga
 (scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
 
 <h2 id="cervello">Il cervello (AI)</h2>
@@ -385,7 +385,7 @@ all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la i
 <tr><td><code>CARNIVORE_LIFESPAN_FACTOR</code></td><td class=num>5</td><td>i carnivori vivono 5 volte più a lungo (età massima del gene × 5)</td></tr>
 <tr><td><code>CARNIVORE_SPEED_FACTOR</code></td><td class=num>0.75</td><td>i carnivori sono più lenti: 75% della loro velocità genetica</td></tr>
 <tr><td><code>CARNIVORE_METABOLISM</code></td><td class=num>0.1</td><td>metabolismo più basso del 90%: consumano il 10% di un vegetariano</td></tr>
-<tr><td><code>CARNIVORE_PLANT_FACTOR</code></td><td class=num>0.11</td><td>quanto bene un carnivoro mangia ancora i nutrienti</td></tr>
+<tr><td><code>CARNIVORE_PLANT_FACTOR</code></td><td class=num>0</td><td>i carnivori NON mangiano i nutrienti: solo prede</td></tr>
 <tr><td><code>PREY_SIZE_RATIO</code></td><td class=num>1.2</td><td>da solo inghiotte prede fino a 1.2 volte il suo raggio</td></tr>
 <tr><td><code>PREDATION_EFFICIENCY</code></td><td class=num>0.8</td><td>frazione dell&#x27;energia della preda che ottiene</td></tr>
 <tr><td><code>PREY_BIOMASS</code></td><td class=num>4</td><td>energia extra per unità di raggio² della preda</td></tr>
@@ -405,7 +405,8 @@ all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la i
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Carnivori: vita 5 volte più lunga e metabolismo più basso del 90% (10% di un vegetariano). Coda dei batteri lunga 2 pixel. Due occhi animati per ogni batterio: guardano dove il batterio sta per girare (i carnivori fissano la preda) e ogni tanto sbattono le palpebre.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>I carnivori non mangiano più i nutrienti delle oasi: vivono solo di prede (scelta di Chicco per evitare che dominassero la colonia).</td></tr>
+<tr><td class=num>2026-12-21</td><td>Carnivori: vita 5 volte più lunga e metabolismo più basso del 90% (10% di un vegetariano). Coda dei batteri lunga 2 pixel. Due occhi animati per ogni batterio: guardano dove il batterio sta per girare (i carnivori fissano la preda) e ogni tanto sbattono le palpebre.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Zoom avanti/indietro (rotellina centrata sul mouse, tasti E/Q) con disegno contestuale: da vicino forma, flagello e nucleoide, da lontano solo punti colorati. Urti veri: i batteri non si sovrappongono più e dopo un urto girano in una direzione casuale. ESC per uscire (Q ora è zoom).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Oasi e deserti: il cibo esiste solo in oasi sparse. Il cibo mangiato non ricresce sul posto ma nell&#x27;oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un&#x27;area diversa. I batteri nel deserto seguono il profumo delle oasi. Tolte la ricrescita logistica e la diffusione del cibo.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Campo di gioco virtuale di 30000×20000 pixel con vista scorrevole (A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di tutti i batteri vengono calcolati insieme per andare più veloci.</td></tr>
