@@ -339,6 +339,10 @@ class Renderer:
             col = self._color(b.genome["hue"], ef, b.predator, b.scavenger)
             if b.infected:
                 col = (col[0] // 2 + 90, col[1] // 2, col[2] // 2 + 110)   # infettato: violaceo
+            camo = b.genome["camo"]
+            if camo > 0.2:   # MIMETISMO: più scuro, si confonde con il fondo
+                k = 1.0 - 0.6 * camo
+                col = (int(col[0] * k), int(col[1] * k), int(col[2] * k))
             if r < 2.0:
                 # molto lontano: un punto (i carnivori un po' più grandi)
                 size = 3 if b.predator else 2
@@ -350,6 +354,8 @@ class Renderer:
                 pygame.draw.polygon(scr, CANN_BORDER, pts, max(1, int(z)))
             elif b.predator:   # bordo chiaro: si riconoscono meglio
                 pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
+            if b.is_sentinel:  # VEDETTA: bordo bianco
+                pygame.draw.polygon(scr, (240, 240, 240), pts, 1)
             if b.infected:     # infettato da un fago: bordo viola
                 pygame.draw.polygon(scr, INFECT_COLOR, pts, max(1, int(z)))
             if r < 3.5:
@@ -377,6 +383,16 @@ class Renderer:
                 pygame.draw.circle(scr, (60, 70, 90), (int(px), int(py)),
                                    int(b.genome["sense_radius"] * z), 1)
 
+        if selected is not None and selected.alive:
+            # MAPPA MENTALE del selezionato: dove ricorda cibo (verde) e acqua (blu);
+            # per un aggiratore, il punto dove vuole tagliare la strada (rosso)
+            p0 = S(selected.x, selected.y)
+            for mem, col in ((selected.food_mem, (90, 230, 90)), (selected.water_mem, (90, 160, 255)),
+                             (selected.aim, (255, 90, 90))):
+                if mem is not None:
+                    q = S(mem[0], mem[1])
+                    pygame.draw.line(scr, col, p0, q, 1)
+                    pygame.draw.circle(scr, col, (int(q[0]), int(q[1])), 6, 1)
         if selected is not None and selected.alive and visible(selected.x, selected.y):
             p = S(selected.x, selected.y)
             p = (int(p[0]), int(p[1]))
@@ -507,18 +523,21 @@ class Renderer:
         y += 6
 
         s = world.stats()
-        y = self._text(f"Popolazione:   {s['popolazione']}", x, y, TEXT)
+        y = self._text(f"Popolazione {s['popolazione']}   cibo {s['cibo']:.0f}", x, y, TEXT)
         y = self._text(f"  Vegetariani: {s['vegetariani']}  (allarme {s['in_allarme']})", x, y, VEG_COLOR)
         y = self._text(f"  Carnivori:   {s['carnivori']}", x, y, CARN_COLOR)
         y = self._text(f"    pred {s['predatori']} · sapr {s['saprofagi']} · cann {s['cannibali']}",
                        x, y, CARN_COLOR)
-        y = self._text(f"Cibo totale:   {s['cibo']:.0f}", x, y, FOOD_COLOR)
         y = self._text(f"Nascite {s['nascite']}  gen max {s.get('gen_max', 0)}"
                        f"  E media {s.get('energia_media', 0):.0f}", x, y)
         y = self._text(f"Acqua: assetati {s['assetati']}  letargo {s['letargo']}", x, y, POND_EDGE)
         y = self._text(f"Biofilm {s['biofilm']}  quorum {s['quorum']}  spore {s['spore']}", x, y, (150, 200, 140))
         y = self._text(f"Fagi: infetti {s['infetti']}  geni scambiati {s['geni_scambiati']}", x, y, INFECT_COLOR)
         y = self._text(f"Specie vive {s['specie_vive']} (nate {s['specie_totali']})  G albero", x, y, (255, 230, 140))
+        y = self._text(f"Mente: espl {s['esploratori']} ved {s['vedette']}"
+                       f" aggir {s['aggiratori']}", x, y, (200, 170, 255))
+        y = self._text(f"  cervello {s['neuroni_medi']:.1f}n {s['connessioni_medie']:.0f}c"
+                       f"  falsi allarmi {s['falsi_allarmi']}", x, y, (200, 170, 255))
         y = self._text(f"Morti fame {s['morti_fame']}  età {s['morti_vecchiaia']}", x, y)
         y = self._text(f"      pred {s['morti_predati']}  sete {s['morti_sete']}", x, y)
         y = self._text(f"      tossine {s['morti_tossine']} rifiuti {s['morti_rifiuti']}"
@@ -526,12 +545,10 @@ class Renderer:
         y = self._text(f"Cadaveri:      {s['cadaveri']} (mangiati {s['cadaveri_mangiati']})",
                        x, y, CORPSE_COLOR)
         if s["popolazione"]:
-            y = self._text(f"Geni medi: vel {s['max_speed']:.2f} perc {s['sense_radius']:.0f}"
-                           f" eff {s['efficiency']:.2f}", x, y, DIM)
-            y = self._text(f"  tox {s['toxin']:.2f} res {s['resistance']:.2f} antifago {s['phage_res']:.2f}",
-                           x, y, DIM)
+            y = self._text(f"Geni: vel {s['max_speed']:.2f} perc {s['sense_radius']:.0f}"
+                           f" tox {s['toxin']:.2f}", x, y, DIM)
         y += 8
-        y = self._graph(world, x, y, C.PANEL_W - 28, 50)
+        y = self._graph(world, x, y, C.PANEL_W - 28, 36)
         y += 8
 
         if selected is not None:
@@ -550,7 +567,15 @@ class Renderer:
             tags = [t for t, on in (("biofilm", b.biofilm), ("quorum", b.quorum),
                                     (f"infetto {b.infected}", b.infected)) if on]
             y = self._text(f" S{b.species} tox {g['toxin']:.2f} res {g['resistance']:.2f}"
-                           f" T {g['temp_opt']:.2f} pH {g['ph_opt']:.2f}", x, y)
+                           f" T {g['temp_opt']:.1f} pH {g['ph_opt']:.1f}", x, y)
+            br = g.brain
+            role = ("vedetta" if b.is_sentinel else "aggiratore" if b.is_flanker else
+                    "inseguitore" if b.predator else "")
+            mind = [t for t, on in ((role, role), ("esplora", b.explore), ("ricorda cibo", b.food_mem),
+                                    ("bugiardo", b.liar)) if on]
+            tags += mind
+            y = self._text(f" cervello {int(br.active.sum())}n {br.size}c cur {g['curiosity']:.2f}"
+                           f" camo {g['camo']:.2f}", x, y)
             if tags:
                 y = self._text(" " + " · ".join(tags), x, y, (150, 200, 140))
             y = self._text(f" AI rot {b.last_turn:+.1f} spinta {b.last_thrust:.1f}"
@@ -573,10 +598,9 @@ class Renderer:
         help_lines = [
             "SPAZIO pausa · N passo · +/- tempo",
             "SU/GIÙ velocità · A D W Z vista",
-            "Rotellina o E/Q zoom · C centra",
+            "E/Q zoom C centra R reset ESC esci",
             "Click sx cibo/seleziona · dx nuovo",
-            "F cibo · S sensi · T mappe",
-            "G specie · R reset · ESC esci",
+            "F cibo S sensi T mappe G specie",
         ]
         y = C.VIEW_H - len(help_lines) * 17 - 8
         for line in help_lines:

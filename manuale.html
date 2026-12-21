@@ -21,7 +21,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -230,6 +230,11 @@ Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle int
 <tr><td><b>Temperatura preferita</b><br><code>temp_opt</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>0 = ama il freddo, 1 = ama il caldo. Lontano dalla sua temperatura il batterio consuma di più.</td></tr>
 <tr><td><b>pH preferito</b><br><code>ph_opt</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>0 = ama l&#x27;acido, 1 = ama il basico. Lontano dal suo pH il batterio consuma di più.</td></tr>
 <tr><td><b>Sporulazione</b><br><code>sporulation</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.4</td><td>Probabilità di diventare spora quando va in letargo in una zona senza cibo.</td></tr>
+<tr><td><b>Curiosità</b><br><code>curiosity</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.2</td><td>Voglia di esplorare: con cibo scarso ed energia sufficiente parte in una direzione nuova.</td></tr>
+<tr><td><b>Vedetta</b><br><code>sentinel</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.45</td><td>Solo vegetariani: sopra 0.5 il batterio fa la vedetta (vede più lontano, sta ai bordi, mangia meno).</td></tr>
+<tr><td><b>Aggiramento</b><br><code>flank</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.5</td><td>Solo carnivori: sopra 0.5 il carnivoro taglia la strada alla preda invece di inseguirla.</td></tr>
+<tr><td><b>Mimetismo</b><br><code>camo</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.05</td><td>Più è alto, più da vicino un carnivoro deve arrivare per vederlo. Costa energia.</td></tr>
+<tr><td><b>Inganno</b><br><code>deceit</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.02</td><td>Solo vegetariani: tendenza a lanciare falsi allarmi per restare soli sul cibo.</td></tr>
 </table>
 
 <h2 id="mutazioni">Mutazioni ed evoluzione</h2>
@@ -421,8 +426,9 @@ a oggi o all'estinzione; le linee verticali la legano alla specie madre. Le spec
 numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
 
 <h2 id="cervello">Il cervello (AI)</h2>
-<p>Ogni batterio ha una piccola rete neurale: 10 ingressi → 6 neuroni nascosti
-(attivazione tanh) → 3 uscite.</p>
+<p>Ogni batterio ha una piccola rete neurale: 13 ingressi → da 6 a
+10 neuroni nascosti (attivazione tanh) → 3 uscite. La forma del cervello cambia con l'evoluzione
+e i pesi cambiano anche durante la vita (vedi <a href="#intelligenza">Intelligenza</a>).</p>
 <h3>Ingressi (sensi)</h3>
 <table><tr><th>#</th><th>Senso</th><th>Cosa misura</th></tr>
 <tr><td class=num>1</td><td><code>cibo_qui</code></td><td>Vegetariano: nutriente nella cella in cui si trova (0 = vuota, 1 = piena). Carnivoro: quanto la preda è a portata di bocca.</td></tr>
@@ -435,6 +441,9 @@ numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
 <tr><td class=num>8</td><td><code>pericolo_qui</code></td><td>Odore di pericolo nella zona (0 = nessuno, 1 = molto): per i vegetariani i carnivori, per i carnivori i cannibali.</td></tr>
 <tr><td class=num>9</td><td><code>pericolo_lato</code></td><td>Odore di pericolo a destra meno a sinistra: serve per imparare a scappare dal lato giusto.</td></tr>
 <tr><td class=num>10</td><td><code>bias</code></td><td>Costante 1: permette al cervello di avere comportamenti di base.</td></tr>
+<tr><td class=num>11</td><td><code>cibo_trend</code></td><td>MEMORIA: il cibo qui è aumentato (+) o diminuito (−) rispetto al tick prima. È il modo in cui i batteri veri fanno chemiotassi: confrontano ora con un attimo fa.</td></tr>
+<tr><td class=num>12</td><td><code>memoria_a</code></td><td>MEMORIA: il valore del neurone nascosto 5 al tick prima (il cervello si ricorda di sé).</td></tr>
+<tr><td class=num>13</td><td><code>memoria_b</code></td><td>MEMORIA: il valore del neurone nascosto 6 al tick prima.</td></tr>
 </table>
 <h3>Uscite</h3>
 <table><tr><th>Uscita</th><th>Significato</th></tr>
@@ -451,6 +460,63 @@ numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
 <p> Da lì l'evoluzione può migliorare, cambiare o perfino stravolgere questo comportamento.</p>
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
+<h2 id="intelligenza">Intelligenza</h2>
+<h3>1. Memoria a breve termine</h3>
+<p>Il cervello riceve tre sensi in più: <code>cibo_trend</code> (il cibo qui sta aumentando o diminuendo rispetto
+al tick prima, ×10) e il valore al tick prima di due suoi neuroni nascosti. Così può
+"ricordare" cosa stava facendo e capire se sta andando verso il meglio o verso il peggio.</p>
+<h3>2. Mappa mentale</h3>
+<ul><li>Un vegetariano ricorda il posto più ricco dove è stato (cibo sopra 0.4). Quando è nel
+deserto e non sente cibo, ci torna invece di seguire solo il profumo delle oasi. Se arriva entro
+80 pixel e il cibo non c'è più, cancella il ricordo; dopo 4000 tick il ricordo svanisce.</li>
+<li>Ogni batterio ricorda l'ultima pozza dove ha bevuto e, quando ha sete, torna lì; se non ne conosce nessuna
+segue l'umidità verso la più vicina.</li>
+<li>Le figlie ereditano la mappa della madre.</li></ul>
+<p>Selezionando un batterio si vedono i suoi ricordi: una linea verde verso il cibo ricordato, una blu verso la pozza.</p>
+<h3>3. Apprendimento durante la vita</h3>
+<p>A ogni tick il cervello aggiunge piccole variazioni casuali alle sue uscite (ampiezza 0.15) e se
+le segna. Ogni 10 tick guarda quanta energia ha guadagnato rispetto al solito: se è andata meglio,
+rafforza le variazioni provate; se peggio, le indebolisce (apprendimento per rinforzo, velocità 0.02).
+Quello che un batterio impara passa alle figlie insieme al cervello.</p>
+<h3>4. Cervello che evolve la forma</h3>
+<p>Alla nascita, oltre ai pesi, possono cambiare connessioni e neuroni (in stile NEAT):</p>
+<ul><li>aggiungere una connessione (5%) o toglierne una (5%);</li>
+<li>accendere un neurone nascosto nuovo (2%) o spegnerne uno (2%);
+i 4 neuroni dell'istinto non vengono mai spenti.</li></ul>
+<p>Ogni connessione costa 0.0004 energia per tick: un cervello più grande deve valere quello che costa.
+Il pannello mostra la media di neuroni e connessioni.</p>
+<h3>5. Imitazione</h3>
+<p>Un giovane (età sotto 300) ogni tanto guarda i vicini dello stesso tipo e copia il
+15% del cervello di quello più in forma (con almeno il 10% di energia in più del suo).</p>
+<h3>6. Ruoli nel branco</h3>
+<p>Il gene <i>aggiramento</i> divide i carnivori in due ruoli. L'<b>inseguitore</b> punta dritto la preda.
+L'<b>aggiratore</b> mira dove la preda sarà tra 25 tick, spostato di 40 pixel di lato,
+per tagliarle la strada; da vicino la attacca dritto. Insieme la accerchiano. Selezionando un aggiratore si vede
+una linea rossa verso il punto che punta.</p>
+<h3>7. Vedette</h3>
+<p>Un vegetariano con il gene <i>vedetta</i> sopra 0.5 (bordo bianco):</p>
+<ul><li>vede i carnivori fino a 50 pixel invece di 30, quindi dà l'allarme prima;</li>
+<li>quando ha più di 4 vicini si sposta verso il bordo del gruppo;</li>
+<li>mangia al 70% e non entra nel biofilm: fa la guardia per gli altri.</li></ul>
+<h3>8. Mimetismo e inganno</h3>
+<ul><li><b>Mimetismo</b>: con il gene <i>mimetismo</i> a 1 un carnivoro lo vede solo entro il
+40% della sua vista. Costa 0.03 × gene per tick. I batteri mimetici sono più scuri.</li>
+<li><b>Falsi allarmi</b>: un vegetariano sul cibo (almeno 0.15) con dei vicini può lanciare un
+falso allarme (probabilità 0.05 × gene <i>inganno</i> ogni 5 tick). L'allarme parte con
+forza 0.5: i rivali scappano e lui resta a mangiare. I parenti non ci cascano.</li></ul>
+<h3>9. Cooperazione tra parenti</h3>
+<p>Due batteri sono <b>parenti</b> se sono della stessa specie e il loro colore (che è un gene) differisce meno di
+0.04. Tra parenti:</p>
+<ul><li>un vegetariano con più del 60% di energia che tocca un parente sotto il
+20% gli dona 3 energia per tick;</li>
+<li>l'allarme passa meglio (+15% di forza);</li>
+<li>i cannibali non mangiano i parenti;</li>
+<li>i falsi allarmi non ingannano i parenti.</li></ul>
+<h3>10. Curiosità ed esplorazione</h3>
+<p>Con poco cibo intorno e più di metà energia, un batterio parte a esplorare con probabilità
+0.01 × gene <i>curiosità</i> per tick: per 300 tick nuota in una direzione nuova a caso,
+finché trova cibo. Esplorare costa, ma premia quando le oasi si seccano e rinascono altrove.</p>
+
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
@@ -466,7 +532,8 @@ traffico defluisce invece di creare ingorghi.</li>
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>
 <li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete; biofilm, quorum, spore,
-infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi.</li>
+infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi; esploratori, vedette, aggiratori,
+dimensione media del cervello e falsi allarmi.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
@@ -559,7 +626,7 @@ infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi.<
 <tr><td><code>PUSH_STRENGTH</code></td><td class=num>1</td><td>1 = gli urti separano del tutto i batteri (niente sovrapposizioni)</td></tr>
 </table>
 <h3>Genetica (MUTAZIONI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4)}</td><td></td></tr>
+<tr><td><code>GENES</code></td><td class=num>{&#x27;max_speed&#x27;: (0.3, 3.0, 1.2), &#x27;sense_radius&#x27;: (10.0, 90.0, 35.0), &#x27;efficiency&#x27;: (0.4, 1.4, 0.8), &#x27;division_size&#x27;: (5.0, 14.0, 8.0), &#x27;max_age&#x27;: (800, 6000, 2500), &#x27;diet&#x27;: (0.0, 1.0, 0.5), &#x27;hue&#x27;: (0.0, 1.0, 0.55), &#x27;toxin&#x27;: (0.0, 1.0, 0.03), &#x27;resistance&#x27;: (0.0, 1.0, 0.05), &#x27;phage_res&#x27;: (0.0, 1.0, 0.05), &#x27;temp_opt&#x27;: (0.0, 1.0, 0.5), &#x27;ph_opt&#x27;: (0.0, 1.0, 0.5), &#x27;sporulation&#x27;: (0.0, 1.0, 0.4), &#x27;curiosity&#x27;: (0.0, 1.0, 0.2), &#x27;sentinel&#x27;: (0.0, 1.0, 0.45), &#x27;flank&#x27;: (0.0, 1.0, 0.5), &#x27;camo&#x27;: (0.0, 1.0, 0.05), &#x27;deceit&#x27;: (0.0, 1.0, 0.02)}</td><td></td></tr>
 <tr><td><code>MUTATION_RATE</code></td><td class=num>0.15</td><td>probabilità che ciascun gene muti alla nascita</td></tr>
 <tr><td><code>MUTATION_STRENGTH</code></td><td class=num>0.08</td><td>ampiezza della mutazione (frazione dell&#x27;intervallo del gene)</td></tr>
 <tr><td><code>BRAIN_MUTATION_RATE</code></td><td class=num>0.1</td><td></td></tr>
@@ -618,7 +685,8 @@ infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi.<
 <tr><td><code>THIRST_DAMAGE</code></td><td class=num>0.4</td><td>energia persa per tick quando l&#x27;acqua è finita</td></tr>
 </table>
 <h3>Cervello (AI)</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-<tr><td><code>BRAIN_HIDDEN</code></td><td class=num>6</td><td></td></tr>
+<tr><td><code>BRAIN_HIDDEN</code></td><td class=num>6</td><td>neuroni nascosti attivi alla nascita dei fondatori</td></tr>
+<tr><td><code>BRAIN_MAX_HIDDEN</code></td><td class=num>10</td><td>massimo di neuroni nascosti (il cervello può crescere)</td></tr>
 </table>
 <h3>Grafico popolazione</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>HISTORY_LEN</code></td><td class=num>260</td><td>punti nel grafico storico</td></tr>
@@ -664,10 +732,43 @@ infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi.<
 <tr><td><code>PHAGE_SEED</code></td><td class=num>40</td><td>fagi dell&#x27;epidemia</td></tr>
 <tr><td><code>PHAGE_RES_COST</code></td><td class=num>0.04</td><td>costo per tick della resistenza ai fagi (× gene)</td></tr>
 <tr><td><code>SPECIES_DISTANCE</code></td><td class=num>0.22</td><td>distanza genetica dal fondatore oltre cui nasce una nuova specie</td></tr>
+<tr><td><code>FOOD_TREND_SCALE</code></td><td class=num>10</td><td>amplificazione del senso &quot;cibo_trend&quot;</td></tr>
+<tr><td><code>MEMORY_FOOD_MIN</code></td><td class=num>0.4</td><td>cibo minimo perché un posto venga ricordato</td></tr>
+<tr><td><code>MEMORY_FADE</code></td><td class=num>4000</td><td>dopo tanti tick il ricordo del cibo svanisce</td></tr>
+<tr><td><code>MEMORY_REACH</code></td><td class=num>80</td><td>arrivato a questa distanza dal ricordo, controlla se c&#x27;è ancora cibo</td></tr>
+<tr><td><code>LEARN_NOISE</code></td><td class=num>0.15</td><td>ampiezza delle prove (rumore sulle uscite)</td></tr>
+<tr><td><code>LEARN_RATE</code></td><td class=num>0.02</td><td>velocità di apprendimento</td></tr>
+<tr><td><code>LEARN_EVERY</code></td><td class=num>10</td><td>ogni quanti tick si valuta la ricompensa</td></tr>
+<tr><td><code>ADD_CONN_RATE</code></td><td class=num>0.05</td><td>probabilità alla nascita di aggiungere una connessione</td></tr>
+<tr><td><code>DEL_CONN_RATE</code></td><td class=num>0.05</td><td>...di toglierne una</td></tr>
+<tr><td><code>ADD_NEURON_RATE</code></td><td class=num>0.02</td><td>...di aggiungere un neurone nascosto</td></tr>
+<tr><td><code>DEL_NEURON_RATE</code></td><td class=num>0.02</td><td>...di toglierne uno (i 4 neuroni dell&#x27;istinto sono protetti)</td></tr>
+<tr><td><code>BRAIN_CONN_COST</code></td><td class=num>0.0004</td><td>costo per tick di ogni connessione attiva</td></tr>
+<tr><td><code>IMITATE_AGE</code></td><td class=num>300</td><td>fino a questa età un batterio è &quot;giovane&quot;</td></tr>
+<tr><td><code>IMITATE_RATE</code></td><td class=num>0.15</td><td>quanto si avvicina al cervello del modello a ogni imitazione</td></tr>
+<tr><td><code>IMITATE_CHANCE</code></td><td class=num>0.2</td><td>probabilità di imitare a ogni aggiornamento dell&#x27;ambiente</td></tr>
+<tr><td><code>FLANK_LEAD</code></td><td class=num>25</td><td>l&#x27;aggiratore mira dove la preda sarà tra questi tick</td></tr>
+<tr><td><code>FLANK_OFFSET</code></td><td class=num>40</td><td>e un po&#x27; di lato, per chiuderle la strada</td></tr>
+<tr><td><code>SENTINEL_VIEW</code></td><td class=num>50</td><td>una vedetta vede i carnivori fino a questa distanza (gli altri 30)</td></tr>
+<tr><td><code>SENTINEL_EAT</code></td><td class=num>0.7</td><td>ma mangia al 70% (è distratta dalla guardia)</td></tr>
+<tr><td><code>SENTINEL_CROWD</code></td><td class=num>4</td><td>con più vicini di così si sposta verso il bordo del gruppo</td></tr>
+<tr><td><code>CAMO_MAX</code></td><td class=num>0.6</td><td>con mimetismo 1 un carnivoro lo vede solo al 40% della sua vista</td></tr>
+<tr><td><code>CAMO_COST</code></td><td class=num>0.03</td><td>costo per tick del mimetismo (× gene)</td></tr>
+<tr><td><code>DECEIT_RATE</code></td><td class=num>0.05</td><td>probabilità per aggiornamento di un falso allarme (× gene), se sul cibo e affollato</td></tr>
+<tr><td><code>DECEIT_FOOD</code></td><td class=num>0.15</td><td>il bugiardo mente solo se dove si trova c&#x27;è almeno questo cibo</td></tr>
+<tr><td><code>DECEIT_TRUST</code></td><td class=num>0.5</td><td>un falso allarme arriva al 50% della forza di uno vero</td></tr>
+<tr><td><code>KIN_HUE</code></td><td class=num>0.04</td><td>stessa specie e colore simile entro questo scarto = parenti</td></tr>
+<tr><td><code>SHARE_GIVER</code></td><td class=num>0.6</td><td>chi ha più del 60% di energia...</td></tr>
+<tr><td><code>SHARE_TAKER</code></td><td class=num>0.2</td><td>...dona a un parente sotto il 20%...</td></tr>
+<tr><td><code>SHARE_AMOUNT</code></td><td class=num>3</td><td>...questa energia per tick di contatto</td></tr>
+<tr><td><code>KIN_ALARM_BONUS</code></td><td class=num>0.15</td><td>l&#x27;allarme passato tra parenti perde meno forza</td></tr>
+<tr><td><code>EXPLORE_TICKS</code></td><td class=num>300</td><td>durata di un&#x27;esplorazione</td></tr>
+<tr><td><code>EXPLORE_CHANCE</code></td><td class=num>0.01</td><td>probabilità per tick (× gene) di partire, se il cibo è scarso e l&#x27;energia basta</td></tr>
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Ambiente realistico (10 idee): chemiotassi sui nutrienti che si diffondono, quorum sensing e biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni di tolleranza, rifiuti metabolici, batteriofagi, albero genealogico con riconoscimento delle specie. Tasto T per le mappe dell&#x27;ambiente, G per l&#x27;albero delle specie. Correzioni: si beve anche dalla riva e fino a riserva piena; una parte dei posti è riservata ai carnivori.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Intelligenza (10 idee): memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma (neuroni e connessioni), imitazione dei vicini in forma, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità ed esplorazione.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Ambiente realistico (10 idee): chemiotassi sui nutrienti che si diffondono, quorum sensing e biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni di tolleranza, rifiuti metabolici, batteriofagi, albero genealogico con riconoscimento delle specie. Tasto T per le mappe dell&#x27;ambiente, G per l&#x27;albero delle specie. Correzioni: si beve anche dalla riva e fino a riserva piena; una parte dei posti è riservata ai carnivori.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Riposo corretto: prima un vegetariano fermo consumava più di quanto recuperava e non si ricaricava mai (bug). Ora da fermo non consuma e recupera il 0.05% dell&#x27;energia massima per tick; sotto il 10% si ferma da solo. Letargo: un vegetariano senza energia non muore, resta immobile 1000 tick e poi si risveglia ricaricato.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Oasi dimezzate (60) e raggruppate in 5 zone; vista dei vegetariani 30 px e dei carnivori 100 px; l&#x27;allarme dei vegetariani passa tra compagni entro 260 px, il doppio del richiamo dei carnivori (130 px). Acqua: pozze vicino alle oasi, riserva d&#x27;acqua, sete e morte per disidratazione.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Intelligenza delle specie: i vegetariani che vedono un carnivoro danno l&#x27;allarme, che passa di compagno in compagno e li fa fuggire dalla parte opposta; il richiamo dei carnivori sulla preda viene ripetuto fino a 2 volte e raduna tutto il branco.</td></tr>

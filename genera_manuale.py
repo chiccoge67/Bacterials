@@ -19,6 +19,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Intelligenza (10 idee): memoria a breve termine, mappa mentale di cibo e acqua, apprendimento "
+                   "durante la vita, cervello che evolve la forma (neuroni e connessioni), imitazione dei vicini in "
+                   "forma, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, "
+                   "cooperazione tra parenti, curiosità ed esplorazione."),
     ("2026-12-21", "Ambiente realistico (10 idee): chemiotassi sui nutrienti che si diffondono, quorum sensing e "
                    "biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni "
                    "di tolleranza, rifiuti metabolici, batteriofagi, albero genealogico con riconoscimento delle "
@@ -87,6 +91,11 @@ GENI_DESCR = {
     "temp_opt": ("Temperatura preferita", "0 = ama il freddo, 1 = ama il caldo. Lontano dalla sua temperatura il batterio consuma di più."),
     "ph_opt": ("pH preferito", "0 = ama l'acido, 1 = ama il basico. Lontano dal suo pH il batterio consuma di più."),
     "sporulation": ("Sporulazione", "Probabilità di diventare spora quando va in letargo in una zona senza cibo."),
+    "curiosity": ("Curiosità", "Voglia di esplorare: con cibo scarso ed energia sufficiente parte in una direzione nuova."),
+    "sentinel": ("Vedetta", "Solo vegetariani: sopra 0.5 il batterio fa la vedetta (vede più lontano, sta ai bordi, mangia meno)."),
+    "flank": ("Aggiramento", "Solo carnivori: sopra 0.5 il carnivoro taglia la strada alla preda invece di inseguirla."),
+    "camo": ("Mimetismo", "Più è alto, più da vicino un carnivoro deve arrivare per vederlo. Costa energia."),
+    "deceit": ("Inganno", "Solo vegetariani: tendenza a lanciare falsi allarmi per restare soli sul cibo."),
     "hue": ("Colore", "Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
 }
 
@@ -101,6 +110,9 @@ SENSI_DESCR = {
     "affollamento": "Numero di vicini entro 30 pixel / 6 (massimo 2).",
     "dimensione": "Raggio attuale / taglia di divisione (1 = pronto a dividersi).",
     "bias": "Costante 1: permette al cervello di avere comportamenti di base.",
+    "cibo_trend": "MEMORIA: il cibo qui è aumentato (+) o diminuito (−) rispetto al tick prima. È il modo in cui i batteri veri fanno chemiotassi: confrontano ora con un attimo fa.",
+    "memoria_a": "MEMORIA: il valore del neurone nascosto 5 al tick prima (il cervello si ricorda di sé).",
+    "memoria_b": "MEMORIA: il valore del neurone nascosto 6 al tick prima.",
 }
 
 
@@ -191,7 +203,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -577,8 +589,9 @@ a oggi o all'estinzione; le linee verticali la legano alla specie madre. Le spec
 numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
 
 <h2 id="cervello">Il cervello (AI)</h2>
-<p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti
-(attivazione tanh) → 3 uscite.</p>
+<p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → da {C.BRAIN_HIDDEN} a
+{C.BRAIN_MAX_HIDDEN} neuroni nascosti (attivazione tanh) → 3 uscite. La forma del cervello cambia con l'evoluzione
+e i pesi cambiano anche durante la vita (vedi <a href="#intelligenza">Intelligenza</a>).</p>
 <h3>Ingressi (sensi)</h3>
 {tabella_sensi()}
 <h3>Uscite</h3>
@@ -596,6 +609,63 @@ numero di individui. Si vedono solo le specie vive e i loro antenati.</p>
 <p> Da lì l'evoluzione può migliorare, cambiare o perfino stravolgere questo comportamento.</p>
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
+<h2 id="intelligenza">Intelligenza</h2>
+<h3>1. Memoria a breve termine</h3>
+<p>Il cervello riceve tre sensi in più: <code>cibo_trend</code> (il cibo qui sta aumentando o diminuendo rispetto
+al tick prima, ×{fmt(C.FOOD_TREND_SCALE)}) e il valore al tick prima di due suoi neuroni nascosti. Così può
+"ricordare" cosa stava facendo e capire se sta andando verso il meglio o verso il peggio.</p>
+<h3>2. Mappa mentale</h3>
+<ul><li>Un vegetariano ricorda il posto più ricco dove è stato (cibo sopra {fmt(C.MEMORY_FOOD_MIN)}). Quando è nel
+deserto e non sente cibo, ci torna invece di seguire solo il profumo delle oasi. Se arriva entro
+{C.MEMORY_REACH} pixel e il cibo non c'è più, cancella il ricordo; dopo {C.MEMORY_FADE} tick il ricordo svanisce.</li>
+<li>Ogni batterio ricorda l'ultima pozza dove ha bevuto e, quando ha sete, torna lì; se non ne conosce nessuna
+segue l'umidità verso la più vicina.</li>
+<li>Le figlie ereditano la mappa della madre.</li></ul>
+<p>Selezionando un batterio si vedono i suoi ricordi: una linea verde verso il cibo ricordato, una blu verso la pozza.</p>
+<h3>3. Apprendimento durante la vita</h3>
+<p>A ogni tick il cervello aggiunge piccole variazioni casuali alle sue uscite (ampiezza {fmt(C.LEARN_NOISE)}) e se
+le segna. Ogni {C.LEARN_EVERY} tick guarda quanta energia ha guadagnato rispetto al solito: se è andata meglio,
+rafforza le variazioni provate; se peggio, le indebolisce (apprendimento per rinforzo, velocità {fmt(C.LEARN_RATE)}).
+Quello che un batterio impara passa alle figlie insieme al cervello.</p>
+<h3>4. Cervello che evolve la forma</h3>
+<p>Alla nascita, oltre ai pesi, possono cambiare connessioni e neuroni (in stile NEAT):</p>
+<ul><li>aggiungere una connessione ({fmt(C.ADD_CONN_RATE*100)}%) o toglierne una ({fmt(C.DEL_CONN_RATE*100)}%);</li>
+<li>accendere un neurone nascosto nuovo ({fmt(C.ADD_NEURON_RATE*100)}%) o spegnerne uno ({fmt(C.DEL_NEURON_RATE*100)}%);
+i 4 neuroni dell'istinto non vengono mai spenti.</li></ul>
+<p>Ogni connessione costa {fmt(C.BRAIN_CONN_COST)} energia per tick: un cervello più grande deve valere quello che costa.
+Il pannello mostra la media di neuroni e connessioni.</p>
+<h3>5. Imitazione</h3>
+<p>Un giovane (età sotto {C.IMITATE_AGE}) ogni tanto guarda i vicini dello stesso tipo e copia il
+{fmt(C.IMITATE_RATE*100)}% del cervello di quello più in forma (con almeno il 10% di energia in più del suo).</p>
+<h3>6. Ruoli nel branco</h3>
+<p>Il gene <i>aggiramento</i> divide i carnivori in due ruoli. L'<b>inseguitore</b> punta dritto la preda.
+L'<b>aggiratore</b> mira dove la preda sarà tra {C.FLANK_LEAD} tick, spostato di {C.FLANK_OFFSET} pixel di lato,
+per tagliarle la strada; da vicino la attacca dritto. Insieme la accerchiano. Selezionando un aggiratore si vede
+una linea rossa verso il punto che punta.</p>
+<h3>7. Vedette</h3>
+<p>Un vegetariano con il gene <i>vedetta</i> sopra 0.5 (bordo bianco):</p>
+<ul><li>vede i carnivori fino a {C.SENTINEL_VIEW} pixel invece di {C.VEG_VIEW}, quindi dà l'allarme prima;</li>
+<li>quando ha più di {C.SENTINEL_CROWD} vicini si sposta verso il bordo del gruppo;</li>
+<li>mangia al {fmt(C.SENTINEL_EAT*100)}% e non entra nel biofilm: fa la guardia per gli altri.</li></ul>
+<h3>8. Mimetismo e inganno</h3>
+<ul><li><b>Mimetismo</b>: con il gene <i>mimetismo</i> a 1 un carnivoro lo vede solo entro il
+{fmt((1-C.CAMO_MAX)*100)}% della sua vista. Costa {fmt(C.CAMO_COST)} × gene per tick. I batteri mimetici sono più scuri.</li>
+<li><b>Falsi allarmi</b>: un vegetariano sul cibo (almeno {fmt(C.DECEIT_FOOD)}) con dei vicini può lanciare un
+falso allarme (probabilità {fmt(C.DECEIT_RATE)} × gene <i>inganno</i> ogni {C.ENV_UPDATE_EVERY} tick). L'allarme parte con
+forza {fmt(C.DECEIT_TRUST)}: i rivali scappano e lui resta a mangiare. I parenti non ci cascano.</li></ul>
+<h3>9. Cooperazione tra parenti</h3>
+<p>Due batteri sono <b>parenti</b> se sono della stessa specie e il loro colore (che è un gene) differisce meno di
+{fmt(C.KIN_HUE)}. Tra parenti:</p>
+<ul><li>un vegetariano con più del {fmt(C.SHARE_GIVER*100)}% di energia che tocca un parente sotto il
+{fmt(C.SHARE_TAKER*100)}% gli dona {fmt(C.SHARE_AMOUNT)} energia per tick;</li>
+<li>l'allarme passa meglio (+{fmt(C.KIN_ALARM_BONUS*100)}% di forza);</li>
+<li>i cannibali non mangiano i parenti;</li>
+<li>i falsi allarmi non ingannano i parenti.</li></ul>
+<h3>10. Curiosità ed esplorazione</h3>
+<p>Con poco cibo intorno e più di metà energia, un batterio parte a esplorare con probabilità
+{fmt(C.EXPLORE_CHANCE)} × gene <i>curiosità</i> per tick: per {C.EXPLORE_TICKS} tick nuota in una direzione nuova a caso,
+finché trova cibo. Esplorare costa, ma premia quando le oasi si seccano e rinascono altrove.</p>
+
 <h2 id="interazioni">Interazioni tra batteri</h2>
 <ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
@@ -611,7 +681,8 @@ traffico defluisce invece di creare ingorghi.</li>
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>
 <li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati; assetati, batteri in letargo e morti di sete; biofilm, quorum, spore,
-infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi.</li>
+infetti, geni scambiati, specie vive e nate; morti per tossine, rifiuti e fagi; esploratori, vedette, aggiratori,
+dimensione media del cervello e falsi allarmi.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>

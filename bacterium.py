@@ -55,6 +55,18 @@ class Bacterium:
         self.infected = 0          # tick prima di esplodere per un fago (0 = sano)
         self.hgt = 0               # geni ricevuti per contatto
         self.species = None        # specie (albero genealogico)
+        # --- intelligenza ---
+        self.mem = (0.0, 0.0)      # MEMORIA: due neuroni nascosti del tick prima
+        self.food_prev = 0.0       # cibo sentito al tick prima (per il trend)
+        self.food_mem = None       # MAPPA MENTALE: (x, y, tick, quanto cibo)
+        self.water_mem = None      # MAPPA MENTALE: (x, y) dell'ultima pozza usata
+        self.trace = None          # APPRENDIMENTO: traccia delle prove fatte
+        self.learn_energy = energy
+        self.learn_base = 0.0      # ricompensa media attesa
+        self.explore = 0           # CURIOSITÀ: tick di esplorazione rimasti
+        self.explore_dir = 0.0
+        self.liar = 0              # INGANNO: tick di falso allarme in corso
+        self.aim = None            # RUOLI: punto puntato da un aggiratore
         self.shared = None         # preda segnalata da un compagno (carnivori)
         self.informer = None
         self.hops = 0              # passaggi del richiamo ricevuto
@@ -99,14 +111,48 @@ class Bacterium:
                      + C.RESISTANCE_COST * g["resistance"]
                      + C.PHAGE_RES_COST * g["phage_res"]
                      + (C.BIOFILM_COST if self.biofilm else 0.0)
+                     + C.CAMO_COST * g["camo"]
+                     + C.BRAIN_CONN_COST * g.brain.size   # un cervello grande costa
                      + self.env_stress))
 
     # --- sensi --------------------------------------------------------------
+    def _steer(self, dx, dy, strength, side_gain=1.0):
+        """Sensi "cibo davanti/sinistra/destra" che puntano verso (dx, dy)."""
+        rel = math.atan2(dy, dx) - self.heading
+        rel = (rel + math.pi) % (2 * math.pi) - math.pi
+        return (strength * max(0.0, math.cos(rel)),
+                strength * max(0.0, -math.sin(rel)) * side_gain,
+                strength * max(0.0, math.sin(rel)) * side_gain)
+
+    def is_kin(self, other):
+        """PARENTELA: stessa specie e colore (marcatore genetico) molto simile."""
+        if other.species != self.species or other.predator != self.predator:
+            return False
+        dh = abs(self.genome["hue"] - other.genome["hue"])
+        return min(dh, 1.0 - dh) < C.KIN_HUE
+
+    @property
+    def is_sentinel(self):
+        return not self.predator and self.genome["sentinel"] > 0.5
+
+    @property
+    def is_flanker(self):
+        return self.predator and self.genome["flank"] > 0.5
+
     def sense(self, world):
         r = self.genome["sense_radius"]
+        g = self.genome
         # per un predatore il "cibo" sono le prede
         smell = world.prey_at if self.predator else world.food_at
         here = smell(self.x, self.y)
+        # MEMORIA: il cibo è aumentato o diminuito rispetto al tick prima?
+        trend = max(-1.0, min(1.0, (here - self.food_prev) * C.FOOD_TREND_SCALE))
+        self.food_prev = here
+        # MAPPA MENTALE: ricorda il posto più ricco dove è stato
+        if not self.predator and here > C.MEMORY_FOOD_MIN:
+            m = self.food_mem
+            if m is None or here >= m[3] * 0.8 or world.tick - m[2] > C.MEMORY_FADE / 2:
+                self.food_mem = (self.x, self.y, world.tick, here)
 
         def probe(angle, fn=smell, base=here):
             a = self.heading + angle
@@ -118,7 +164,7 @@ class Bacterium:
                      world.cannibal_at if not self.cannibal else (lambda x, y: 0.0))
         danger = danger_fn(self.x, self.y)
         danger_side = (probe(math.pi / 4, danger_fn, 0) - probe(-math.pi / 4, danger_fn, 0))
-        if not self.predator and self.alarm > 0.05:
+        if not self.predator and self.alarm > 0.05 and not self.liar:
             # ALLARME: sa dove sta il carnivoro (visto o segnalato dai compagni)
             rel = math.atan2(self.alarm_y - self.y, self.alarm_x - self.x) - self.heading
             rel = (rel + math.pi) % (2 * math.pi) - math.pi
@@ -129,15 +175,23 @@ class Bacterium:
             danger_side = side * self.alarm
 
         ahead, left, right = probe(0.0), probe(-math.pi / 4), probe(math.pi / 4)
+        m = self.food_mem
+        if m is not None and world.tick - m[2] > C.MEMORY_FADE:
+            self.food_mem = m = None                       # ricordo svanito
         if here < 0.03 and abs(ahead) + abs(left) + abs(right) < 0.03:
-            # nel DESERTO non c'è cibo da sentire vicino: segue il "profumo"
-            # lontano delle oasi (chemiotassi a lunga distanza)
-            sx, sy = world.smell_dir(self.x, self.y)
-            rel = math.atan2(sy, sx) - self.heading
-            rel = (rel + math.pi) % (2 * math.pi) - math.pi
-            ahead = 0.3 * max(0.0, math.cos(rel))
-            left = 0.3 * max(0.0, -math.sin(rel))
-            right = 0.3 * max(0.0, math.sin(rel))
+            if m is not None and not self.predator:
+                # MAPPA MENTALE: torna dove ricordava del cibo; se arrivato
+                # non c'è più niente, cancella il ricordo
+                dx, dy = m[0] - self.x, m[1] - self.y
+                if dx * dx + dy * dy < C.MEMORY_REACH ** 2:
+                    self.food_mem = None
+                else:
+                    ahead, left, right = self._steer(dx, dy, 0.4)
+            if self.food_mem is None or self.predator:
+                # nel DESERTO non c'è cibo da sentire vicino: segue il "profumo"
+                # lontano delle oasi (chemiotassi a lunga distanza)
+                sx, sy = world.smell_dir(self.x, self.y)
+                ahead, left, right = self._steer(sx, sy, 0.3)
         if not self.predator:
             # CHEMIOTASSI: i nutrienti si diffondono dalle oasi e creano un
             # gradiente; il batterio confronta la concentrazione davanti e ai
@@ -162,8 +216,20 @@ class Bacterium:
             elif self.shared is not None and self.shared.alive:
                 t, scale = self.shared, C.COMM_RADIUS * (self.hops + 1) + world.VIEW
             here = 0.0
+            self.aim = None
             if t is not None:
                 dx, dy = t.x - self.x, t.y - self.y
+                if (self.is_flanker and not getattr(t, "corpse", False)
+                        and dx * dx + dy * dy > C.FLANK_OFFSET ** 2):
+                    # RUOLI: l'aggiratore mira dove la preda sta andando, un
+                    # po' di lato, per tagliarle la strada; l'inseguitore la
+                    # punta dritta
+                    side = 1 if self.id % 2 else -1
+                    sp = math.hypot(t.vx, t.vy) + 1e-6
+                    ax = t.x + t.vx * C.FLANK_LEAD - t.vy / sp * C.FLANK_OFFSET * side
+                    ay = t.y + t.vy * C.FLANK_LEAD + t.vx / sp * C.FLANK_OFFSET * side
+                    self.aim = (ax, ay)
+                    dx, dy = ax - self.x, ay - self.y
                 rel = math.atan2(dy, dx) - self.heading
                 rel = (rel + math.pi) % (2 * math.pi) - math.pi
                 near = max(0.0, 1.0 - math.hypot(dx, dy) / scale)
@@ -174,6 +240,23 @@ class Bacterium:
                 # vecchio istinto "qui non c'è cibo, nuota" lo fa scattare
                 if t is self.target:
                     here = near ** 4
+
+        exploring = False
+        if self.explore and not (self.predator and self.target is not None):
+            # CURIOSITÀ: esplora in una direzione nuova finché trova cibo
+            if here > C.MEMORY_FOOD_MIN:
+                self.explore = 0
+            else:
+                exploring = True
+                ahead, left, right = self._steer(math.cos(self.explore_dir),
+                                                 math.sin(self.explore_dir), 0.4)
+        if (self.is_sentinel and not exploring and self.neighbors > C.SENTINEL_CROWD
+                and self.crowd and self.alarm < 0.3):
+            # VEDETTA: in mezzo al gruppo si sposta verso il bordo per fare la guardia
+            cx = sum(b.x for b in self.crowd) / len(self.crowd)
+            cy = sum(b.y for b in self.crowd) / len(self.crowd)
+            ahead, left, right = self._steer(self.x - cx, self.y - cy, 0.4)
+            here = min(here, 0.2)
 
         # SETE: con poca acqua il batterio va alla pozza più vicina e beve.
         # Un vegetariano ci va appena la riserva scende sotto WATER_SEEK; un
@@ -188,13 +271,14 @@ class Bacterium:
                 # dentro la pozza: si ferma e beve
                 here, ahead, left, right = 1.0, 0.0, 0.0, 0.0
             else:
-                wx, wy = world.water_dir(self.x, self.y)
-                rel = math.atan2(wy, wx) - self.heading
-                rel = (rel + math.pi) % (2 * math.pi) - math.pi
+                # MAPPA MENTALE: torna alla pozza che ricorda; se non ne
+                # conosce, segue l'umidità verso la più vicina
+                if self.water_mem is not None:
+                    wx, wy = self.water_mem[0] - self.x, self.water_mem[1] - self.y
+                else:
+                    wx, wy = world.water_dir(self.x, self.y)
                 here = 0.0
-                ahead = 0.5 * max(0.0, math.cos(rel))
-                left = 0.5 * max(0.0, -math.sin(rel)) * 2
-                right = 0.5 * max(0.0, math.sin(rel)) * 2
+                ahead, left, right = self._steer(wx, wy, 0.5, 2.0)
 
         return [
             here,
@@ -207,6 +291,9 @@ class Bacterium:
             danger,
             danger_side,
             1.0,
+            trend,
+            self.mem[0],
+            self.mem[1],
         ]
 
     # --- un passo di vita ---------------------------------------------------
@@ -240,6 +327,16 @@ class Bacterium:
                 self.die("vecchiaia")
             return
 
+        if self.liar:
+            self.liar -= 1
+        if self.explore:
+            self.explore -= 1
+        elif (self.food_prev < 0.2 and self.energy > 0.5 * self.max_energy
+              and random.random() < C.EXPLORE_CHANCE * g["curiosity"]):
+            # CURIOSITÀ: parte a esplorare in una direzione a caso
+            self.explore = C.EXPLORE_TICKS
+            self.explore_dir = random.uniform(0, 2 * math.pi)
+
         # 1) PENSARE: il cervello decide rotazione e spinta
         turn, thrust, sprint = decision
         if (not self.predator and self.energy < C.EXHAUSTED * self.max_energy
@@ -269,6 +366,8 @@ class Bacterium:
         # (i predatori mangiano male i nutrienti: vivono soprattutto di prede,
         #  vedi World._predation)
         factor = C.CARNIVORE_PLANT_FACTOR if self.predator else 1.0
+        if self.is_sentinel:
+            factor *= C.SENTINEL_EAT          # la vedetta mangia meno: fa la guardia
         eaten = world.eat(self.x, self.y, C.EAT_RATE * self.radius * factor)
         if eaten > 0:
             world.env.add_waste(self.x, self.y, eaten)    # mangiare produce rifiuti
@@ -298,6 +397,8 @@ class Bacterium:
         self.water -= C.WATER_LOSS
         self.drinking = world.in_pond(self.x, self.y)
         if self.drinking:
+            if self.water_mem is None or self.water < 0.5:
+                self.water_mem = world.nearest_pond(self.x, self.y)   # se la ricorda
             self.water = min(1.0, self.water + C.WATER_DRINK)
         if self.water <= 0:
             self.water = 0.0
@@ -368,6 +469,7 @@ class Bacterium:
         # i cannibali possono mangiare anche altri carnivori
         return (self.predator and self.alive and prey.alive and prey is not self
                 and not prey.spore                       # le spore sono troppo dure
+                and not (prey.predator and self.is_kin(prey))   # i parenti non si mangiano
                 and (not prey.predator or self.cannibal)
                 and not getattr(prey, "corpse", False)
                 and self.digest == 0
@@ -416,6 +518,8 @@ class Bacterium:
             d.cooldown = C.DIVISION_COOLDOWN
             d.water = self.water
             d.species = self.species
+            d.food_mem = None if d.predator else self.food_mem   # la mappa mentale passa alle figlie
+            d.water_mem = self.water_mem
             daughters.append(d)
         self.alive = False
         self.cause = "divisione"

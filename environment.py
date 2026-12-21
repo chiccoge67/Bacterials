@@ -152,12 +152,14 @@ class Environment:
             slow = b.vx * b.vx + b.vy * b.vy < 0.25
             # il biofilm si forma solo dove c'è nutrimento; quando il cibo
             # finisce si dissolve e i batteri si disperdono (come in natura)
-            if b.quorum and slow and chemo[i, j] > C.BIOFILM_FOOD:
+            if b.quorum and slow and chemo[i, j] > C.BIOFILM_FOOD and not b.is_sentinel:
                 b.settle = min(b.settle + k, 2 * C.BIOFILM_TICKS)
             else:
                 b.settle = max(b.settle - 2 * k, 0)
             b.biofilm = b.settle >= C.BIOFILM_TICKS
             shield = C.BIOFILM_SHIELD if b.biofilm else 1.0
+            if not b.dormant:
+                w.social(b)            # imitazione e falsi allarmi
             if b.dormant:
                 # in letargo il batterio è una "cellula persistente": tossine,
                 # rifiuti e fagi non lo colpiscono finché non si risveglia

@@ -33,8 +33,9 @@ al manuale a ogni modifica delle regole.
 ## File
 
 - `config.py` — tutte le regole e i parametri
-- `genome.py` — geni, cervello (rete neurale con numpy, `think_all` in blocco),
-  mutazioni (vegetariano→carnivoro, carnivoro→cannibale)
+- `genome.py` — geni, cervello (rete neurale con numpy, `think_all` in blocco,
+  forma variabile, apprendimento, imitazione), mutazioni (vegetariano→carnivoro,
+  carnivoro→cannibale, mutazioni di forma del cervello)
 - `bacterium.py` — sensi, movimento, metabolismo, acqua, riposo e letargo,
   caccia, divisione
 - `environment.py` — campi chimici a grana grossa (chemiotassi, quorum,
@@ -98,21 +99,28 @@ S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce
     Mappe dell'ambiente con il tasto T. Si beve anche dalla riva; il 15% dei
     posti è riservato ai carnivori (`VEG_POP_CAP`).
 
-## Prossimi lavori richiesti da Chicco
+17. Intelligenza (le 10 idee, tutte richieste da Chicco): memoria a breve
+    termine (senso `cibo_trend` + 2 neuroni ricordati, 13 ingressi);
+    mappa mentale di cibo e pozza, ereditata dalle figlie; apprendimento in
+    vita per rinforzo (rumore sulle uscite + traccia, ricompensa = energia
+    guadagnata); cervello a forma variabile stile NEAT (fino a 10 neuroni,
+    maschera delle connessioni, costo per connessione); imitazione dei vicini
+    in forma; ruoli nel branco (gene `flank`: aggiratori e inseguitori);
+    vedette (gene `sentinel`); mimetismo (gene `camo`) e falsi allarmi (gene
+    `deceit`); parentela (stessa specie + colore simile: doni di energia,
+    allarme più forte, niente cannibalismo, niente inganni); curiosità (gene
+    `curiosity`).
 
-Le 10 idee sull'intelligenza (richiesta: implementarle tutte): memoria a breve
-termine; mappa mentale di cibo e acqua; apprendimento in vita; cervello che
-evolve la forma (stile NEAT); imitazione dei vicini in salute; ruoli nel branco
-dei carnivori (inseguitori e chi taglia la strada); vedette tra i vegetariani;
-mimetismo e falsi allarmi; cooperazione tra parenti; gene di curiosità
-(esplorare o sfruttare).
+## Prossimi lavori
+
+Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
 
 ## Problemi noti
 
-- In alcune partite (per esempio seme 5) dopo ~6000 tick la colonia resta
-  lontana dalle oasi piene: i batteri a corto di energia non riescono a
-  viaggiare per migliaia di pixel e sopravvivono in letargo o come spore.
-  La mappa mentale e la curiosità dovrebbero aiutare.
+- Equilibrio a lungo termine: fino a ~6000 tick vegetariani e carnivori
+  convivono (semi 2, 5, 7). Dopo, i carnivori calano molto (da ~280 a 10–40)
+  e nel seme 5 calano anche i vegetariani (colonia lontana dalle oasi piene,
+  molti in letargo o spore). Serve una sessione di taratura dedicata.
 
 ## Note tecniche
 

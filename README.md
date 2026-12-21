@@ -45,6 +45,7 @@ Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la 
 - **Riposo e letargo**: un vegetariano fermo non consuma e si ricarica; sotto il 10% di energia si ferma da solo; a energia zero va in letargo per 1000 tick e poi si risveglia ricaricato invece di morire.
 - **Ambiente realistico**: chemiotassi sui nutrienti che si diffondono, quorum sensing e biofilm, spore, trasferimento genico orizzontale, tossine e resistenza, temperatura e pH con geni di tolleranza, rifiuti metabolici, batteriofagi. Tasto T per vedere le mappe dell'ambiente.
 - **Specie**: le linee che si allontanano geneticamente dal fondatore diventano nuove specie; tasto G per l'albero genealogico.
+- **Intelligenza**: memoria a breve termine, mappa mentale di cibo e acqua, apprendimento durante la vita, cervello che evolve la forma, imitazione, ruoli nel branco (inseguitori e aggiratori), vedette, mimetismo e falsi allarmi, cooperazione tra parenti, curiosità.
 - **Crescere**: con energia in eccesso il raggio aumenta fino alla *taglia di divisione*.
 - **Moltiplicarsi**: scissione binaria in due figlie con metà energia e metà area; ogni figlia eredita il genoma con mutazioni casuali (geni + pesi del cervello).
 - **Morire**: per fame (solo carnivori), sete, vecchiaia (gene *età massima*) o predazione. Chi muore di fame o vecchiaia lascia un cadavere per 500 tick, cibo per i carnivori saprofagi; poi si decompone in nutrienti.

@@ -9,6 +9,7 @@ import config as C
 from bacterium import Bacterium
 from environment import Environment, SpeciesTree, HGT_GENES
 from genome import think_all
+import genome as genome_mod
 
 FOOD_AREA = (C.FOOD_CELL / 10.0) ** 2  # una cella contiene FOOD_AREA "unità 10×10" di nutriente
 HASH_CELL = 50  # lato delle celle per la ricerca dei vicini
@@ -142,6 +143,9 @@ class World:
         self.carnivores = []
         self.births = 0
         self.deaths = {"fame": 0, "vecchiaia": 0, "predato": 0, "sete": 0}
+        self.kin_shared = 0.0      # energia donata tra parenti
+        self.false_alarms = 0
+        self.imitations = 0
         self.predators_born = 0
         self.history = deque(maxlen=C.HISTORY_LEN)  # (popolazione, cibo totale, predatori)
         self.prey_scent = np.zeros((self.sw, self.sh))
@@ -284,6 +288,11 @@ class World:
                 return True
         return False
 
+    def nearest_pond(self, x, y):
+        p = self.pond_arr
+        k = int(((p[:, 0] - x) ** 2 + (p[:, 1] - y) ** 2).argmin())
+        return float(p[k, 0]), float(p[k, 1])
+
     def water_dir(self, x, y):
         """Direzione (unitaria) verso la pozza d'acqua più vicina."""
         p = self.pond_arr
@@ -309,7 +318,11 @@ class World:
             b.target = None
             b.target_d2 = C.CARN_VIEW ** 2
             b.alt, b.alt_d2 = None, C.CARN_VIEW ** 2   # carnivoro più vicino (per i cannibali)
-            b.threat, b.threat_d2 = None, C.VEG_VIEW ** 2  # carnivoro visto (per i vegetariani)
+            # carnivoro visto (per i vegetariani): le vedette vedono più lontano
+            view = C.SENTINEL_VIEW if b.is_sentinel else C.VEG_VIEW
+            b.threat, b.threat_d2 = None, view * view
+            # MIMETISMO: un carnivoro vede questo batterio solo più da vicino
+            b.vis2 = (C.CARN_VIEW * (1.0 - C.CAMO_MAX * b.genome["camo"])) ** 2
             b.alarm_from = None
             b.pack = 0
             b.bumped = False
@@ -331,7 +344,7 @@ class World:
                             continue
                         d2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
                         if not b.predator:
-                            if d2 < a.target_d2:
+                            if d2 < a.target_d2 and d2 < b.vis2:
                                 a.target, a.target_d2 = b, d2   # preda più vicina
                         elif a.cannibal and d2 < a.alt_d2:
                             a.alt, a.alt_d2 = b, d2             # carnivoro più vicino
@@ -363,6 +376,15 @@ class World:
                             self._meal(a, a.devour(b))   # PREDAZIONE
                             continue
                     if d2 < min_d * min_d and b.alive:
+                        # COOPERAZIONE TRA PARENTI: chi sta bene dona energia
+                        # al parente sfinito che tocca
+                        if (not a.predator and not b.predator
+                                and a.energy > C.SHARE_GIVER * a.max_energy
+                                and b.energy < C.SHARE_TAKER * b.max_energy
+                                and not b.spore and a.is_kin(b)):
+                            a.energy -= C.SHARE_AMOUNT
+                            b.energy += C.SHARE_AMOUNT
+                            self.kin_shared += C.SHARE_AMOUNT
                         # TRASFERIMENTO GENICO ORIZZONTALE: a contatto, a volte
                         # a riceve da b una copia di un gene (come un plasmide)
                         if (a.predator == b.predator and not a.spore and not b.spore
@@ -512,6 +534,9 @@ class World:
                 continue
             if v.threat is not None:
                 v.alarm, v.alarm_x, v.alarm_y, v.alarm_hops = 1.0, v.threat.x, v.threat.y, 0
+            elif v.liar:
+                # FALSO ALLARME: "c'è un carnivoro qui dietro!" (non è vero)
+                v.alarm, v.alarm_hops = C.DECEIT_TRUST, 0
             else:
                 v.alarm *= C.ALARM_FADE      # l'allarme si spegne piano piano
             if v.alarm >= C.ALARM_MIN and v.alarm_hops < C.ALARM_HOPS + 1:
@@ -525,11 +550,36 @@ class World:
                     for s in grid.get((gx + dx, gy + dy), ()):
                         if s is v or s.alarm_hops >= C.ALARM_HOPS + 1:
                             continue
-                        heard = s.alarm * C.ALARM_RELAY
+                        kin = s.is_kin(v)
+                        if s.liar and kin:
+                            continue        # i parenti non si lasciano ingannare
+                        heard = min(1.0, s.alarm * (C.ALARM_RELAY + (C.KIN_ALARM_BONUS if kin else 0.0)))
                         if heard > v.alarm and (s.x - v.x) ** 2 + (s.y - v.y) ** 2 < r2:
                             v.alarm, v.alarm_x, v.alarm_y = heard, s.alarm_x, s.alarm_y
                             v.alarm_hops = s.alarm_hops + 1
                             v.alarm_from = s
+
+    def social(self, b):
+        """Comportamenti sociali valutati ogni ENV_UPDATE_EVERY tick."""
+        # IMITAZIONE: un giovane copia un po' il cervello del vicino più in forma
+        if b.age < C.IMITATE_AGE and b.crowd and random.random() < C.IMITATE_CHANCE:
+            mine = b.energy / b.max_energy
+            best, best_f = None, mine + 0.1
+            for o in b.crowd:
+                if o.predator == b.predator and o.alive and not o.dormant:
+                    f = o.energy / o.max_energy
+                    if f > best_f:
+                        best, best_f = o, f
+            if best is not None:
+                b.genome.brain.imitate(best.genome.brain, C.IMITATE_RATE)
+                self.imitations += 1
+        # INGANNO: sul cibo e con tanti vicini, un bugiardo lancia un falso allarme
+        if (not b.predator and not b.liar and b.neighbors >= 2 and b.food_prev > C.DECEIT_FOOD
+                and random.random() < C.DECEIT_RATE * b.genome["deceit"]):
+            b.liar = 3 * C.ENV_UPDATE_EVERY
+            a = random.uniform(0, 2 * math.pi)
+            b.alarm_x, b.alarm_y = b.x + math.cos(a) * 25, b.y + math.sin(a) * 25
+            self.false_alarms += 1
 
     def _meal(self, hunter, gain):
         """Il cacciatore tiene una parte del pasto e divide il resto con i
@@ -556,9 +606,26 @@ class World:
         if self.bacteria:
             # 1) tutti percepiscono, 2) tutti i cervelli pensano insieme, 3) tutti agiscono
             X = np.array([b.sense(self) for b in self.bacteria])
-            decisions = think_all([b.genome.brain for b in self.bacteria], X).tolist()
-            for b, d in zip(self.bacteria, decisions):
+            brains = [b.genome.brain for b in self.bacteria]
+            # APPRENDIMENTO: ognuno prova piccole variazioni sulle uscite
+            noise = np.random.normal(0.0, C.LEARN_NOISE, (len(brains), 3))
+            out, H = think_all(brains, X, noise, with_hidden=True)
+            decisions = out.tolist()
+            T = noise[:, :, None] * H[:, None, :]      # tracce: variazione × neurone
+            ma, mb = genome_mod.MEM_NEURONS
+            learn_now = self.tick % C.LEARN_EVERY == 0
+            for k, (b, d) in enumerate(zip(self.bacteria, decisions)):
+                b.mem = (float(H[k, ma]), float(H[k, mb]))   # MEMORIA a breve termine
+                b.trace = T[k] if b.trace is None else b.trace + T[k]
                 b.step(self, d)
+                if learn_now:
+                    if not b.dormant and b.alive:
+                        # ricompensa = energia guadagnata rispetto al solito
+                        r = (b.energy - b.learn_energy) / C.LEARN_EVERY
+                        b.genome.brain.learn(b.trace, r - b.learn_base)
+                        b.learn_base += 0.1 * (r - b.learn_base)
+                    b.trace = None
+                    b.learn_energy = b.energy
         self._neighbors_and_push()
         self._carnivores_and_corpses()
         self._carnivore_radio()
@@ -661,6 +728,17 @@ class World:
              "spore": sum(1 for b in self.bacteria if b.spore),
              "infetti": sum(1 for b in self.bacteria if b.infected),
              "geni_scambiati": self.env.hgt,
+             "esploratori": sum(1 for b in self.bacteria if b.explore),
+             "vedette": sum(1 for b in self.bacteria if b.is_sentinel),
+             "aggiratori": sum(1 for b in self.bacteria if b.is_flanker),
+             "falsi_allarmi": self.false_alarms,
+             "imitazioni": self.imitations,
+             "dono_parenti": self.kin_shared,
+             "con_mappa": sum(1 for b in self.bacteria if b.food_mem is not None),
+             "neuroni_medi": (sum(int(b.genome.brain.active.sum()) for b in self.bacteria)
+                              / max(1, len(self.bacteria))),
+             "connessioni_medie": (sum(b.genome.brain.size for b in self.bacteria)
+                                   / max(1, len(self.bacteria))),
              "specie_vive": len(self.tree.alive_species()),
              "specie_totali": len(self.tree.species),
              "carnivori_mangiati": self.cannibalized,

@@ -18,11 +18,16 @@ INPUTS = [
     "pericolo_qui",    # odore di predatori intorno
     "pericolo_lato",   # predatori più a destra (+) o a sinistra (-)
     "bias",            # costante 1
+    "cibo_trend",      # MEMORIA: il cibo qui è aumentato (+) o diminuito (-) dal tick prima
+    "memoria_a",       # MEMORIA: il neurone nascosto 5 al tick prima
+    "memoria_b",       # MEMORIA: il neurone nascosto 6 al tick prima
 ]
 # Nota: per un predatore i sensi "cibo_*" misurano l'odore delle PREDE invece dei
 # nutrienti. Così lo stesso istinto "vai verso il cibo" diventa "insegui le prede".
 OUTPUTS = ["rotazione", "spinta", "scatto"]
-N_IN, N_HID, N_OUT = len(INPUTS), C.BRAIN_HIDDEN, len(OUTPUTS)
+N_IN, N_HID, N_OUT = len(INPUTS), C.BRAIN_MAX_HIDDEN, len(OUTPUTS)
+MEM_NEURONS = (4, 5)     # neuroni nascosti che il cervello "ricorda" al tick dopo
+PROTECTED = 4            # i neuroni 0-3 (istinto) non vengono mai tolti
 
 
 def _clamp(v, lo, hi):
@@ -30,13 +35,43 @@ def _clamp(v, lo, hi):
 
 
 class Brain:
-    """Rete neurale minuscola (ingressi -> nascosto tanh -> uscite)."""
+    """Rete neurale minuscola (ingressi -> nascosto tanh -> uscite) con FORMA
+    variabile: alcuni neuroni nascosti possono essere spenti e ogni connessione
+    ingresso->nascosto può esistere o no (maschera). Le mutazioni cambiano
+    pesi, connessioni e numero di neuroni (stile NEAT)."""
 
-    def __init__(self, w1=None, w2=None):
+    def __init__(self, w1=None, w2=None, active=None, conn=None):
         if w1 is None:
             w1, w2 = self._instinct()
+            active = np.zeros(N_HID, dtype=bool)
+            active[:C.BRAIN_HIDDEN] = True
+            conn = np.ones((N_HID, N_IN), dtype=bool)
+            # i neuroni dell'istinto usano solo i loro ingressi
+            w1a = np.asarray(w1)
+            conn[:PROTECTED] = w1a[:PROTECTED] != 0
         self.w1 = np.asarray(w1, dtype=np.float64)  # N_HID x N_IN
         self.w2 = np.asarray(w2, dtype=np.float64)  # N_OUT x N_HID
+        self.active = np.asarray(active, dtype=bool)
+        self.conn = np.asarray(conn, dtype=bool)
+        self.refresh()
+
+    def refresh(self):
+        """Pesi effettivi: solo connessioni esistenti e neuroni accesi."""
+        self.e1 = self.w1 * self.conn * self.active[:, None]
+        self.e2 = self.w2 * self.active[None, :]
+        self.size = int((self.conn & self.active[:, None]).sum()) + N_OUT * int(self.active.sum())
+
+    def learn(self, trace, reward):
+        """APPRENDIMENTO: rafforza le variazioni provate che hanno reso."""
+        self.w2 += C.LEARN_RATE * reward * trace
+        np.clip(self.w2, -8, 8, out=self.w2)
+        self.e2 = self.w2 * self.active[None, :]
+
+    def imitate(self, other, rate):
+        """IMITAZIONE: si avvicina ai pesi di un altro cervello."""
+        self.w1 += rate * (other.w1 - self.w1)
+        self.w2 += rate * (other.w2 - self.w2)
+        self.refresh()
 
     @staticmethod
     def _instinct():
@@ -86,20 +121,49 @@ class Brain:
         def mut(m):
             mask = np.random.rand(*m.shape) < C.BRAIN_MUTATION_RATE
             return m + mask * np.random.normal(0, C.BRAIN_MUTATION_STRENGTH, m.shape)
-        return Brain(mut(self.w1), mut(self.w2))
+        w1, w2 = mut(self.w1), mut(self.w2)
+        active, conn = self.active.copy(), self.conn.copy()
+        # MUTAZIONI DI FORMA
+        on = np.flatnonzero(active)
+        off = np.flatnonzero(~active)
+        if random.random() < C.ADD_CONN_RATE and len(on):
+            i, j = random.choice(on), random.randrange(N_IN)
+            if not conn[i, j]:
+                conn[i, j] = True
+                w1[i, j] = random.gauss(0, 1.0)
+        if random.random() < C.DEL_CONN_RATE and len(on):
+            i = random.choice(on)
+            js = np.flatnonzero(conn[i])
+            if len(js) > 1:
+                conn[i, random.choice(js)] = False
+        if random.random() < C.ADD_NEURON_RATE and len(off):
+            i = random.choice(off)
+            active[i] = True
+            conn[i] = np.random.rand(N_IN) < 0.3
+            w1[i] = np.random.normal(0, 1.0, N_IN)
+            w2[:, i] = np.random.normal(0, 0.5, N_OUT)
+        if random.random() < C.DEL_NEURON_RATE:
+            free = [i for i in on if i >= PROTECTED]
+            if free:
+                active[random.choice(free)] = False
+        return Brain(w1, w2, active, conn)
 
 
-def think_all(brains, X):
+def think_all(brains, X, noise=None, with_hidden=False):
     """Fa "pensare" tutti i batteri insieme (molto più veloce con numpy).
-    X: matrice (N, ingressi). Restituisce (N, 3): rotazione, spinta, scatto."""
-    W1 = np.stack([b.w1 for b in brains])
-    W2 = np.stack([b.w2 for b in brains])
+    X: matrice (N, ingressi). Restituisce (N, 3): rotazione, spinta, scatto.
+    noise: variazioni di prova sulle uscite (apprendimento)."""
+    W1 = np.stack([b.e1 for b in brains])
+    W2 = np.stack([b.e2 for b in brains])
     h = np.tanh(np.einsum("nij,nj->ni", W1, X))
     o = np.einsum("nij,nj->ni", W2, h)
+    if noise is not None:
+        o = o + noise
     turn = np.tanh(o[:, 0])                       # -1..1
     thrust = np.maximum(0.0, np.tanh(o[:, 1]))    # 0..1  (0 = fermo)
     sprint = 1.0 / (1.0 + np.exp(-o[:, 2]))       # 0..1  (scatto)
-    return np.stack([turn, thrust, sprint], axis=1)
+    out = np.stack([turn, thrust, sprint], axis=1)
+    return (out, h) if with_hidden else out
 
 
 class Genome:

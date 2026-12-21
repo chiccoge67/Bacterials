@@ -117,6 +117,11 @@ GENES = {
     "temp_opt":      (0.0, 1.0, 0.5),    # temperatura preferita (0 = freddo, 1 = caldo)
     "ph_opt":        (0.0, 1.0, 0.5),    # pH preferito (0 = acido, 1 = basico)
     "sporulation":   (0.0, 1.0, 0.4),    # probabilità di diventare spora in carestia
+    "curiosity":     (0.0, 1.0, 0.2),    # voglia di esplorare zone nuove invece di sfruttare quella nota
+    "sentinel":      (0.0, 1.0, 0.45),   # vegetariani: sopra 0.5 fa la vedetta
+    "flank":         (0.0, 1.0, 0.5),    # carnivori: sopra 0.5 taglia la strada alla preda, sotto la insegue
+    "camo":          (0.0, 1.0, 0.05),   # mimetismo: più è alto, più da vicino un carnivoro lo vede
+    "deceit":        (0.0, 1.0, 0.02),   # vegetariani: tendenza a lanciare falsi allarmi per restare soli sul cibo
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
 MUTATION_STRENGTH = 0.08  # ampiezza della mutazione (frazione dell'intervallo del gene)
@@ -186,7 +191,8 @@ THIRST_DAMAGE = 0.4       # energia persa per tick quando l'acqua è finita
 
 # --- Cervello (AI) ------------------------------------------------------------
 # Piccola rete neurale: ingressi -> strato nascosto -> uscite (rotazione, spinta)
-BRAIN_HIDDEN = 6
+BRAIN_HIDDEN = 6          # neuroni nascosti attivi alla nascita dei fondatori
+BRAIN_MAX_HIDDEN = 10     # massimo di neuroni nascosti (il cervello può crescere)
 
 # --- Grafico popolazione ------------------------------------------------------
 HISTORY_LEN = 260         # punti nel grafico storico
@@ -260,3 +266,62 @@ PHAGE_RES_COST = 0.04     # costo per tick della resistenza ai fagi (× gene)
 
 # 10) ALBERO GENEALOGICO E SPECIE
 SPECIES_DISTANCE = 0.22   # distanza genetica dal fondatore oltre cui nasce una nuova specie
+
+
+# =============================================================================
+# INTELLIGENZA (le 10 idee sull'intelligenza)
+# =============================================================================
+# 1) MEMORIA A BREVE TERMINE: il cervello rivede due suoi neuroni del tick prima
+#    e sente se il cibo sta aumentando o diminuendo (confronto nel tempo)
+FOOD_TREND_SCALE = 10.0   # amplificazione del senso "cibo_trend"
+
+# 2) MAPPA MENTALE: ogni batterio ricorda il posto migliore dove ha mangiato e
+#    l'ultima pozza dove ha bevuto
+MEMORY_FOOD_MIN = 0.4     # cibo minimo perché un posto venga ricordato
+MEMORY_FADE = 4000        # dopo tanti tick il ricordo del cibo svanisce
+MEMORY_REACH = 80         # arrivato a questa distanza dal ricordo, controlla se c'è ancora cibo
+
+# 3) APPRENDIMENTO IN VITA (rinforzo): il cervello prova piccole variazioni e
+#    rafforza quelle che hanno fatto guadagnare energia
+LEARN_NOISE = 0.15        # ampiezza delle prove (rumore sulle uscite)
+LEARN_RATE = 0.02         # velocità di apprendimento
+LEARN_EVERY = 10          # ogni quanti tick si valuta la ricompensa
+
+# 4) CERVELLO CHE EVOLVE LA FORMA (stile NEAT)
+ADD_CONN_RATE = 0.05      # probabilità alla nascita di aggiungere una connessione
+DEL_CONN_RATE = 0.05      # ...di toglierne una
+ADD_NEURON_RATE = 0.02    # ...di aggiungere un neurone nascosto
+DEL_NEURON_RATE = 0.02    # ...di toglierne uno (i 4 neuroni dell'istinto sono protetti)
+BRAIN_CONN_COST = 0.0004  # costo per tick di ogni connessione attiva
+
+# 5) IMITAZIONE: i giovani copiano parte del cervello del vicino più in forma
+IMITATE_AGE = 300         # fino a questa età un batterio è "giovane"
+IMITATE_RATE = 0.15       # quanto si avvicina al cervello del modello a ogni imitazione
+IMITATE_CHANCE = 0.2      # probabilità di imitare a ogni aggiornamento dell'ambiente
+
+# 6) RUOLI NEL BRANCO: inseguitori e aggiratori
+FLANK_LEAD = 25           # l'aggiratore mira dove la preda sarà tra questi tick
+FLANK_OFFSET = 40         # e un po' di lato, per chiuderle la strada
+
+# 7) VEDETTE
+SENTINEL_VIEW = 50        # una vedetta vede i carnivori fino a questa distanza (gli altri 30)
+SENTINEL_EAT = 0.7        # ma mangia al 70% (è distratta dalla guardia)
+SENTINEL_CROWD = 4        # con più vicini di così si sposta verso il bordo del gruppo
+
+# 8) MIMETISMO E INGANNO
+CAMO_MAX = 0.6            # con mimetismo 1 un carnivoro lo vede solo al 40% della sua vista
+CAMO_COST = 0.03          # costo per tick del mimetismo (× gene)
+DECEIT_RATE = 0.05        # probabilità per aggiornamento di un falso allarme (× gene), se sul cibo e affollato
+DECEIT_FOOD = 0.15        # il bugiardo mente solo se dove si trova c'è almeno questo cibo
+DECEIT_TRUST = 0.5        # un falso allarme arriva al 50% della forza di uno vero
+
+# 9) COOPERAZIONE TRA PARENTI
+KIN_HUE = 0.04            # stessa specie e colore simile entro questo scarto = parenti
+SHARE_GIVER = 0.6         # chi ha più del 60% di energia...
+SHARE_TAKER = 0.2         # ...dona a un parente sotto il 20%...
+SHARE_AMOUNT = 3.0        # ...questa energia per tick di contatto
+KIN_ALARM_BONUS = 0.15    # l'allarme passato tra parenti perde meno forza
+
+# 10) CURIOSITÀ
+EXPLORE_TICKS = 300       # durata di un'esplorazione
+EXPLORE_CHANCE = 0.01     # probabilità per tick (× gene) di partire, se il cibo è scarso e l'energia basta
