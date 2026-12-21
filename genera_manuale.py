@@ -19,6 +19,9 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Carnivori: vita 5 volte più lunga e metabolismo più basso del 90% (10% di un vegetariano). "
+                   "Coda dei batteri lunga 2 pixel. Due occhi animati per ogni batterio: guardano dove il batterio "
+                   "sta per girare (i carnivori fissano la preda) e ogni tanto sbattono le palpebre."),
     ("2026-12-21", "Zoom avanti/indietro (rotellina centrata sul mouse, tasti E/Q) con disegno contestuale: da "
                    "vicino forma, flagello e nucleoide, da lontano solo punti colorati. Urti veri: i batteri non si "
                    "sovrappongono più e dopo un urto girano in una direzione casuale. ESC per uscire (Q ora è zoom)."),
@@ -196,8 +199,7 @@ python main.py</div>
 <li><b>Zoom</b>: la rotellina ingrandisce o rimpicciolisce tenendo fermo il punto sotto il mouse; <kbd>E</kbd> e
 <kbd>Q</kbd> fanno lo stesso sul centro della vista. Lo zoom va da ×{fmt(C.ZOOM_MIN)} (tutto il campo) a ×{fmt(C.ZOOM_MAX)},
 con passi di ×{fmt(C.ZOOM_STEP)}. Il valore è scritto nel pannello e il rettangolo della minimappa si allarga o si stringe.</li>
-<li><b>Disegno contestuale</b>: da vicino ogni batterio ha forma a bastoncello, flagello, nucleoide e scia di
-scatto; da più lontano restano solo forma e bordo; da molto lontano diventa un punto colorato (i carnivori un po'
+<li><b>Disegno contestuale</b>: da vicino ogni batterio ha forma a bastoncello, coda, nucleoide e occhi; da più lontano restano solo forma e bordo; da molto lontano diventa un punto colorato (i carnivori un po'
 più grandi). Il cibo da vicino è fatto di granuli, da lontano diventa una macchia verde continua.</li>
 <li>La <b>minimappa</b> ({C.MINIMAP_W}×{C.MINIMAP_H}, in basso a destra) mostra tutto il campo: il cibo in verde,
 le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
@@ -239,7 +241,9 @@ ma molti muoiono prima di arrivare.</p>
 <li><b>Colore</b>: i <b>vegetariani</b> hanno il colore del loro gene <i>colore</i> (giallo-verde, azzurro, blu, viola), quindi batteri imparentati hanno colori simili. Il <b>rosso</b> è riservato ai <b>carnivori</b>, che hanno anche un bordo chiaro.</li>
 <li><b>Linee rosse scure</b>: collegamenti radio tra carnivori (chi riceve la posizione di una preda da un compagno).</li>
 <li><b>Luminosità</b>: proporzionale all'energia rispetto al massimo. Un batterio scuro sta morendo di fame.</li>
-<li><b>Flagello</b>: la "coda". È più lungo quando il cervello sta spingendo forte.</li>
+<li><b>Flagello</b>: la "coda", lunga {fmt(C.TAIL_LENGTH)} pixel; ondeggia, e diventa bianca durante lo scatto.</li>
+<li><b>Occhi</b>: due occhi sul davanti. Le pupille guardano dove il batterio sta per andare (la direzione
+attuale più la rotazione decisa dal cervello); un carnivoro che vede una preda la fissa. Ogni tanto sbattono le palpebre.</li>
 <li><b>Nucleoide</b>: il puntino chiaro al centro.</li>
 <li><b>Dimensione</b>: il raggio, che cresce da {fmt(C.MIN_RADIUS)} fino alla taglia di divisione.</li>
 <li><b>Cerchietti grigi</b>: cadaveri recenti, svaniscono in {C.CORPSE_TICKS} tick.</li>
@@ -284,7 +288,7 @@ velocità, quindi andare al doppio della velocità costa quattro volte tanto. Il
 come muoversi:</p>
 <ul>
 <li><b>Scatto</b>: la terza uscita del cervello aumenta la velocità fino al +{fmt(C.SPRINT_BONUS*100)}%. Serve a
-scappare (o a inseguire), ma consuma molto di più. Si vede come una scia bianca dietro al batterio.</li>
+scappare (o a inseguire), ma consuma molto di più. Si vede dalla coda che diventa bianca.</li>
 <li><b>Rallentare</b>: con poca energia l'istinto riduce la spinta, per risparmiare.</li>
 <li><b>Fermarsi</b>: se la spinta va a zero il batterio si ferma. Si fermano anche per mangiare dove il cibo abbonda.</li>
 </ul>
@@ -363,10 +367,11 @@ energia del pasto    = (energia preda + {fmt(C.PREY_BIOMASS)} × raggio_preda²)
 <li><b>Prede più grandi in gruppo</b>: ogni alleato vicino aumenta del {fmt(C.PACK_SIZE_BONUS*100)}% la taglia di preda catturabile.</li>
 <li><b>Condivisione</b>: chi cattura la preda tiene il {fmt((1-C.PACK_SHARE)*100)}% del pasto e divide il {fmt(C.PACK_SHARE*100)}% tra i compagni in contatto radio.</li>
 </ol>
-<div class=box><b>Cosa si osserva.</b> Nelle prove i carnivori compaiono già nei primi mille tick, nelle zone
-spolpate, e la loro popolazione oscilla tra pochi individui e qualche decina, come nei cicli preda-predatore.
-Un branco può estinguersi, ma quando il cibo torna a scarseggiare la mutazione si ripresenta. I vegetariani
-nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
+<div class=box><b>Cosa si osserva.</b> I carnivori compaiono già nei primi mille tick, nelle zone spolpate.
+Con il metabolismo al {fmt(C.CARNIVORE_METABOLISM*100)}% e la vita {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} volte più lunga
+quasi non muoiono di fame: nelle prove superano i vegetariani in circa 3.000 tick e arrivano a riempire quasi
+tutta la colonia, lasciando poche decine di vegetariani. I vegetariani nascono con un istinto di fuga
+(scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
 
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti

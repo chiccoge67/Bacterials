@@ -77,6 +77,7 @@ DIVISION_COOLDOWN = 120     # tick minimi tra due divisioni
 
 # --- Morte --------------------------------------------------------------------
 DEATH_RECYCLE = 0.6       # frazione della "massa" che torna nel terreno come nutriente
+TAIL_LENGTH = 2.0         # lunghezza della coda (flagello) in pixel a zoom 1
 CORPSE_TICKS = 90         # per quanti tick resta visibile il cadavere (solo grafica)
 
 # --- Movimento ----------------------------------------------------------------
@@ -113,9 +114,9 @@ CARNIVORE_MUTATION_BASE = 0.0005  # probabilità per figlia in condizioni normal
 CARNIVORE_MUTATION_STRESS = 0.03  # probabilità per figlia quando il cibo scarseggia
 STARVATION_FOOD = 0.15            # sotto questo nutriente nella cella = "carestia"
 CARNIVORE_REVERT = 0.002          # probabilità che un carnivoro torni vegetariano
-CARNIVORE_LIFESPAN_FACTOR = 3.0  # i carnivori vivono 3 volte più a lungo (età massima del gene × 3)
+CARNIVORE_LIFESPAN_FACTOR = 5.0  # i carnivori vivono 5 volte più a lungo (età massima del gene × 5)
 CARNIVORE_SPEED_FACTOR = 0.75     # i carnivori sono più lenti: 75% della loro velocità genetica
-CARNIVORE_METABOLISM = 0.7        # più lenti = metabolismo più lento: consumano il 70% di un vegetariano
+CARNIVORE_METABOLISM = 0.1        # metabolismo più basso del 90%: consumano il 10% di un vegetariano
 CARNIVORE_PLANT_FACTOR = 0.11     # quanto bene un carnivoro mangia ancora i nutrienti
 PREY_SIZE_RATIO = 1.2             # da solo inghiotte prede fino a 1.2 volte il suo raggio
 PREDATION_EFFICIENCY = 0.8        # frazione dell'energia della preda che ottiene

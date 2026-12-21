@@ -185,6 +185,32 @@ class Renderer:
         return c
 
     @staticmethod
+    def _eyes(world, b, px, py, r):
+        """Due occhi sul davanti. Le pupille guardano dove il batterio sta per
+        andare: la direzione attuale più la rotazione decisa dal cervello.
+        Ogni tanto sbattono le palpebre."""
+        scr = pygame.display.get_surface()
+        h = b.heading
+        ch, sh = math.cos(h), math.sin(h)
+        look = h + b.last_turn * 1.2            # dove gira (esagerato per vederlo)
+        if b.target is not None and b.predator and b.target.alive:
+            look = math.atan2(b.target.y - b.y, b.target.x - b.x)   # fissa la preda
+        lc, ls = math.cos(look), math.sin(look)
+        er = max(1.5, r * 0.36)                 # raggio dell'occhio
+        pr = max(1.0, er * 0.5)                 # raggio della pupilla
+        blink = (world.tick + b.id * 37) % 240 < 6
+        for side in (-1, 1):
+            ex = px + ch * r * 0.75 - sh * side * r * 0.42
+            ey = py + sh * r * 0.75 + ch * side * r * 0.42
+            if blink:
+                pygame.draw.line(scr, (20, 20, 20), (ex - sh * er, ey + ch * er),
+                                 (ex + sh * er, ey - ch * er), 1)
+                continue
+            pygame.draw.circle(scr, (250, 250, 250), (int(ex), int(ey)), int(round(er)))
+            pygame.draw.circle(scr, (15, 15, 25),
+                               (int(ex + lc * (er - pr)), int(ey + ls * (er - pr))), int(round(pr)))
+
+    @staticmethod
     def _rod(x, y, heading, radius, stretch=1.5, n=14):
         """Poligono a forma di bastoncello (bacillo) orientato lungo la direzione."""
         ca, sa = math.cos(heading), math.sin(heading)
@@ -244,20 +270,20 @@ class Renderer:
                 pygame.draw.polygon(scr, (255, 170, 150), pts, 1)
             if r < 3.5:
                 continue     # lontano: niente dettagli
-            # flagello: più lungo con la spinta e con lo scatto; fermo = corto
-            tail = r * (0.8 if b.resting else 1.5 + 2.5 * b.last_thrust * (1 + b.last_sprint))
-            wig = math.sin(world.tick * 0.6 + b.id) * 0.5
-            tx = px - math.cos(b.heading + wig) * tail
-            ty = py - math.sin(b.heading + wig) * tail
-            bx = px - math.cos(b.heading) * r * 1.4
-            by = py - math.sin(b.heading) * r * 1.4
-            w = max(1, int(z))
-            pygame.draw.line(scr, (col[0] // 2, col[1] // 2, col[2] // 2), (bx, by), (tx, ty), w)
+            # flagello (coda): lungo 2 pixel, ondeggia; se scatta diventa bianco
+            tail = max(1.0, C.TAIL_LENGTH * z)
+            wig = math.sin(world.tick * 0.6 + b.id) * 0.6
+            bx = px - math.cos(b.heading) * r * 1.5
+            by = py - math.sin(b.heading) * r * 1.5
+            tx = bx - math.cos(b.heading + wig) * tail
+            ty = by - math.sin(b.heading + wig) * tail
+            sprinting = b.last_sprint > 0.6 and not b.resting
+            tail_col = (235, 235, 235) if sprinting else (col[0] // 2, col[1] // 2, col[2] // 2)
+            pygame.draw.line(scr, tail_col, (bx, by), (tx, ty), max(1, int(z)))
             # nucleoide
             pygame.draw.circle(scr, (min(255, col[0] + 50), min(255, col[1] + 50),
-                                     min(255, col[2] + 50)), (int(px), int(py)), max(1, int(r * 0.35)))
-            if b.last_sprint > 0.6 and not b.resting:   # scia bianca = scatto
-                pygame.draw.line(scr, (235, 235, 235), (bx, by), (tx, ty), w + 1)
+                                     min(255, col[2] + 50)), (int(px), int(py)), max(1, int(r * 0.3)))
+            self._eyes(world, b, px, py, r)
             if self.show_senses:
                 pygame.draw.circle(scr, (60, 70, 90), (int(px), int(py)),
                                    int(b.genome["sense_radius"] * z), 1)

@@ -61,8 +61,7 @@ python main.py</div>
 <li><b>Zoom</b>: la rotellina ingrandisce o rimpicciolisce tenendo fermo il punto sotto il mouse; <kbd>E</kbd> e
 <kbd>Q</kbd> fanno lo stesso sul centro della vista. Lo zoom va da ×0.033 (tutto il campo) a ×4,
 con passi di ×1.15. Il valore è scritto nel pannello e il rettangolo della minimappa si allarga o si stringe.</li>
-<li><b>Disegno contestuale</b>: da vicino ogni batterio ha forma a bastoncello, flagello, nucleoide e scia di
-scatto; da più lontano restano solo forma e bordo; da molto lontano diventa un punto colorato (i carnivori un po'
+<li><b>Disegno contestuale</b>: da vicino ogni batterio ha forma a bastoncello, coda, nucleoide e occhi; da più lontano restano solo forma e bordo; da molto lontano diventa un punto colorato (i carnivori un po'
 più grandi). Il cibo da vicino è fatto di granuli, da lontano diventa una macchia verde continua.</li>
 <li>La <b>minimappa</b> (300×200, in basso a destra) mostra tutto il campo: il cibo in verde,
 le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
@@ -104,7 +103,9 @@ ma molti muoiono prima di arrivare.</p>
 <li><b>Colore</b>: i <b>vegetariani</b> hanno il colore del loro gene <i>colore</i> (giallo-verde, azzurro, blu, viola), quindi batteri imparentati hanno colori simili. Il <b>rosso</b> è riservato ai <b>carnivori</b>, che hanno anche un bordo chiaro.</li>
 <li><b>Linee rosse scure</b>: collegamenti radio tra carnivori (chi riceve la posizione di una preda da un compagno).</li>
 <li><b>Luminosità</b>: proporzionale all'energia rispetto al massimo. Un batterio scuro sta morendo di fame.</li>
-<li><b>Flagello</b>: la "coda". È più lungo quando il cervello sta spingendo forte.</li>
+<li><b>Flagello</b>: la "coda", lunga 2 pixel; ondeggia, e diventa bianca durante lo scatto.</li>
+<li><b>Occhi</b>: due occhi sul davanti. Le pupille guardano dove il batterio sta per andare (la direzione
+attuale più la rotazione decisa dal cervello); un carnivoro che vede una preda la fissa. Ogni tanto sbattono le palpebre.</li>
 <li><b>Nucleoide</b>: il puntino chiaro al centro.</li>
 <li><b>Dimensione</b>: il raggio, che cresce da 3 fino alla taglia di divisione.</li>
 <li><b>Cerchietti grigi</b>: cadaveri recenti, svaniscono in 90 tick.</li>
@@ -139,7 +140,7 @@ energia  += prelievo × 40 × efficienza</div>
       + 0.0004 × raggio_percezione       (sensori)
       + 0.004 × velocità_max            (mantenere i flagelli)
       + 0.01 × efficienza              (mantenere gli enzimi)
-(tutto × 0.7 per i carnivori)</div>
+(tutto × 0.1 per i carnivori)</div>
 <p>Questi costi creano dei <b>compromessi</b>: un batterio veloce trova più cibo ma consuma di più; uno grande
 mangia di più ma costa di più tenerlo in vita.</p>
 
@@ -149,7 +150,7 @@ velocità, quindi andare al doppio della velocità costa quattro volte tanto. Il
 come muoversi:</p>
 <ul>
 <li><b>Scatto</b>: la terza uscita del cervello aumenta la velocità fino al +80%. Serve a
-scappare (o a inseguire), ma consuma molto di più. Si vede come una scia bianca dietro al batterio.</li>
+scappare (o a inseguire), ma consuma molto di più. Si vede dalla coda che diventa bianca.</li>
 <li><b>Rallentare</b>: con poca energia l'istinto riduce la spinta, per risparmiare.</li>
 <li><b>Fermarsi</b>: se la spinta va a zero il batterio si ferma. Si fermano anche per mangiare dove il cibo abbonda.</li>
 </ul>
@@ -178,7 +179,7 @@ generazione    = generazione madre + 1</div>
 <p>Ogni figlia riceve una copia del genoma e del cervello <b>con mutazioni</b>.</p>
 
 <h2 id="morte">Morte</h2>
-<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× 3 per i carnivori).</li>
+<ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× 5 per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
 <p>Negli altri casi il corpo si decompone: il 60% della sua massa torna come nutriente nelle 9 celle intorno.</p>
 <div class=formula>nutriente restituito = 0.6 × raggio² / 20</div>
@@ -190,7 +191,7 @@ generazione    = generazione madre + 1</div>
 <tr><td><b>Raggio di percezione</b><br><code>sense_radius</code></td><td class=num>10</td><td class=num>90</td><td class=num>35</td><td>A che distanza il batterio &quot;annusa&quot; il cibo davanti, a sinistra e a destra. Costa energia proporzionalmente.</td></tr>
 <tr><td><b>Efficienza</b><br><code>efficiency</code></td><td class=num>0.4</td><td class=num>1.4</td><td class=num>0.8</td><td>Quanta energia ricava da un&#x27;unità di nutriente. Più alta = più energia, ma ha un costo fisso di mantenimento.</td></tr>
 <tr><td><b>Taglia di divisione</b><br><code>division_size</code></td><td class=num>5</td><td class=num>14</td><td class=num>8</td><td>Raggio a cui il batterio si divide. Piccola = si riproduce spesso con figlie fragili; grande = meno figlie ma più robuste.</td></tr>
-<tr><td><b>Età massima</b><br><code>max_age</code></td><td class=num>800</td><td class=num>6000</td><td class=num>2500</td><td>Numero di tick dopo i quali il batterio muore di vecchiaia. I carnivori vivono 3 volte tanto.</td></tr>
+<tr><td><b>Età massima</b><br><code>max_age</code></td><td class=num>800</td><td class=num>6000</td><td class=num>2500</td><td>Numero di tick dopo i quali il batterio muore di vecchiaia. I carnivori vivono 5 volte tanto.</td></tr>
 <tr><td><b>Colore</b><br><code>hue</code></td><td class=num>0</td><td class=num>1</td><td class=num>0.55</td><td>Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d&#x27;occhio.</td></tr>
 </table>
 
@@ -215,8 +216,8 @@ vegetariani per mutazione.</p>
 (come nella risposta SOS dei batteri reali). La mutazione è ereditaria: le figlie di un carnivoro sono
 carnivore, salvo una rara retromutazione (0.2% per figlia).</p>
 <h3>Punti di forza</h3>
-<ul><li><b>Metabolismo lento</b>: essendo più lenti consumano solo il 70% di un vegetariano.</li>
-<li><b>Vita lunga</b>: vivono 3 volte più a lungo di un vegetariano con lo stesso gene <i>età massima</i>.</li>
+<ul><li><b>Metabolismo lento</b>: essendo più lenti consumano solo il 10% di un vegetariano.</li>
+<li><b>Vita lunga</b>: vivono 5 volte più a lungo di un vegetariano con lo stesso gene <i>età massima</i>.</li>
 <li><b>Branco</b>: comunicano e collaborano (vedi sotto).</li></ul>
 <h3>Punti deboli</h3>
 <ul><li><b>Più lenti</b>: nuotano al 75% della loro velocità genetica, quindi
@@ -235,10 +236,11 @@ energia del pasto    = (energia preda + 4 × raggio_preda²) × 0.8</div>
 <li><b>Prede più grandi in gruppo</b>: ogni alleato vicino aumenta del 35% la taglia di preda catturabile.</li>
 <li><b>Condivisione</b>: chi cattura la preda tiene il 60% del pasto e divide il 40% tra i compagni in contatto radio.</li>
 </ol>
-<div class=box><b>Cosa si osserva.</b> Nelle prove i carnivori compaiono già nei primi mille tick, nelle zone
-spolpate, e la loro popolazione oscilla tra pochi individui e qualche decina, come nei cicli preda-predatore.
-Un branco può estinguersi, ma quando il cibo torna a scarseggiare la mutazione si ripresenta. I vegetariani
-nascono con un istinto di fuga (scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
+<div class=box><b>Cosa si osserva.</b> I carnivori compaiono già nei primi mille tick, nelle zone spolpate.
+Con il metabolismo al 10% e la vita 5 volte più lunga
+quasi non muoiono di fame: nelle prove superano i vegetariani in circa 3.000 tick e arrivano a riempire quasi
+tutta la colonia, lasciando poche decine di vegetariani. I vegetariani nascono con un istinto di fuga
+(scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
 
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: 10 ingressi → 6 neuroni nascosti
@@ -356,6 +358,7 @@ all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la i
 </table>
 <h3>Morte</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>DEATH_RECYCLE</code></td><td class=num>0.6</td><td>frazione della &quot;massa&quot; che torna nel terreno come nutriente</td></tr>
+<tr><td><code>TAIL_LENGTH</code></td><td class=num>2</td><td>lunghezza della coda (flagello) in pixel a zoom 1</td></tr>
 <tr><td><code>CORPSE_TICKS</code></td><td class=num>90</td><td>per quanti tick resta visibile il cadavere (solo grafica)</td></tr>
 </table>
 <h3>Movimento</h3><table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
@@ -379,9 +382,9 @@ all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la i
 <tr><td><code>CARNIVORE_MUTATION_STRESS</code></td><td class=num>0.03</td><td>probabilità per figlia quando il cibo scarseggia</td></tr>
 <tr><td><code>STARVATION_FOOD</code></td><td class=num>0.15</td><td>sotto questo nutriente nella cella = &quot;carestia&quot;</td></tr>
 <tr><td><code>CARNIVORE_REVERT</code></td><td class=num>0.002</td><td>probabilità che un carnivoro torni vegetariano</td></tr>
-<tr><td><code>CARNIVORE_LIFESPAN_FACTOR</code></td><td class=num>3</td><td>i carnivori vivono 3 volte più a lungo (età massima del gene × 3)</td></tr>
+<tr><td><code>CARNIVORE_LIFESPAN_FACTOR</code></td><td class=num>5</td><td>i carnivori vivono 5 volte più a lungo (età massima del gene × 5)</td></tr>
 <tr><td><code>CARNIVORE_SPEED_FACTOR</code></td><td class=num>0.75</td><td>i carnivori sono più lenti: 75% della loro velocità genetica</td></tr>
-<tr><td><code>CARNIVORE_METABOLISM</code></td><td class=num>0.7</td><td>più lenti = metabolismo più lento: consumano il 70% di un vegetariano</td></tr>
+<tr><td><code>CARNIVORE_METABOLISM</code></td><td class=num>0.1</td><td>metabolismo più basso del 90%: consumano il 10% di un vegetariano</td></tr>
 <tr><td><code>CARNIVORE_PLANT_FACTOR</code></td><td class=num>0.11</td><td>quanto bene un carnivoro mangia ancora i nutrienti</td></tr>
 <tr><td><code>PREY_SIZE_RATIO</code></td><td class=num>1.2</td><td>da solo inghiotte prede fino a 1.2 volte il suo raggio</td></tr>
 <tr><td><code>PREDATION_EFFICIENCY</code></td><td class=num>0.8</td><td>frazione dell&#x27;energia della preda che ottiene</td></tr>
@@ -402,7 +405,8 @@ all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la i
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Zoom avanti/indietro (rotellina centrata sul mouse, tasti E/Q) con disegno contestuale: da vicino forma, flagello e nucleoide, da lontano solo punti colorati. Urti veri: i batteri non si sovrappongono più e dopo un urto girano in una direzione casuale. ESC per uscire (Q ora è zoom).</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-21</td><td>Carnivori: vita 5 volte più lunga e metabolismo più basso del 90% (10% di un vegetariano). Coda dei batteri lunga 2 pixel. Due occhi animati per ogni batterio: guardano dove il batterio sta per girare (i carnivori fissano la preda) e ogni tanto sbattono le palpebre.</td></tr>
+<tr><td class=num>2026-12-21</td><td>Zoom avanti/indietro (rotellina centrata sul mouse, tasti E/Q) con disegno contestuale: da vicino forma, flagello e nucleoide, da lontano solo punti colorati. Urti veri: i batteri non si sovrappongono più e dopo un urto girano in una direzione casuale. ESC per uscire (Q ora è zoom).</td></tr>
 <tr><td class=num>2026-12-21</td><td>Oasi e deserti: il cibo esiste solo in oasi sparse. Il cibo mangiato non ricresce sul posto ma nell&#x27;oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un&#x27;area diversa. I batteri nel deserto seguono il profumo delle oasi. Tolte la ricrescita logistica e la diffusione del cibo.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Campo di gioco virtuale di 30000×20000 pixel con vista scorrevole (A/D/W/Z, MAIUSC per andare veloci, C per centrare sul batterio selezionato) e minimappa in basso a destra: un click o un trascinamento sulla minimappa sposta la vista. I cervelli di tutti i batteri vengono calcolati insieme per andare più veloci.</td></tr>
 <tr><td class=num>2026-12-21</td><td>Più intelligenza nel movimento: il consumo dipende dalla velocità (costo ∝ velocità²), nuova uscita del cervello &quot;scatto&quot; per fuggire più veloci, i batteri rallentano con poca energia e si fermano; da fermi il metabolismo cala e recuperano energia. Istinto di fuga dai carnivori. I carnivori, più lenti, hanno un metabolismo più lento (70%).</td></tr>
