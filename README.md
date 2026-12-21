@@ -40,7 +40,9 @@ Il campo di gioco è 30000×20000 pixel: la finestra ne mostra una porzione (la 
 - **Muoversi**: il cervello riceve 10 sensi e decide rotazione, spinta e scatto. Il consumo cresce con il quadrato della velocità; con poca energia rallentano, da fermi consumano meno e recuperano energia.
 - **Crescere**: con energia in eccesso il raggio aumenta fino alla *taglia di divisione*.
 - **Moltiplicarsi**: scissione binaria in due figlie con metà energia e metà area; ogni figlia eredita il genoma con mutazioni casuali (geni + pesi del cervello).
-- **Morire**: per fame (energia a zero) o vecchiaia (gene *età massima*). Il corpo torna nel terreno come nutriente.
+- **Morire**: per fame (energia a zero), vecchiaia (gene *età massima*) o predazione. Chi muore di fame o vecchiaia lascia un cadavere per 500 tick, cibo per i carnivori saprofagi; poi si decompone in nutrienti.
+- **Dieta dei carnivori**: il gene *dieta* li specializza in predatori (rosso vivo) o saprofagi (rosso scuro).
+- **Urti**: niente sovrapposizioni; dopo un urto il batterio sceglie la direzione più libera.
 - **Carnivori**: con il cibo scarso un vegetariano può mutare in carnivoro (rosso). I carnivori sono più lenti ma si segnalano le prede via radio, cacciano in branco e dividono il pasto.
 
 ## File

@@ -136,4 +136,7 @@ class Genome:
             p = C.CARNIVORE_MUTATION_STRESS if starving else C.CARNIVORE_MUTATION_BASE
             if random.random() < p:
                 predator = True
+                # il nuovo carnivoro nasce già con una dieta a caso: da subito
+                # più cacciatore o più saprofago
+                child["diet"] = random.random()
         return Genome(child, self.brain.mutated(), predator)

@@ -53,6 +53,25 @@ class Oasis:
         patch += room * add
 
 
+class Corpse:
+    """Cadavere: resta sul campo CORPSE_TICKS tick. I carnivori possono
+    mangiarlo; quando scade, quel che resta torna nel terreno come nutriente."""
+    corpse = True
+    predator = False
+
+    def __init__(self, b):
+        self.x, self.y, self.radius, self.heading = b.x, b.y, b.radius, b.heading
+        self.energy0 = C.CORPSE_ENERGY * b.radius ** 2 + max(b.energy, 0)
+        self.energy = self.energy0
+        self.ticks = C.CORPSE_TICKS
+        self.hue = b.genome["hue"]
+        self.was_carnivore = b.predator
+
+    @property
+    def alive(self):          # "disponibile come cibo"
+        return self.energy > 0.5 and self.ticks > 0
+
+
 class World:
     VIEW = HASH_CELL  # portata della vista ravvicinata dei predatori
     def __init__(self):
@@ -82,7 +101,8 @@ class World:
         for _ in range(C.START_BACTERIA):
             a, d = random.uniform(0, 2 * math.pi), random.uniform(0, 120)
             self.bacteria.append(Bacterium(cx + math.cos(a) * d, cy + math.sin(a) * d))
-        self.corpses = []       # (x, y, radius, ticks rimasti)
+        self.corpses = []       # cadaveri sul campo (Corpse)
+        self.corpses_eaten = 0
         self.tick = 0
         self.carnivores = []
         self.births = 0
@@ -225,6 +245,12 @@ class World:
             b.target = None
             b.target_d2 = HASH_CELL * HASH_CELL
             b.pack = 0
+            b.bumped = False
+            b.crowd = []
+        self._corpse_grid = defaultdict(list)
+        for c in self.corpses:
+            if c.alive:
+                self._corpse_grid[(int(c.x // HASH_CELL), int(c.y // HASH_CELL))].append(c)
         for (gx, gy), cell in grid.items():
             near = []
             for dx in (-1, 0, 1):
@@ -238,6 +264,8 @@ class World:
                     d2 = dx * dx + dy * dy
                     if d2 < 30 * 30:
                         a.neighbors += 1
+                    if d2 < C.AVOID_RADIUS ** 2:
+                        a.crowd.append(b)
                     if a.predator and not b.predator and d2 < a.target_d2:
                         a.target, a.target_d2 = b, d2   # preda più vicina
                     if a.predator and b.predator and d2 < C.PACK_RADIUS ** 2:
@@ -260,9 +288,77 @@ class World:
                             push = (min_d - d) / d * C.PUSH_STRENGTH * 0.5
                         a.x -= dx * push
                         a.y -= dy * push
-                        away = math.atan2(-dy, -dx)
-                        a.heading = away + random.uniform(-math.pi / 2, math.pi / 2)
-                        a.vx = a.vy = 0.0
+                        # toglie la parte di velocità diretta contro l'altro
+                        ux, uy = dx / d, dy / d
+                        vn = a.vx * ux + a.vy * uy
+                        if vn > 0:
+                            a.vx -= vn * ux
+                            a.vy -= vn * uy
+                        a.bumped = True
+        # dopo gli urti ognuno sceglie la direzione PIÙ LIBERA (traffico che defluisce)
+        for a in self.bacteria:
+            if a.bumped:
+                a.heading = self._free_direction(a)
+
+    def _free_direction(self, a):
+        """Prova AVOID_DIRECTIONS direzioni e sceglie quella con meno ingombro:
+        ogni vicino "pesa" di più se è vicino e se sta proprio in quella
+        direzione; anche i bordi del campo contano come ostacoli. A parità,
+        preferisce la direzione più simile a quella attuale."""
+        best, best_cost = a.heading, float("inf")
+        n = C.AVOID_DIRECTIONS
+        obstacles = []
+        for b in a.crowd:
+            dx, dy = b.x - a.x, b.y - a.y
+            d = math.sqrt(dx * dx + dy * dy) + 1e-6
+            gap = max(d - (a.radius + b.radius) * C.BODY_SCALE, 0.0)
+            obstacles.append((dx / d, dy / d, 1.0 / (1.0 + gap)))
+        m = C.AVOID_RADIUS
+        if a.x < m: obstacles.append((-1.0, 0.0, 1.0 / (1.0 + a.x)))
+        if a.x > C.WORLD_W - m: obstacles.append((1.0, 0.0, 1.0 / (1.0 + C.WORLD_W - a.x)))
+        if a.y < m: obstacles.append((0.0, -1.0, 1.0 / (1.0 + a.y)))
+        if a.y > C.WORLD_H - m: obstacles.append((0.0, 1.0, 1.0 / (1.0 + C.WORLD_H - a.y)))
+        for k in range(n):
+            ang = a.heading + 2 * math.pi * k / n
+            cx, cy = math.cos(ang), math.sin(ang)
+            cost = 0.0
+            for ox, oy, w in obstacles:
+                c = cx * ox + cy * oy           # quanto l'ostacolo è "davanti"
+                if c > 0:
+                    cost += w * c * c
+            cost += C.AVOID_KEEP_HEADING * (1 - math.cos(ang - a.heading)) / 2
+            cost += random.random() * 1e-3       # rompe le parità
+            if cost < best_cost:
+                best, best_cost = ang, cost
+        return best
+
+    def _carnivores_and_corpses(self):
+        """Ogni carnivoro sceglie il bersaglio secondo la sua dieta: i predatori
+        preferiscono le prede vive, i saprofagi i cadaveri. Chi tocca un
+        cadavere ne mangia un pezzo."""
+        for a in self.bacteria:
+            if not a.predator or not a.alive:
+                continue
+            gx, gy = int(a.x // HASH_CELL), int(a.y // HASH_CELL)
+            best, best_d2 = None, HASH_CELL * HASH_CELL
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for c in self._corpse_grid.get((gx + dx, gy + dy), ()):
+                        if not c.alive:
+                            continue
+                        d2 = (c.x - a.x) ** 2 + (c.y - a.y) ** 2
+                        reach = (a.radius + c.radius) * C.BODY_SCALE
+                        if d2 < reach * reach:
+                            a.scavenge(c)          # mangia il cadavere
+                        if d2 < best_d2:
+                            best, best_d2 = c, d2
+            if best is None:
+                continue
+            prey = a.target
+            # preferenza: il saprofago va al cadavere, il predatore alla preda;
+            # se c'è solo uno dei due, va a quello
+            if prey is None or (a.scavenger and best is not None):
+                a.target, a.target_d2 = best, best_d2
 
     # --- intelligenza dei carnivori -----------------------------------------
     def _carnivore_radio(self):
@@ -308,6 +404,7 @@ class World:
             for b, d in zip(self.bacteria, decisions):
                 b.step(self, d)
         self._neighbors_and_push()
+        self._carnivores_and_corpses()
         self._carnivore_radio()
 
         survivors = []
@@ -329,7 +426,7 @@ class World:
 
         if self.tick % C.FOOD_UPDATE_EVERY == 0:
             self._regrow()
-        self.corpses = [(x, y, r, t - 1) for (x, y, r, t) in self.corpses if t > 1]
+        self._age_corpses()
         if self.tick % C.HISTORY_EVERY == 0:
             self.history.append((len(self.bacteria), float(self.food.sum()) * FOOD_AREA,
                                  sum(1 for b in self.bacteria if b.predator)))
@@ -338,9 +435,24 @@ class World:
         self.deaths[b.cause] = self.deaths.get(b.cause, 0) + 1
         if b.cause == "predato":
             return  # mangiato: niente cadavere, l'energia è andata al predatore
-        self.corpses.append((b.x, b.y, b.radius, C.CORPSE_TICKS))
-        # riciclo: il corpo torna nutriente nelle celle intorno
-        nutrient = C.DEATH_RECYCLE * b.radius * b.radius / 20.0
+        self.corpses.append(Corpse(b))
+
+    def _age_corpses(self):
+        keep = []
+        for c in self.corpses:
+            c.ticks -= 1
+            if c.energy <= 0.5:
+                self.corpses_eaten += 1          # mangiato tutto dai saprofagi
+            elif c.ticks <= 0:
+                self._decompose(c)               # scaduto: torna nutriente
+            else:
+                keep.append(c)
+        self.corpses = keep
+
+    def _decompose(self, c):
+        # riciclo: quel che resta del corpo torna nutriente nelle celle intorno
+        b = c
+        nutrient = C.DEATH_RECYCLE * b.radius * b.radius / 20.0 * (c.energy / c.energy0)
         ci, cj = self._cell(b.x, b.y)
         i0, i1 = max(ci - 1, 0), min(ci + 2, self.gw)
         j0, j1 = max(cj - 1, 0), min(cj + 2, self.gh)
@@ -368,6 +480,10 @@ class World:
              "morti_vecchiaia": self.deaths.get("vecchiaia", 0),
              "morti_predati": self.deaths.get("predato", 0),
              "carnivori": sum(1 for b in self.bacteria if b.predator),
+             "predatori": sum(1 for b in self.bacteria if b.predator and not b.scavenger),
+             "saprofagi": sum(1 for b in self.bacteria if b.scavenger),
+             "cadaveri": len(self.corpses),
+             "cadaveri_mangiati": self.corpses_eaten,
              "vegetariani": sum(1 for b in self.bacteria if not b.predator),
              "a_riposo": sum(1 for b in self.bacteria if b.resting),
              "carnivori_nati": self.predators_born,

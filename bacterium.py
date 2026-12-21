@@ -37,6 +37,8 @@ class Bacterium:
         self.children = 0
         self.digest = 0            # tick di digestione rimasti (predatori)
         self.kills = 0
+        self.bumped = False        # ha urtato qualcuno in questo tick
+        self.crowd = []            # vicini da evitare dopo un urto
         self.target = None         # preda più vicina vista (solo carnivori)
         self.target_d2 = 0.0
         self.shared = None         # preda segnalata da un compagno (solo carnivori)
@@ -203,17 +205,39 @@ class Bacterium:
         self.cause = cause
 
     # --- CACCIARE ------------------------------------------------------------
+    @property
+    def hunt_skill(self):
+        """Resa sulle prede vive: 1 per un predatore puro (dieta 0)."""
+        return C.DIET_MIN_SKILL + (1 - C.DIET_MIN_SKILL) * (1 - self.genome["diet"]) ** C.DIET_EXPONENT
+
+    @property
+    def scavenge_skill(self):
+        """Resa sui cadaveri: 1 per un saprofago puro (dieta 1)."""
+        return C.DIET_MIN_SKILL + (1 - C.DIET_MIN_SKILL) * self.genome["diet"] ** C.DIET_EXPONENT
+
+    @property
+    def scavenger(self):
+        return self.predator and self.genome["diet"] >= C.DIET_SPLIT
+
     def can_eat(self, prey):
         # in branco si possono catturare prede più grandi
         ratio = C.PREY_SIZE_RATIO + C.PACK_SIZE_BONUS * self.pack
         return (self.predator and self.alive and prey.alive and not prey.predator
+                and not getattr(prey, "corpse", False)
                 and self.digest == 0
                 and prey.radius <= self.radius * ratio)
 
+    def scavenge(self, corpse):
+        """Mangia un pezzo di cadavere (ogni tick finché lo tocca)."""
+        bite = min(corpse.energy, C.SCAVENGE_RATE * self.radius)
+        corpse.energy -= bite
+        self.feed(bite * self.scavenge_skill)
+
     def devour(self, prey):
         """Inghiotte la preda. Restituisce l'energia ottenuta (una parte verrà
-        divisa con i compagni dal mondo)."""
-        gain = (max(prey.energy, 0) + C.PREY_BIOMASS * prey.radius ** 2) * C.PREDATION_EFFICIENCY
+        divisa con i compagni dal mondo). I predatori specializzati rendono di più."""
+        gain = ((max(prey.energy, 0) + C.PREY_BIOMASS * prey.radius ** 2)
+                * C.PREDATION_EFFICIENCY * self.hunt_skill)
         self.digest = C.CARNIVORE_DIGEST
         self.kills += 1
         prey.die("predato")

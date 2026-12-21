@@ -78,13 +78,17 @@ DIVISION_COOLDOWN = 120     # tick minimi tra due divisioni
 # --- Morte --------------------------------------------------------------------
 DEATH_RECYCLE = 0.6       # frazione della "massa" che torna nel terreno come nutriente
 TAIL_LENGTH = 2.0         # lunghezza della coda (flagello) in pixel a zoom 1
-CORPSE_TICKS = 90         # per quanti tick resta visibile il cadavere (solo grafica)
+CORPSE_TICKS = 500        # per quanti tick il cadavere resta sul campo (poi si decompone in nutrienti)
+CORPSE_ENERGY = 2.0       # energia contenuta in un cadavere per unità di raggio² (+ l'energia rimasta)
 
 # --- Movimento ----------------------------------------------------------------
 MAX_TURN = 0.25           # rotazione massima per tick (radianti)
 MOVE_SCALE = 1.0          # moltiplicatore globale della velocità (frecce SU/GIÙ)
 FRICTION = 0.85           # attrito del mezzo (velocità mantenuta per tick)
 BODY_SCALE = 1.5          # ingombro di un batterio negli urti = 1.5 × raggio (è un bastoncello)
+AVOID_RADIUS = 40         # dopo un urto, considera i vicini entro questa distanza
+AVOID_DIRECTIONS = 16     # direzioni provate per trovare la via più libera
+AVOID_KEEP_HEADING = 0.15 # preferenza per non cambiare troppo direzione
 PUSH_STRENGTH = 1.0       # 1 = gli urti separano del tutto i batteri (niente sovrapposizioni)
 
 # --- Genetica (MUTAZIONI) -----------------------------------------------------
@@ -96,6 +100,7 @@ GENES = {
     "efficiency":    (0.4, 1.4, 0.8),    # resa energetica del cibo
     "division_size": (5.0, 14., 8.0),    # raggio a cui si divide
     "max_age":       (800, 6000, 2500),  # durata massima della vita (tick)
+    "diet":          (0.0, 1.0, 0.5),    # dieta da carnivoro: 0 = caccia prede vive, 1 = mangia cadaveri (latente nei vegetariani)
     "hue":           (0.0, 1.0, 0.55),   # colore (solo estetico, utile per vedere le linee genetiche)
 }
 MUTATION_RATE = 0.15      # probabilità che ciascun gene muti alla nascita
@@ -123,6 +128,11 @@ PREDATION_EFFICIENCY = 0.8        # frazione dell'energia della preda che ottien
 PREY_BIOMASS = 4.0                # energia extra per unità di raggio² della preda
 CARNIVORE_DIGEST = 60             # tick di digestione dopo un pasto (non può cacciare)
 SCENT_CELL = 40                   # griglia per "fiutare" prede e carnivori a distanza
+# Specializzazione: gene "dieta" (0 = predatore puro, 1 = saprofago puro)
+SCAVENGE_RATE = 0.8       # energia che un carnivoro stacca da un cadavere per tick, per unità di raggio
+DIET_MIN_SKILL = 0.1      # resa minima (con la specializzazione opposta) di prede o cadaveri
+DIET_EXPONENT = 2.0       # >1: conviene specializzarsi (un "tuttofare" a metà rende poco in entrambi)
+DIET_SPLIT = 0.5          # dieta < 0.5 = predatore, >= 0.5 = saprofago (solo per conteggi e colori)
 # Intelligenza di branco
 COMM_RADIUS = 130                 # raggio entro cui i carnivori si scambiano informazioni
 PACK_RADIUS = 40                  # alleati entro questa distanza contano come "branco"

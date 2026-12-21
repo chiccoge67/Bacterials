@@ -19,6 +19,10 @@ ROOT = Path(__file__).parent
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-21", "Cadaveri: restano sul campo per CORPSE_TICKS tick con la loro energia e sono cibo per i "
+                   "carnivori; poi si decompongono in nutrienti. Nuovo gene dieta: i carnivori si specializzano in "
+                   "predatori (rosso vivo) o saprofagi (rosso scuro). Dopo un urto il batterio sceglie la direzione "
+                   "più libera invece di una casuale, così il traffico defluisce."),
     ("2026-12-21", "I carnivori non mangiano più i nutrienti delle oasi: vivono solo di prede (scelta di Chicco "
                    "per evitare che dominassero la colonia)."),
     ("2026-12-21", "Carnivori: vita 5 volte più lunga e metabolismo più basso del 90% (10% di un vegetariano). "
@@ -57,6 +61,7 @@ GENI_DESCR = {
     "efficiency": ("Efficienza", "Quanta energia ricava da un'unità di nutriente. Più alta = più energia, ma ha un costo fisso di mantenimento."),
     "division_size": ("Taglia di divisione", "Raggio a cui il batterio si divide. Piccola = si riproduce spesso con figlie fragili; grande = meno figlie ma più robuste."),
     "max_age": ("Età massima", f"Numero di tick dopo i quali il batterio muore di vecchiaia. I carnivori vivono {C.CARNIVORE_LIFESPAN_FACTOR:g} volte tanto."),
+    "diet": ("Dieta", "Solo per i carnivori: 0 = predatore (caccia prede vive), 1 = saprofago (mangia cadaveri). Vedi Cadaveri e saprofagi."),
     "hue": ("Colore", "Solo estetico, solo per i vegetariani: va dal giallo-verde al viola, MAI rosso (riservato ai carnivori). Muta come gli altri geni, così le linee genetiche si riconoscono a colpo d'occhio."),
 }
 
@@ -161,7 +166,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#scatto">Scatto e riposo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cervello">Il cervello (AI)</a><a href="#interazioni">Interazioni</a>
 <a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -248,7 +253,7 @@ ma molti muoiono prima di arrivare.</p>
 attuale più la rotazione decisa dal cervello); un carnivoro che vede una preda la fissa. Ogni tanto sbattono le palpebre.</li>
 <li><b>Nucleoide</b>: il puntino chiaro al centro.</li>
 <li><b>Dimensione</b>: il raggio, che cresce da {fmt(C.MIN_RADIUS)} fino alla taglia di divisione.</li>
-<li><b>Cerchietti grigi</b>: cadaveri recenti, svaniscono in {C.CORPSE_TICKS} tick.</li>
+<li><b>Sagome grigie con gli occhi a X</b>: cadaveri. Rimpiccioliscono mentre vengono mangiati e sbiadiscono man mano che si decompongono.</li>
 </ul>
 <p>Ogni batterio ha: posizione, direzione, velocità, <b>energia</b>, <b>raggio</b>, <b>età</b>,
 <b>generazione</b> (quante divisioni lo separano dai fondatori), un genoma e un cervello.
@@ -321,8 +326,9 @@ generazione    = generazione madre + 1</div>
 <h2 id="morte">Morte</h2>
 <ul><li><b>Fame</b>: l'energia scende a zero.</li><li><b>Vecchiaia</b>: l'età supera il gene <i>età massima</i> (× {fmt(C.CARNIVORE_LIFESPAN_FACTOR)} per i carnivori).</li>
 <li><b>Mangiato</b>: inghiottito da un carnivoro. Non lascia cadavere: la sua energia passa al carnivoro.</li></ul>
-<p>Negli altri casi il corpo si decompone: il {fmt(C.DEATH_RECYCLE*100)}% della sua massa torna come nutriente nelle 9 celle intorno.</p>
-<div class=formula>nutriente restituito = {fmt(C.DEATH_RECYCLE)} × raggio² / 20</div>
+<p>Negli altri casi resta un <b>cadavere</b> sul campo per {C.CORPSE_TICKS} tick (vedi <a href="#cadaveri">Cadaveri e saprofagi</a>).
+Quando scade, quel che ne resta si decompone e torna nutriente nelle 9 celle intorno:</p>
+<div class=formula>nutriente restituito = {fmt(C.DEATH_RECYCLE)} × raggio² / 20 × (energia rimasta / energia iniziale del cadavere)</div>
 
 <h2 id="genoma">Il genoma</h2>
 <p>Ogni batterio porta questi geni. I fondatori li hanno vicini al valore iniziale, con piccole differenze casuali.</p>
@@ -375,6 +381,32 @@ muoiono di fame molto lentamente, ma possono nutrirsi solo di prede: nelle prove
 della colonia (circa 600 carnivori e 600 vegetariani dopo 7.000 tick) e le due specie convivono. I vegetariani nascono con un istinto di fuga
 (scatto e svolta dal lato opposto al pericolo) che l'evoluzione può affinare.</div>
 
+<h2 id="cadaveri">Cadaveri e saprofagi</h2>
+<h3>I cadaveri</h3>
+<p>Un batterio morto di fame o di vecchiaia lascia un cadavere che resta sul campo per <b>{C.CORPSE_TICKS} tick</b>
+(parametro <code>CORPSE_TICKS</code>). Contiene energia:</p>
+<div class=formula>energia del cadavere = {fmt(C.CORPSE_ENERGY)} × raggio² + energia che aveva alla morte</div>
+<p>I batteri mangiati da un predatore non lasciano cadavere, e nemmeno le madri che si dividono.</p>
+<h3>Predatori e saprofagi: il gene dieta</h3>
+<p>Ogni batterio ha il gene <b>dieta</b> (da 0 a 1). Nei vegetariani non serve a nulla, ma i carnivori lo usano:
+0 = <b>predatore</b> puro (caccia prede vive), 1 = <b>saprofago</b> puro (mangia cadaveri). Quando un vegetariano
+muta in carnivoro, la sua dieta viene estratta a caso, quindi nasce già più cacciatore o più saprofago; poi muta
+come gli altri geni.</p>
+<div class=formula>resa sulle prede    = {fmt(C.DIET_MIN_SKILL)} + {fmt(1-C.DIET_MIN_SKILL)} × (1 − dieta)^{fmt(C.DIET_EXPONENT)}
+resa sui cadaveri   = {fmt(C.DIET_MIN_SKILL)} + {fmt(1-C.DIET_MIN_SKILL)} × dieta^{fmt(C.DIET_EXPONENT)}</div>
+<p>Con l'esponente {fmt(C.DIET_EXPONENT)} conviene specializzarsi: un carnivoro "a metà" rende poco in entrambe le cose.
+Chi ha dieta sotto {fmt(C.DIET_SPLIT)} è contato come predatore (rosso vivo), gli altri come saprofagi (rosso scuro).</p>
+<h3>Come mangiano</h3>
+<ul><li>Ogni carnivoro guarda prede e cadaveri entro 48 pixel. Il <b>predatore</b> punta la preda (se non ce n'è, il cadavere);
+il <b>saprofago</b> punta il cadavere (se non ce n'è, la preda).</li>
+<li>Toccando un cadavere ne stacca {fmt(C.SCAVENGE_RATE)} × raggio di energia per tick, moltiplicata per la resa sui cadaveri.
+Non serve la pausa di digestione.</li>
+<li>Anche i cadaveri vengono segnalati via radio ai compagni, come le prede.</li>
+<li>La resa sulle prede vive moltiplica l'energia del pasto di caccia.</li></ul>
+<div class=box><b>Cosa si osserva.</b> Nelle prove (10.000 tick) vegetariani e carnivori si equilibrano intorno a metà
+e metà; i carnivori si dividono tra predatori e saprofagi, e le diete si spostano verso gli estremi (più batteri
+vicino a 0 e a 1 che a metà).</div>
+
 <h2 id="cervello">Il cervello (AI)</h2>
 <p>Ogni batterio ha una piccola rete neurale: {len(genome.INPUTS)} ingressi → {C.BRAIN_HIDDEN} neuroni nascosti
 (attivazione tanh) → 3 uscite.</p>
@@ -396,21 +428,23 @@ della colonia (circa 600 carnivori e 600 vegetariani dopo 7.000 tick) e le due s
 <p>Selezionando un batterio con il click, il pannello mostra in tempo reale le due uscite del suo cervello.</p>
 
 <h2 id="interazioni">Interazioni tra batteri</h2>
-<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a>.</li>
+<ul><li><b>Predazione e cooperazione</b>: vedi <a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a>.</li>
 <li><b>Urti</b>: due batteri non possono passare uno sopra l'altro. Ogni batterio ingombra un cerchio di
-{fmt(C.BODY_SCALE)} volte il suo raggio (è un bastoncello). Quando due batteri si toccano vengono separati del tutto,
-si fermano e ognuno gira in una <b>direzione casuale</b> che lo allontana dall'altro (entro ±90° dalla direzione opposta
-all'urto). Se invece è un carnivoro che tocca una preda che può mangiare, la inghiotte.</li>
+{fmt(C.BODY_SCALE)} volte il suo raggio (è un bastoncello). Quando due batteri si toccano vengono separati del tutto
+e perdono la velocità diretta uno contro l'altro. Se è un carnivoro che tocca una preda che può mangiare, la inghiotte.</li>
+<li><b>Direzione più libera</b>: dopo un urto il batterio prova {C.AVOID_DIRECTIONS} direzioni e sceglie quella con meno
+ingombro. Ogni vicino entro {C.AVOID_RADIUS} pixel pesa di più se è vicino e se sta proprio in quella direzione; anche i
+bordi del campo contano come ostacoli. A parità preferisce la direzione più simile a quella che aveva. Così il
+traffico defluisce invece di creare ingorghi.</li>
 <li><b>Affollamento</b>: ogni batterio conta i vicini entro 30 pixel e lo sente come ingresso del cervello.</li>
 <li><b>Competizione</b>: indiretta, perché tutti mangiano dallo stesso terreno.</li></ul>
 
 <h2 id="pannello">Il pannello</h2>
 <ul><li>Velocità del tempo e di movimento.</li>
-<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), cibo totale, nascite, morti per fame, per età e mangiati.</li>
+<li>Popolazione divisa in <b>vegetariani</b> (azzurro) e <b>carnivori</b> (rosso), con quanti carnivori sono predatori e quanti saprofagi; cibo totale, nascite, morti per fame, per età e predazione, cadaveri sul campo e cadaveri mangiati.</li>
 <li>Generazione massima raggiunta ed energia media.</li>
 <li>Valori medi dei geni nella colonia: qui si vede l'evoluzione.</li>
 <li>Grafico storico: popolazione (azzurro), carnivori (rosso) e cibo totale (verde).</li>
-<li>Quanti batteri sono fermi a riposo.</li>
 <li>Scheda del batterio selezionato: tipo, generazione, età, energia, raggio, geni e decisioni dell'AI. Per un carnivoro anche prede catturate, dimensione del branco e cosa sta facendo (vede una preda, segue un compagno, esplora). Per tutti: le tre uscite del cervello, se è fermo o in scatto, e quanta energia consuma per tick.</li></ul>
 
 <h2 id="parametri">Tutti i parametri</h2>

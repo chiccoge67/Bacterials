@@ -14,6 +14,8 @@ DIM = (130, 136, 150)
 POP_COLOR = (110, 200, 255)
 FOOD_COLOR = (120, 210, 110)
 CARN_COLOR = (235, 60, 50)
+SCAV_COLOR = (150, 30, 50)
+CORPSE_COLOR = (150, 140, 125)
 VEG_COLOR = (110, 200, 255)
 
 # Tinte dei vegetariani: tutto lo spettro TRANNE i rossi/arancio/rosa,
@@ -106,7 +108,7 @@ class Renderer:
         scr.blit(self._mini_food, r.topleft)
         sx, sy = r.w / C.WORLD_W, r.h / C.WORLD_H
         for b in world.bacteria:
-            col = CARN_COLOR if b.predator else VEG_COLOR
+            col = (SCAV_COLOR if b.scavenger else CARN_COLOR) if b.predator else VEG_COLOR
             scr.fill(col, (r.x + int(b.x * sx), r.y + int(b.y * sy), 2, 2))
         # la vista attuale
         vr = pygame.Rect(r.x + int(self.cam_x * sx), r.y + int(self.cam_y * sy),
@@ -170,12 +172,14 @@ class Renderer:
         return dots
 
     # --- batteri ------------------------------------------------------------
-    def _color(self, hue, energy_frac, carnivore=False):
-        key = (round(hue, 2), round(energy_frac, 1), carnivore)
+    def _color(self, hue, energy_frac, carnivore=False, scavenger=False):
+        key = (round(hue, 2), round(energy_frac, 1), carnivore, scavenger)
         c = self._color_cache.get(key)
         if c is None:
             v = 0.45 + 0.55 * energy_frac
-            if carnivore:
+            if scavenger:      # saprofago: rosso scuro (bordeaux)
+                r, g, b = colorsys.hsv_to_rgb(0.97, 0.75, 0.35 + 0.3 * energy_frac)
+            elif carnivore:    # predatore: rosso vivo
                 r, g, b = colorsys.hsv_to_rgb(0.0, 0.85, 0.5 + 0.5 * energy_frac)
             else:
                 h = VEG_HUE_MIN + (VEG_HUE_MAX - VEG_HUE_MIN) * hue
@@ -237,14 +241,31 @@ class Renderer:
         def S(x, y):
             return (x - cx) * z, (y - cy) * z
 
-        if z >= 0.3:
-            for (x, y, r, t) in world.corpses:
-                if not visible(x, y):
-                    continue
-                a = t / C.CORPSE_TICKS
-                col = (int(60 + 40 * a), int(55 + 30 * a), int(50 + 25 * a))
-                px, py = S(x, y)
-                pygame.draw.circle(scr, col, (int(px), int(py)), max(1, int(r * 0.8 * z)), 1)
+        # CADAVERI: grigi, rimpiccioliscono man mano che vengono mangiati e
+        # sbiadiscono man mano che si decompongono
+        for c in world.corpses:
+            if not visible(c.x, c.y):
+                continue
+            px, py = S(c.x, c.y)
+            left = max(0.0, c.energy / c.energy0)
+            fresh = c.ticks / C.CORPSE_TICKS
+            k = 0.5 + 0.5 * fresh
+            col = (int(95 * k + 20), int(88 * k + 18), int(80 * k + 18))
+            r = c.radius * (0.4 + 0.6 * math.sqrt(left)) * z
+            if r < 2.0:
+                scr.fill(col, (int(px), int(py), 2, 2))
+                continue
+            pts = self._rod(px, py, c.heading, r)
+            pygame.draw.polygon(scr, col, pts)
+            pygame.draw.polygon(scr, (60, 55, 50), pts, 1)
+            if r >= 3.5:   # occhi a X
+                e = max(1.5, r * 0.25)
+                ch, sh = math.cos(c.heading), math.sin(c.heading)
+                for side in (-1, 1):
+                    ex = px + ch * r * 0.75 - sh * side * r * 0.42
+                    ey = py + sh * r * 0.75 + ch * side * r * 0.42
+                    pygame.draw.line(scr, (30, 30, 30), (ex - e, ey - e), (ex + e, ey + e), 1)
+                    pygame.draw.line(scr, (30, 30, 30), (ex - e, ey + e), (ex + e, ey - e), 1)
 
         # collegamenti radio tra carnivori (chi ha ricevuto una segnalazione)
         for c in world.carnivores:
@@ -258,7 +279,7 @@ class Renderer:
             px, py = S(b.x, b.y)
             r = b.radius * z
             ef = max(0.0, min(1.0, b.energy / b.max_energy))
-            col = self._color(b.genome["hue"], ef, b.predator)
+            col = self._color(b.genome["hue"], ef, b.predator, b.scavenger)
             if r < 2.0:
                 # molto lontano: un punto (i carnivori un po' più grandi)
                 size = 3 if b.predator else 2
@@ -321,11 +342,13 @@ class Renderer:
         y = self._text(f"Popolazione:   {s['popolazione']}", x, y, TEXT)
         y = self._text(f"  Vegetariani: {s['vegetariani']}", x, y, VEG_COLOR)
         y = self._text(f"  Carnivori:   {s['carnivori']}", x, y, CARN_COLOR)
+        y = self._text(f"    predatori {s['predatori']} · saprofagi {s['saprofagi']}", x, y, CARN_COLOR)
         y = self._text(f"Cibo totale:   {s['cibo']:.0f}", x, y, FOOD_COLOR)
         y = self._text(f"Nascite:       {s['nascite']}", x, y)
-        y = self._text(f"Morti fame/età: {s['morti_fame']}/{s['morti_vecchiaia']}", x, y)
-        y = self._text(f"Mangiati:      {s['morti_predati']}", x, y)
-        y = self._text(f"Fermi/riposo:  {s['a_riposo']}", x, y)
+        y = self._text(f"Morti fame/età/pred: {s['morti_fame']}/{s['morti_vecchiaia']}"
+                       f"/{s['morti_predati']}", x, y)
+        y = self._text(f"Cadaveri:      {s['cadaveri']} (mangiati {s['cadaveri_mangiati']})",
+                       x, y, CORPSE_COLOR)
         if s["popolazione"]:
             y = self._text(f"Generazione max: {s['gen_max']}", x, y)
             y = self._text(f"Energia media:   {s['energia_media']:.1f}", x, y)
@@ -343,7 +366,8 @@ class Renderer:
         if selected is not None:
             b = selected
             g = b.genome
-            kind = "CARNIVORO" if b.predator else "vegetariano"
+            kind = (("SAPROFAGO" if b.scavenger else "PREDATORE") + f" dieta {b.genome['diet']:.2f}"
+                    if b.predator else "vegetariano")
             title = f"#{b.id} {kind}" + ("" if b.alive else f" (morto: {b.cause})")
             y = self._text(title, x, y, (255, 255, 255))
             y = self._text(f" gen {b.generation}  età {b.age}/{b.lifespan:.0f}", x, y)
@@ -357,7 +381,8 @@ class Renderer:
                     "SCATTO" if b.last_sprint > 0.6 else "in movimento")
             y = self._text(f" {mode} consumo {b.metabolism():.2f}", x, y)
             if b.predator:
-                state = ("vede una preda" if b.target is not None else
+                state = ("mangia un cadavere" if getattr(b.target, "corpse", False) else
+                         "vede una preda" if b.target is not None else
                          "segue compagno" if b.shared is not None else "esplora")
                 y = self._text(f" prede {b.kills} branco {b.pack} {state}", x, y)
             y += 6
