@@ -409,6 +409,49 @@ void Renderer::draw_waters(const World &w) {
         }
 }
 
+// CORRENTI: granelli di polvere trascinati dall'acqua (i numeri a caso sono del disegno, non
+// della simulazione) e, da vicino, la scia di chi nuota veloce
+void Renderer::draw_motes(const World &w) {
+    if (C::CURRENTS == 0 || C::CURRENT_MOTES <= 0) return;
+    auto random = [&] {
+        mote_seed = mote_seed * 1664525u + 1013904223u;
+        return (mote_seed >> 8) / 16777216.0;
+    };
+    const int passed = clampi(w.tick - mote_tick, 0, 40);
+    mote_tick = w.tick;
+    motes.resize(static_cast<size_t>(C::CURRENT_MOTES), Mote{0, 0, 1, 0});
+    const bool bright = lens == Lens::Bright;
+    for (Mote &m : motes) {
+        if (m.age > m.life || !visible(m.x, m.y, 20)) {    // ne nasce uno nuovo nella vista
+            m = {cam_x + random() * view_w(), cam_y + random() * view_h(), 0, I(150 + random() * 350)};
+        }
+        const Point f = w.currents.at(m.x, m.y);
+        m.x += f.x * passed;
+        m.y += f.y * passed;
+        m.age += std::max(passed, 0);
+        const double speed = std::hypot(f.x, f.y);
+        if (speed < 0.02) continue;                        // acqua ferma: niente da mostrare
+        // la strada degli ultimi tick, più lunga dove l'acqua corre
+        const double back = clamp(60 / std::max(0.15, zoom), 40, 300);
+        const double fade = std::min({1.0, m.age / 40.0, (m.life - m.age) / 40.0});
+        scr.ink(clampi(I(230 * fade * std::min(1.0, 0.3 + speed * 2.5)), 0, 256));
+        scr.line(bright ? Color{70, 90, 120} : Color{95, 150, 205}, to_screen(m.x - f.x * back, m.y - f.y * back), to_screen(m.x, m.y));
+    }
+    if (zoom >= 0.8 && C::WAKE_PULL > 0) {
+        scr.ink(70);
+        for (const auto &b : w.bacteria) {
+            const double speed = std::hypot(b->vx, b->vy);
+            if (speed < 0.9 || !visible(b->x, b->y) || b->river_in) continue;
+            const double ux = b->vx / speed, uy = b->vy / speed, r = b->radius, len = C::WAKE_LENGTH * std::min(1.0, speed / 2);
+            for (int side : {-1, 1})
+                scr.line(bright ? Color{70, 90, 120} : Color{130, 180, 225},
+                         to_screen(b->x - ux * r - uy * r * 0.8 * side, b->y - uy * r + ux * r * 0.8 * side),
+                         to_screen(b->x - ux * len - uy * r * 1.9 * side, b->y - uy * len + ux * r * 1.9 * side));
+        }
+    }
+    scr.ink(256);
+}
+
 void Renderer::draw_walls(const World &w) {
     const Cells c = visible_cells(C::FOOD_CELL, w.gw, w.gh);
     for (int i = c.i0; i < c.i1; i++)
@@ -793,6 +836,7 @@ void Renderer::draw_bacteria(const World &w, const Bacterium *selected) {
     scr.set_clip(view_rect());
     draw_terrain(w);
     draw_waters(w);
+    draw_motes(w);
     if (overlay != Overlay::None) draw_overlay(w);
     if (w.has_walls) draw_walls(w);
     // ORTI: quadratini verde oliva con un bordo
@@ -824,6 +868,12 @@ void Renderer::draw_bacteria(const World &w, const Bacterium *selected) {
     draw_links(w);
     for (const auto &b : w.bacteria)
         if (visible(b->x, b->y)) draw_bacterium(w, *b);
+    if (w.missions.state == Missions::Running && w.missions.subject >= 0)
+        for (const auto &b : w.bacteria)           // MISSIONE: i batteri di cui si parla sono cerchiati
+            if (b->colony == w.missions.subject && visible(b->x, b->y)) {
+                const Point s = to_screen(b->x, b->y);
+                scr.circle(w.missions.dosing() ? Color{255, 80, 220} : GOLD, I(s.x), I(s.y), std::max(4, I(b->radius * 2.2 * zoom)), 1);
+            }
     if (selected && selected->alive) draw_selection(*selected);
     scr.clear_clip();
 }
@@ -1075,6 +1125,34 @@ void Renderer::draw_arena() {
     }
 }
 
+// MISSIONI: l'elenco, con quella in corso in evidenza
+static Rect missions_box() { return {60, 50, I(C::VIEW_W) - 120, 54 + 84 * static_cast<int>(MISSIONS.size())}; }
+
+int Renderer::mission_at(int x, int y) const {
+    const Rect box = missions_box();
+    if (!box.contains(x, y) || y < box.y + 44) return -1;
+    const int k = (y - box.y - 44) / 84;
+    return k < static_cast<int>(MISSIONS.size()) ? k : -1;
+}
+
+void Renderer::draw_missions(const World &w) {
+    if (!show_missions) return;
+    const Rect box = missions_box();
+    window(box, 240);
+    scr.text("MISSIONI  ·  1-6 o click per cominciare (la partita di adesso finisce: K la salva)  ·  F2 chiude", box.x + 14, box.y + 12, GOLD);
+    const int hover = mission_at(mouse_x, mouse_y), chars = (box.w - 60) / std::max(1, scr.text_width("m", FontKind::Small));
+    for (int k = 0; k < static_cast<int>(MISSIONS.size()); k++) {
+        const MissionInfo &m = MISSIONS[k];
+        const int y = box.y + 44 + 84 * k;
+        if (k == hover) scr.shade({90, 110, 170}, 60, {box.x + 6, y - 4, box.w - 12, 80});
+        const bool now = w.missions.state == Missions::Running && w.missions.id == k;
+        scr.text(fmt("%d  %s%s", k + 1, m.name, now ? "  (in corso)" : ""), box.x + 14, y, now ? GOLD : WHITE);
+        scr.text(text_cut(m.story, chars), box.x + 34, y + 19, DIM, FontKind::Small);
+        scr.text(text_cut(fmt("Obiettivo: %s   (%d tick, %d interventi)", m.goal, m.ticks, m.moves), chars), box.x + 34, y + 35, TEXT, FontKind::Small);
+        scr.text(text_cut(std::string("Consiglio: ") + m.hint, chars), box.x + 34, y + 51, DIM, FontKind::Small);
+    }
+}
+
 void Renderer::draw_help() {
     static const char *const HELP[][2] = {
         {"TAB", "DASHBOARD: grafici, colonie, parametri live"},
@@ -1093,6 +1171,8 @@ void Renderer::draw_help() {
         {"T", "mappe dell'ambiente"},
         {"Y", "microscopio: campo chiaro, contrasto di fase, fluorescenza"},
         {"8", "fluorescenza: cambia il gene che si illumina"},
+        {"F2", "missioni"},
+        {"F3 / F4", "macchina del tempo / passa all'altro futuro"},
         {"G", "albero delle specie"},
         {"K", "salva la colonia"},
         {"L", "carica (premi ancora: salvataggi più vecchi)"},
@@ -1159,6 +1239,27 @@ void Renderer::draw_hud(const World &w, bool dark_nights) {
         const int c = I(230 - 120 * (w.tick - news[k].first) / C::NEWS_TICKS);
         text_right(news[k].second, y, {c, c, I(c * 0.85)});
     }
+    if (const Missions &m = w.missions; m.state != Missions::Off) {
+        // MISSIONE: obiettivo, tempo e interventi rimasti, in alto al centro
+        const std::string title = fmt("%s: %s", m.info().name, m.info().goal);
+        std::string line = m.progress() + fmt("   ·   tempo %d   ·   interventi %d", m.time_left(), m.moves);
+        Color c = TEXT;
+        if (m.state == Missions::Won) {
+            line = "MISSIONE RIUSCITA  ";
+            for (int k = 0; k < 3; k++) line += k < m.stars() ? "★" : "☆";
+            line += "   (F2: un'altra)";
+            c = {130, 235, 130};
+        } else if (m.state == Missions::Lost) {
+            line = "MISSIONE FALLITA   (F2: riprova)";
+            c = {255, 120, 110};
+        }
+        const int tw = std::max(scr.text_width(title), scr.text_width(line)) + 24;
+        const Rect box{(vw - tw) / 2, 52, tw, 46};
+        scr.shade({14, 16, 26}, 215, box);
+        scr.rect({110, 116, 140}, box);
+        scr.text(title, box.x + 12, box.y + 5, GOLD);
+        scr.text(line, box.x + 12, box.y + 24, c);
+    }
     if (w.event != Event::None) {
         std::string name = event_name(w.event);
         for (size_t i = 0; i < name.size(); i++) {            // maiuscole, anche per "à"
@@ -1181,6 +1282,7 @@ void Renderer::draw_hud(const World &w, bool dark_nights) {
         if (mouse_x < vw) {
             const double rad = brush == Brush::Oasis   ? C::BRUSH_OASIS_RADIUS
                                : brush == Brush::Water ? C::BRUSH_POND_RADIUS
+                               : brush == Brush::Toxin && w.missions.dosing() ? Missions::DOSE_RADIUS
                                                        : C::BRUSH_RADIUS;
             scr.set_clip(view_rect());
             scr.circle(WHITE, mouse_x, mouse_y, std::max(3, I(rad * zoom)), 1);

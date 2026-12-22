@@ -94,6 +94,9 @@ void Environment::update() {
         phage.a[std::max_element(dens.a.begin(), dens.a.end()) - dens.a.begin()] += C::PHAGE_SEED;
     }
 
+    // LA CORRENTE porta con sé quello che è sciolto nell'acqua
+    for (Field *f : {&toxin, &waste, &phage}) w.currents.carry(*f, k);
+
     w.bio.update(bac, k);          // BIOLOGIA REALE: ossigeno, acetato, ferro, luce, stagioni
     w.natura.update(bac, k);
     // COLONIE: batteriocine di ogni colonia (danno per tick a ogni batterio)

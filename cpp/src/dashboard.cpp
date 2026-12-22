@@ -64,6 +64,11 @@ static const struct {
     {"SOFT_DENT", 0.0, 1.5, "corpi morbidi: ammaccature", 1},
     {"SOFT_SPRING", 0.01, 0.2, "corpi morbidi: elasticità", 1},
     {"DIVIDE_TICKS", 0, 200, "tick per dividersi in due", 1},
+    {"CURRENT_SPEED", 0.0, 1.5, "correnti: velocità dei vortici", 1},
+    {"CURRENT_CARRY", 0.0, 1.0, "correnti: trascinano i batteri", 1},
+    {"CURRENT_FOOD", 0.0, 3.0, "correnti: trascinano il cibo", 1},
+    {"CURRENT_STIR", 0.0, 20.0, "acqua smossa da chi nuota", 1},
+    {"WAKE_PULL", 0.0, 1.0, "scia: quanto tira chi segue", 1},
     {"MICRO_BLUR", 0.0, 3.0, "microscopio: sfocatura", 1},
     {"MICRO_DEPTH", 0.0, 1.0, "microscopio: batteri fuori fuoco", 1},
 };
@@ -430,6 +435,12 @@ void Dashboard::bodies(const World &w, const Stats &s, Rect a) {
     bars({ground.x, ground.y, ground.w, 75},
          {{"nel fango", s.nel_fango}, {"nel gel", s.nel_gel}, {"nei cunicoli", s.nei_cunicoli}}, 2);
     chart({ground.x, ground.y + 82, ground.w, ground.h - 84}, w, {{"nei_cunicoli", "nei cunicoli", SERIES[4]}});
+    const Rect water = card({a.x, a.y + h + 10, half, h}, "Acqua che si muove");
+    int y = put(fmt("trascinati dalla corrente %.0f   velocità media dell'acqua %.2f px per tick", s.nella_corrente, s.corrente_media),
+                water.x, water.y, TXT);
+    y = put(fmt("vortici %d   granuli di cibo portati via %.0f", static_cast<int>(w.currents.eddies.size()), s.granuli_portati),
+            water.x, y, TXT);
+    chart({water.x, y + 6, water.w, water.bottom() - y - 8}, w, {{"nella_corrente", "nella corrente", SERIES[0]}});
 }
 
 void Dashboard::params(const World &, const Stats &, Rect a) {

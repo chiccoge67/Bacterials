@@ -178,6 +178,8 @@ void World::reset() {
     has_iq_base = has_iq_mark = false;
     prey_scent = danger_scent = cannibal_scent = Field(sw, sh);
     natura.reset();
+    currents.reset();
+    missions.clear();
 }
 
 // FORMA: ogni colonia fondatrice nasce con la sua forma del corpo; poi evolve
@@ -1535,6 +1537,7 @@ void World::step() {
     carnivore_radio();
     protozoa.step();                               // PREDATORI ESTERNI
     natura.step();                                 // BDELLOVIBRIO
+    currents.step();                               // ACQUA: correnti, vortici, scie
     elastic.step();                                // CIBO ELASTICO
     vegetarian_alarm();
     graveyard.emplace_back();
@@ -1553,6 +1556,7 @@ void World::step() {
     if (tick % I(C::FOOD_UPDATE_EVERY) == 0) omnivores_arrive();
     age_corpses();
     events();
+    missions.step();
     if (tick % I(C::HISTORY_EVERY) == 0) record_history();
 }
 
@@ -1833,11 +1837,16 @@ Stats World::stats() const {
         s.nel_gel += b.ground == G_GEL;
         s.nei_cunicoli += b.ground == G_CAVE;
         s.in_divisione += b.pinch > 0;
+        const Point water = currents.at(b.x, b.y);
+        const double water_speed = std::hypot(water.x, water.y);
+        s.nella_corrente += water_speed > 0.1;
+        s.corrente_media += water_speed / one;
         if (!pred)
             for (int k = 0; k < 3; k++) s.gusto[k] += b.pref[k];
     }
     for (double &g : s.genes) g /= one;
     for (double &g : s.gusto) g /= std::max(1.0, s.vegetariani);
+    s.granuli_portati = currents.grains;
     s.geni_scambiati = env.hgt;
     s.falsi_allarmi = false_alarms;
     s.imitazioni = imitations;
@@ -1895,6 +1904,7 @@ static const struct {
     COL(con_crispr),     COL(ossigeno),    COL(luce),              COL(bdellovibrio), COL(lisogeni),
     COL(diversita),      COL(gram_pos),    COL(capsulati),         COL(fase_stazionaria), COL(onnivori),
     COL(sfere),          COL(bastoncini),  COL(bastoncini_lunghi), COL(spirali),     COL(nei_cunicoli),
+    COL(nella_corrente),
 #undef COL
 };
 

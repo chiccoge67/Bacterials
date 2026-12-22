@@ -206,6 +206,7 @@ void Renderer::microscope(const World &w, const Bacterium *selected) {
     draw_waters(w);
     if (w.has_walls) draw_walls(w);
     lens_background();
+    draw_motes(w);
     // prima chi è fuori fuoco, che si sfoca con lo sfondo; poi chi è sul piano di fuoco
     const double out = C::MICRO_BLUR > 0 && zoom >= 0.4 ? C::MICRO_DEPTH : 0.0;
     for (const auto &b : w.bacteria)

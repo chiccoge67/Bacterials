@@ -9,6 +9,7 @@ void ElasticFood::reset() {
     shift = Grid<Shift>(w.gw, w.gh, {0, 0});
     where = Grid<int>(w.gw, w.gh, -1);
     moving.clear();
+    gliding.clear();
 }
 
 void ElasticFood::rebuild() {
@@ -44,6 +45,21 @@ int ElasticFood::wake(int cell) {
     return k;
 }
 
+// Il granulo è arrivato in un'altra cella: si vede partire da dov'era e scivolare al posto nuovo
+void ElasticFood::slide(int from, int to, int di, int dj) {
+    const float max = static_cast<float>(clamp(C::FOOD_SHIFT_MAX, 0, C::FOOD_CELL));
+    const Shift old = shift.a[from];
+    shift.a[from] = {0, 0};
+    if (where.a[from] >= 0) {                      // il posto vecchio è vuoto
+        Grain &g = moving[where.a[from]];
+        g.x = g.y = g.vx = g.vy = g.hx = g.hy = 0;
+    }
+    if (C::FOOD_PUSH <= 0 || where.a[to] >= 0) return;
+    shift.a[to] = {static_cast<float>(clamp(old.x - di * C::FOOD_CELL, -max, max)),
+                   static_cast<float>(clamp(old.y - dj * C::FOOD_CELL, -max, max))};
+    gliding.push_back(to);
+}
+
 // Un corpo di raggio r in movimento spinge via i granuli che tocca
 void ElasticFood::push(double x, double y, double r, double vx, double vy) {
     const double speed = std::hypot(vx, vy);
@@ -77,6 +93,17 @@ void ElasticFood::step() {
             if (b->alive) push(b->x, b->y, b->radius, b->vx, b->vy);
         for (const Protozoan &p : w.protozoa.list)
             if (p.alive) push(p.x, p.y, p.radius(), p.vx, p.vy);
+    }
+    // chi scivola con la corrente arriva piano al posto nuovo, senza urtare nessuno
+    for (size_t k = 0; k < gliding.size();) {
+        Shift &s = shift.a[gliding[k]];
+        s = {s.x * 0.9f, s.y * 0.9f};
+        const bool eaten = w.food.a[gliding[k]] <= CRUMB;
+        if (eaten || s.x * s.x + s.y * s.y < 0.25f) s = {0, 0};
+        if ((s.x == 0 && s.y == 0) || where.a[gliding[k]] >= 0) {
+            gliding[k] = gliding.back();
+            gliding.pop_back();
+        } else k++;
     }
     if (moving.empty()) return;
     // in ordine di cella i granuli vicini sono vicini anche in memoria: è più veloce

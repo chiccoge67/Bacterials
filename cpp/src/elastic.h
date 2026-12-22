@@ -35,6 +35,8 @@ public:
 
     Grid<Shift> shift;                             // spostamento di ogni granulo dal centro della cella
     std::vector<Grain> moving;
+    std::vector<int> gliding;                      // granuli che la corrente ha portato in un'altra cella: ci scivolano
+    void slide(int from, int to, int di, int dj);  // la corrente ha portato il granulo nella cella accanto
 
 private:
     World &w;

@@ -43,7 +43,7 @@ static std::vector<std::string> files_by_date(const std::string &folder, const s
 // --- 1) SALVATAGGIO E CARICAMENTO --------------------------------------------------
 
 // Versione dei file: aumenta quando si aggiungono campi in fondo (vedi save_fields)
-static constexpr int SAVE_VERSION = 4;
+static constexpr int SAVE_VERSION = 5;
 
 // Il genoma senza i tratti, che si salvano uno per uno perché possono aumentare
 static constexpr size_t GENOME_CORE = offsetof(Genome, traits);
@@ -205,6 +205,7 @@ static void bacterium_fields(Archive &ar, Bacterium &b) {
        b.heard_sum, b.heard_side_sum, b.heard_n);
     if (ar.version >= 3) ar(b.grazing, b.meat);
     if (ar.version >= 4) ar(b.soft, b.soft_v, b.wobbling, b.pinch);
+    if (ar.version >= 5) ar(b.ground);
     bool mate = b.mate.has_value();
     ar(mate);
     if (mate) {
@@ -264,7 +265,7 @@ static void history_names(Archive &ar, World &w) {
         names.clear();                                     // l'elenco com'era allora
         for (const std::string &n : history_columns()) {
             bool then = n.rfind("tratto_", 0) != 0 && (ar.version >= 3 || n != "onnivori");
-            for (const char *later : {"sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli"})
+            for (const char *later : {"sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli", "nella_corrente"})
                 then = then && n != later;
             if (then) names.push_back(n);
         }
@@ -384,8 +385,21 @@ void save_fields(Archive &ar, World &w) {
         ar(w.terrain.patches);
         ar(w.terrain.any);
     } else w.terrain.clear();
+    // dalla versione 5: acqua che si muove (nei salvataggi più vecchi parte da ferma)
+    if (ar.version >= 5) {
+        ar(w.currents.u);
+        ar(w.currents.v);
+        ar(w.currents.p);
+        ar(w.currents.eddies);
+        ar(w.currents.grains, w.elastic.gliding);
+        Missions &m = w.missions;
+        ar(m.state, m.id, m.began, m.moves, m.subject, m.held, m.base);
+        m.id = clampi(m.id, 0, static_cast<int>(MISSIONS.size()) - 1);
+    }
     history_names(ar, w);
     if (ar.loading) {
+        for (int c : w.elastic.gliding)
+            if (c < 0 || c >= w.food.size()) throw std::runtime_error("il file è rovinato");
         for (const auto &g : w.elastic.moving)
             if (g.cell < 0 || g.cell >= w.food.size()) throw std::runtime_error("il file è rovinato");
         w.elastic.rebuild();
@@ -462,9 +476,7 @@ std::vector<std::string> list_saves() {
     return v;
 }
 
-bool load_world(std::unique_ptr<World> &w, const std::string &path, std::string &error) {
-    Archive ar;
-    if (!read_file(path, ar, error)) return false;
+static bool rebuild_world(std::unique_ptr<World> &w, Archive &ar, std::string &error) {
     const RngState before = rng;
     const int ids = Bacterium::next_id, proto_ids = Protozoan::next_id;
     try {
@@ -480,6 +492,50 @@ bool load_world(std::unique_ptr<World> &w, const std::string &path, std::string 
         Protozoan::next_id = proto_ids;
         return false;
     }
+}
+
+bool load_world(std::unique_ptr<World> &w, const std::string &path, std::string &error) {
+    Archive ar;
+    return read_file(path, ar, error) && rebuild_world(w, ar, error);
+}
+
+std::vector<char> pack_world(const World &w) {
+    static size_t last = 1 << 24;                          // (più o meno come l'ultima volta)
+    Archive ar;
+    ar.buf.reserve(last + last / 8);
+    save_fields(ar, const_cast<World &>(w));
+    last = ar.buf.size();
+    return std::move(ar.buf);
+}
+
+bool unpack_world(std::unique_ptr<World> &w, const std::vector<char> &raw, std::string &error) {
+    Archive ar;
+    ar.buf = raw;
+    ar.loading = true;
+    return rebuild_world(w, ar, error);
+}
+
+std::vector<char> squeeze(const std::vector<char> &raw) {
+    uLongf n = compressBound(static_cast<uLong>(raw.size()));
+    const uint64_t size = raw.size();
+    std::vector<char> out(sizeof size + n);
+    std::memcpy(out.data(), &size, sizeof size);
+    if (compress2(reinterpret_cast<Bytef *>(out.data() + sizeof size), &n, reinterpret_cast<const Bytef *>(raw.data()),
+                  static_cast<uLong>(raw.size()), 1) != Z_OK)
+        return {};
+    out.resize(sizeof size + n);
+    out.shrink_to_fit();
+    return out;
+}
+
+bool unsqueeze(const std::vector<char> &packed, std::vector<char> &raw) {
+    uint64_t size = 0;
+    if (packed.size() <= sizeof size) return false;
+    std::memcpy(&size, packed.data(), sizeof size);
+    raw.resize(size);
+    uLongf n = static_cast<uLongf>(size);
+    return uncompress(reinterpret_cast<Bytef *>(raw.data()), &n, reinterpret_cast<const Bytef *>(packed.data() + sizeof size),
+                      static_cast<uLong>(packed.size() - sizeof size)) == Z_OK && n == size;
 }
 
 // --- 8) ESPORTAZIONE CSV ---------------------------------------------------------------

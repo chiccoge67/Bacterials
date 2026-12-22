@@ -2,7 +2,9 @@
 #pragma once
 #include "biology.h"
 #include "colonies.h"
+#include "currents.h"
 #include "elastic.h"
+#include "missions.h"
 #include "natura.h"
 #include "predators.h"
 #include "terrain.h"
@@ -55,6 +57,7 @@ struct Stats {
     std::array<double, N_TRAITS> traits{};         // e di ogni tratto
     double sfere = 0, bastoncini = 0, bastoncini_lunghi = 0, spirali = 0;      // FORME (vegetariani e carnivori)
     double nel_fango = 0, nel_gel = 0, nei_cunicoli = 0, in_divisione = 0;
+    double nella_corrente = 0, corrente_media = 0, granuli_portati = 0;        // ACQUA
 };
 
 // STORICO per i grafici e i CSV: una riga ogni HISTORY_EVERY tick. Le colonne
@@ -130,6 +133,7 @@ public:
     bool food_dirty = true;                        // il cibo è cambiato fuori dalla ricrescita
     Terrain terrain{*this};                        // TERRENO VARIO: fango, gel, rocce, cunicoli
     ElasticFood elastic{*this};                    // CIBO ELASTICO: granuli spostati da chi passa
+    Currents currents{*this};                      // ACQUA CHE SI MUOVE: correnti, vortici, scie
     std::vector<Oasis> oases;
     int oases_dried = 0;
     std::vector<Point> clusters, homes;
@@ -143,6 +147,7 @@ public:
     Colonies colonies{*this};
     Protozoa protozoa{*this};
     SpeciesTree tree;
+    Missions missions{*this};                      // MISSIONI (F2)
     double move_scale = C::MOVE_SCALE;
     double regrow_mult = 1, water_mult = 1, regrow_season = 1;
     Event event = Event::None;

@@ -40,6 +40,11 @@ def cpp_table(*prefixes):
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Macchina del tempo (solo C++, tasto F3): si torna indietro, si cambia un parametro e si confrontano "
+                   "i due futuri."),
+    ("2026-12-22", "Missioni (solo C++, tasto F2): sei partite con un obiettivo, un tempo e un numero limitato di interventi."),
+    ("2026-12-22", "Acqua che si muove (solo C++): correnti e vortici trascinano batteri, cibo e sostanze; chi nuota lascia "
+                   "una scia che aiuta chi lo segue."),
     ("2026-12-22", "Grafica da microscopio (solo C++, tasto Y): campo chiaro, contrasto di fase e fluorescenza dei geni "
                    "(tasto 8 cambia il gene)."),
     ("2026-12-22", "Corpi morbidi (solo C++): negli urti i batteri si ammaccano e tornano in forma; prima di dividersi si "
@@ -340,7 +345,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#terreno">Terreno vario</a><a href="#forme">Forma del corpo</a><a href="#morbidi">Corpi morbidi</a><a href="#microscopio">Microscopio</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#terreno">Terreno vario</a><a href="#forme">Forma del corpo</a><a href="#morbidi">Corpi morbidi</a><a href="#microscopio">Microscopio</a><a href="#correnti">Acqua che si muove</a><a href="#missioni">Missioni</a><a href="#tempo">Macchina del tempo</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -387,6 +392,9 @@ python main.py</div>
 <tr><td><kbd>I</kbd></td><td>Segue il batterio selezionato e mostra il suo diario</td></tr>
 <tr><td><kbd>U</kbd></td><td>Suoni accesi / spenti</td></tr>
 <tr><td><kbd>Y</kbd></td><td>Microscopio (solo C++): campo chiaro, contrasto di fase, fluorescenza, vista normale</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Missioni (solo C++): elenco, poi un click per cominciare</td></tr>
+<tr><td><kbd>F3</kbd></td><td>Macchina del tempo (solo C++): ← e → scelgono il momento, INVIO ci torna</td></tr>
+<tr><td><kbd>F4</kbd></td><td>Passa all'altro futuro (solo C++)</td></tr>
 <tr><td><kbd>8</kbd></td><td>Fluorescenza: cambia il gene che si illumina (solo C++)</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
@@ -751,6 +759,33 @@ più il gene è forte, più la cellula è luminosa.</li></ul>
 <p>Alcuni batteri sono fuori fuoco, come in un vetrino vero. Il disegno costa di più: circa 20–40 millesimi di secondo a fotogramma invece di 2–8.</p>
 {cpp_table("MICRO_")}
 <img src="docs/microscopio.png" alt="Lo stesso punto in vista normale, campo chiaro, contrasto di fase e fluorescenza">
+
+<h2 id="correnti">Acqua che si muove (solo versione C++)</h2>
+<p>Tutto il campo è un velo d'acqua. I fiumi e i vortici la mettono in moto, gira intorno alle rocce e ai muri e non si
+accumula da nessuna parte. I vortici nascono, vagano e si spengono.</p>
+<ul><li>La corrente <b>trascina i batteri</b>, anche quelli fermi, e sposta lentamente il cibo, le tossine, i rifiuti e i fagi. Il cibo si sposta, ma la quantità totale non cambia.</li>
+<li>Chi nuota smuove l'acqua e lascia una <b>scia</b>: chi lo segue da vicino avanza con meno fatica.</li>
+<li>Sul campo si vedono pulviscolo che segue la corrente e le scie dietro ai nuotatori.</li></ul>
+{cpp_table("CURRENT", "EDDY_", "WAKE_")}
+
+<h2 id="missioni">Missioni (solo versione C++)</h2>
+<p><kbd>F2</kbd> apre l'elenco. Ogni missione comincia da un mondo nuovo, preparato apposta. Ogni click che cambia il campo costa un
+intervento; meno ne usi, più <b>stelle</b> ricevi (fino a tre). Premi e pennelli sono quelli di sempre.</p>
+<table><tr><th>Missione</th><th>Obiettivo</th></tr>
+<tr><td>L'ultima famiglia</td><td>Restano 6 batteri di una colonia, con i carnivori vicini: portala a 60</td></tr>
+<tr><td>Epidemia</td><td>Elimina il ceppo patogeno con l'antibiotico, o tienilo sotto i 45 di partenza, senza dimezzare i sani. Chi sopravvive a una dose diventa più resistente e lo trasmette alle figlie</td></tr>
+<tr><td>L'altra riva</td><td>30 traversate del fiume</td></tr>
+<tr><td>Equilibrio</td><td>Almeno 500 vegetariani e 320 carnivori insieme per 1000 tick di fila</td></tr>
+<tr><td>Allevatore di spirali</td><td>Un quarto dei batteri a spirale, almeno 100</td></tr>
+<tr><td>La grande siccità</td><td>Almeno 40 batteri vivi alla fine</td></tr></table>
+
+<h2 id="tempo">Macchina del tempo (solo versione C++)</h2>
+<p>La simulazione si fotografa da sola a intervalli regolari. Con <kbd>F3</kbd> si apre la linea del tempo, con ← e → si sceglie un
+momento e con <kbd>INVIO</kbd> ci si torna. Il futuro che lasci non va perso: cambia un parametro nella dashboard, lascia
+correre, e i grafici mostrano <b>i due futuri uno sopra l'altro</b>, con l'elenco dei parametri diversi. <kbd>F4</kbd> passa da uno
+all'altro. Se non cambi niente, il futuro si ripete identico.</p>
+{cpp_table("REWIND_")}
+<img src="docs/tempo.png" alt="La linea del tempo con i due futuri a confronto">
 
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>

@@ -12,6 +12,12 @@ std::string save_world(const World &w, const std::string &name = "");
 // Carica un salvataggio nel mondo dato. false (e il motivo in `error`) se il file
 // non va bene: in quel caso il mondo resta com'era.
 bool load_world(std::unique_ptr<World> &w, const std::string &path, std::string &error);
+// Lo stesso, ma in memoria (macchina del tempo): il mondo in un blocco di byte, e il
+// blocco compresso e di nuovo intero
+std::vector<char> pack_world(const World &w);
+bool unpack_world(std::unique_ptr<World> &w, const std::vector<char> &raw, std::string &error);
+std::vector<char> squeeze(const std::vector<char> &raw);
+bool unsqueeze(const std::vector<char> &packed, std::vector<char> &raw);
 std::vector<std::string> list_saves();     // dal più recente al più vecchio
 
 // Scrive due CSV (separatore ';', virgola decimale, per Excel in italiano):

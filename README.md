@@ -55,6 +55,9 @@ I segui un batterio con il suo diario · U suoni ·
 - **Forma del corpo** (solo C++, `SHAPES`): sfere, bastoncini, bastoncini lunghi, spirali e flagelli si ereditano e mutano, ognuno con vantaggi e costi.
 - **Corpi morbidi** (solo C++, `SOFT_BODIES`): i corpi si ammaccano negli urti e si strozzano prima di dividersi.
 - **Microscopio** (solo C++, tasto Y): campo chiaro, contrasto di fase, fluorescenza dei geni (tasto 8).
+- **Acqua che si muove** (solo C++, `CURRENTS`): correnti e vortici trascinano batteri, cibo e sostanze; chi nuota lascia una scia.
+- **Missioni** (solo C++, F2): sei obiettivi con tempo, interventi contati e stelle.
+- **Macchina del tempo** (solo C++, F3): si torna indietro, si cambia un parametro e si confrontano due futuri (F4 per passare dall'uno all'altro).
 - **Tipi di cibo**: zuccheri (verde, ×1), proteine (arancio, ×1.6, servono proteasi) e grassi (giallo, ×2.4, servono lipasi). I batteri imparano quale cibo rende di più e lo cercano.
 - **Colonie**: 5 colonie con nome, colore e specialità competono con le batteriocine, vanno in guerra, si alleano contro la più forte e si incrociano: gli ibridi fondano colonie e specie nuove.
 - **Fiumi**: separano le colonie; chi non sa nuotare annega; il nuoto si evolve (gene) e si impara attraversando.

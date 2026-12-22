@@ -42,6 +42,8 @@ public:
     void draw_brain(const Bacterium *b);                   // cervello del selezionato (B)
     void draw_diary(const Bacterium *b);                   // diario del batterio seguito (I)
     void draw_arena();                                     // classifica dell'arena (P)
+    void draw_missions(const World &w);                    // elenco delle missioni (F2)
+    int mission_at(int x, int y) const;                    // quale riga dell'elenco c'è sotto il mouse (-1 = nessuna)
     void draw_help();                                      // elenco dei comandi (F1)
     void draw_hud(const World &w, bool dark_nights = true);
     void draw_minimap(const World &w);
@@ -55,7 +57,7 @@ public:
     Canvas &scr;
     double cam_x = 0, cam_y = 0, zoom = 1.0;
     bool show_food = true, show_senses = false, show_tree = false, show_graphs = false, show_help = false,
-         show_brain = false;
+         show_brain = false, show_missions = false;
     bool follow = false;                                   // la telecamera segue il selezionato
     Overlay overlay = Overlay::None;
     Lens lens = Lens::Off;
@@ -74,6 +76,14 @@ private:
     std::vector<uint32_t> mini;                            // sfondo della minimappa
     int mini_tick = -1;
 
+    struct Mote {                                          // un granello di polvere (solo disegno)
+        double x, y;
+        int age, life;
+    };
+    std::vector<Mote> motes;
+    uint32_t mote_seed = 1;
+    int mote_tick = 0;
+
     void clamp_view();
     Point to_screen(double x, double y) const { return {(x - cam_x) * zoom, (y - cam_y) * zoom}; }
     Rect view_rect() const { return {0, 0, I(C::VIEW_W), I(C::VIEW_H)}; }
@@ -87,6 +97,7 @@ private:
     void draw_waters(const World &w);
     void draw_walls(const World &w);
     void draw_terrain(const World &w);                     // fango, gel, rocce
+    void draw_motes(const World &w);                       // polvere nella corrente, scie
     // microscope.cpp
     void microscope(const World &w, const Bacterium *selected);
     void lens_cell(const World &w, const Bacterium &b, bool blurred);

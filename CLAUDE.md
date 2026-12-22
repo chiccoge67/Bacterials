@@ -72,7 +72,8 @@ TAB dashboard (8 schede in C++, parametri live) · F12 foto della finestra.
 Strumenti: F1/? elenco comandi · K salva · L carica · H grafici · B cervello ·
 V evento · 1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno ·
 X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
-Y microscopio · 8 colorante (solo C++) ·
+Y microscopio · 8 colorante · F2 missioni · F3 macchina del tempo ·
+F4 altro futuro (solo C++) ·
 6/7 allevamento (premia/punisci col click) · O salva campione · P arena.
 
 ## Regole della simulazione decise con Chicco (in ordine)
@@ -276,6 +277,13 @@ Y microscopio · 8 colorante (solo C++) ·
     divisione (`pinch`, `DIVIDE_TICKS`). A 8000 tick (vegetariani, carnivori, onnivori):
     seme 2 973, 295, 5; seme 5 902, 226, 15; seme 7 979, 296, 0. Vince una forma diversa in ogni partita.
 40. Microscopio (`microscope.cpp`, tasto Y, tasto 8 cambia colorante). Solo disegno.
+41. Acqua che si muove (`currents.*`, `CURRENTS`): fluido su celle da 100 px ogni 4 tick; `at()` per i
+    batteri, `carry()` per i campi chimici, `carry_food()` sposta granuli interi. Costo quasi nullo.
+42. Missioni (`missions.*`, F2): `Missions::spend()` conta gli interventi. Equilibrate con il giocatore
+    automatico di `prove/missioni.cpp`: senza interventi si perde quasi sempre.
+43. Macchina del tempo (`timeline.*`, F3): fotografie compresse (`pack_world`) entro `REWIND_MEMORY` MB. Un mondo
+    ricaricato deve rifare lo STESSO futuro (`prove/tempo.cpp`): ogni campo nuovo va salvato. A 8000 tick
+    (vegetariani, carnivori, onnivori): seme 2 1007, 251, 14; seme 5 961, 293, 21; seme 7 983, 244, 48.
 
 ## Versione C++ (`cpp/`)
 
@@ -291,7 +299,7 @@ Y microscopio · 8 colorante (solo C++) ·
   numero: il C++ estrae i numeri a caso nello stesso ordine del Python;
   una regola spenta non deve estrarre numeri a caso, se no il confronto salta),
   `prove/confronto_foto.py`, `build/prova_salvataggio`, `build/prova_cibo`,
-  `build/prova_onnivori`, `build/prova_corpi`. Il
+  `build/prova_onnivori`, `build/prova_corpi`, `prova_acqua`, `prova_missioni`, `prova_tempo`. Il
   confronto con Python spegne le regole nate solo in C++ (`NEW_RULES` in
   `confronto.py`, `ONLY_CPP` in `parametri.py`): aggiungere lì ogni regola nuova.
 - I puntatori ai batteri morti valgono solo per pochi tick (`World::graveyard`):
@@ -305,7 +313,8 @@ Y microscopio · 8 colorante (solo C++) ·
 
 ## Prossimi lavori
 
-Nessuna richiesta aperta. Chiedere a Chicco cosa vuole aggiungere.
+Delle dieci idee della regola 36 restano: simbiosi, colonie enormi (5.000-10.000 batteri, più core),
+vita multicellulare (per ultima).
 
 ## Problemi noti
 

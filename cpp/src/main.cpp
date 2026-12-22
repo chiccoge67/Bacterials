@@ -16,6 +16,7 @@
 
 #include "dashboard.h"
 #include "sounds.h"
+#include "timeline.h"
 
 namespace {
 
@@ -166,12 +167,14 @@ private:
     std::unique_ptr<World> world;
     Renderer view;
     Dashboard dash;
+    Timeline timeline;
     Sounds sounds;
     FrameClock clock;
     BacteriumPtr selected;
     bool running = true, paused = false, step_once = false;
     bool turbo = false;                // modalità veloce: niente disegno del campo
     int speed = 1;                     // passi di simulazione per fotogramma
+    bool stroke = false;               // si sta trascinando un pennello
     size_t load_index = 0;             // premendo L più volte si caricano salvataggi più vecchi
 
     // --- eventi
@@ -203,10 +206,31 @@ private:
     }
 
     void key(SDL_Keycode k) {
+        if (view.show_missions) {                            // con l'elenco aperto i numeri scelgono la missione
+            if (k == SDLK_ESCAPE) k = SDLK_F2;
+            if (k >= SDLK_1 && k < SDLK_1 + static_cast<int>(MISSIONS.size())) {
+                start_mission(k - SDLK_1);
+                return;
+            }
+        }
+        if (timeline.open) {                                 // MACCHINA DEL TEMPO
+            if (k == SDLK_ESCAPE) k = SDLK_F3;
+            if (k == SDLK_LEFT || k == SDLK_RIGHT) {
+                timeline.choose(k == SDLK_LEFT ? -1 : 1);
+                return;
+            }
+            if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
+                travel(&Timeline::rewind);
+                return;
+            }
+        }
         switch (k) {
             case SDLK_ESCAPE: running = false; break;
             case SDLK_TAB: dash.open = true; break;
             case SDLK_F1: view.show_help = !view.show_help; break;
+            case SDLK_F2: view.show_missions = !view.show_missions; break;
+            case SDLK_F3: timeline.open = !timeline.open; break;
+            case SDLK_F4: travel(&Timeline::swap); break;
             case SDLK_F12: photo(); break;
             case SDLK_e: view.zoom_at(C::ZOOM_STEP); break;
             case SDLK_q: view.zoom_at(1 / C::ZOOM_STEP); break;
@@ -222,8 +246,8 @@ private:
             case SDLK_DOWN: set_move_scale(-0.1); break;     // batteri più lenti
             case SDLK_r:
                 world->reset();
-                selected = nullptr;
-                view.follow = false;
+                timeline.clear();
+                restart_view();
                 view.center_on(C::WORLD_W / 2, C::WORLD_H / 2);
                 break;
             // vista
@@ -255,7 +279,9 @@ private:
             // strumenti
             case SDLK_k: save(); break;
             case SDLK_l: load(); break;
-            case SDLK_v: toast(std::string("Evento: ") + event_name(world->start_event())); break;
+            case SDLK_v:
+                if (allowed()) toast(std::string("Evento: ") + event_name(world->start_event()));
+                break;
             case SDLK_o:                                     // ALLEVAMENTO: salva un campione
                 if (!selected) {
                     toast("Seleziona prima un batterio da salvare come campione");
@@ -291,6 +317,43 @@ private:
         }
     }
 
+    // MACCHINA DEL TEMPO: torna indietro o passa all'altro futuro
+    void travel(bool (Timeline::*how)(std::unique_ptr<World> &, std::string &)) {
+        std::string message;
+        const int id = selected ? selected->id : 0;
+        if ((timeline.*how)(world, message)) {
+            selected = nullptr;                              // lo stesso batterio, se c'era già
+            for (const auto &b : world->bacteria)
+                if (b->id == id) selected = b;
+            view.follow = view.follow && selected;
+            paused = true;
+            message += "  ·  in pausa: SPAZIO";
+        }
+        toast(message, 6);
+    }
+
+    void start_mission(int k) {
+        world->missions.start(k);
+        timeline.clear();
+        view.show_missions = false;
+        restart_view();
+        const Point home = world->homes[0];
+        view.center_on(home.x, home.y);
+        toast(std::string("Missione: ") + MISSIONS[k].goal, 6);
+    }
+
+    // MISSIONI: ogni modifica al campo costa un intervento
+    bool allowed() {
+        if (world->missions.spend()) return true;
+        toast("Interventi finiti: ora tocca ai batteri");
+        return false;
+    }
+
+    void restart_view() {
+        selected = nullptr;
+        view.follow = false;
+    }
+
     void set_move_scale(double change) {
         world->move_scale = clamp(std::nearbyint((world->move_scale + change) * 10) / 10, 0.1, 3.0);
     }
@@ -320,8 +383,8 @@ private:
             toast("Non posso caricare " + file_name(saves[k]) + ": " + error, 5);
             return;
         }
-        selected = nullptr;
-        view.follow = false;
+        timeline.clear();
+        restart_view();
         toast(fmt("Caricato (%d/%d): %s  tick %d", static_cast<int>(k) + 1, static_cast<int>(saves.size()),
                   file_name(saves[k]).c_str(), world->tick));
     }
@@ -346,6 +409,14 @@ private:
 
     void click(const SDL_MouseButtonEvent &e) {
         if (e.x >= C::VIEW_W) return;
+        if (view.show_missions) {
+            const int k = view.mission_at(e.x, e.y);
+            if (k >= 0) start_mission(k);
+            else view.show_missions = false;
+            return;
+        }
+        stroke = false;
+        if (timeline.click(e.x, e.y)) return;
         if (view.minimap_rect().contains(e.x, e.y)) {
             // click sulla minimappa: centra la vista su quel punto
             const Point p = view.minimap_to_world(e.x, e.y);
@@ -354,16 +425,20 @@ private:
         }
         const Point p = view.screen_to_world(e.x, e.y);
         if (e.button == SDL_BUTTON_RIGHT) {
-            world->spawn(p.x, p.y);
+            if (allowed()) world->spawn(p.x, p.y);
             return;
         }
         if (e.button != SDL_BUTTON_LEFT) return;
         switch (view.brush) {
-            case Brush::Oasis: world->add_oasis(p.x, p.y); break;
-            case Brush::Water: world->add_pond(p.x, p.y); break;
+            case Brush::Oasis:
+                if (allowed()) world->add_oasis(p.x, p.y);
+                break;
+            case Brush::Water:
+                if (allowed()) world->add_pond(p.x, p.y);
+                break;
             case Brush::Reward:
             case Brush::Punish:                              // ALLEVAMENTO
-                if (BacteriumPtr hit = clicked(p)) {
+                if (BacteriumPtr hit = clicked(p); hit && allowed()) {
                     const bool good = view.brush == Brush::Reward;
                     if (good) world->reward(*hit);
                     else world->punish(*hit);
@@ -373,9 +448,16 @@ private:
                 break;
             case Brush::None:
                 if (BacteriumPtr hit = clicked(p)) selected = hit;
-                else world->add_food(p.x, p.y);
+                else if (allowed()) world->add_food(p.x, p.y);
                 break;
-            default: break;                                  // gli altri si trascinano: held_mouse()
+            case Brush::Toxin:
+                if (world->missions.dosing()) {              // EPIDEMIA: un click = una dose
+                    if (allowed()) toast(fmt("Antibiotico: %d batteri uccisi", world->missions.dose(p.x, p.y)));
+                    break;
+                }
+                stroke = allowed();
+                break;
+            default: stroke = allowed();                     // gli altri si trascinano: held_mouse()
         }
     }
 
@@ -395,7 +477,7 @@ private:
             view.center_on(p.x, p.y);
             return;
         }
-        if (view.mouse_x >= C::VIEW_W) return;
+        if (view.mouse_x >= C::VIEW_W || view.show_missions || !stroke) return;
         // PENNELLI che si trascinano: muro, tossine, gomma
         const Point p = view.screen_to_world(view.mouse_x, view.mouse_y);
         if (view.brush == Brush::Wall) world->paint_walls(p.x, p.y, C::BRUSH_RADIUS);
@@ -415,13 +497,17 @@ private:
     }
 
     // --- un fotogramma
+    void advance() {
+        world->step();
+        timeline.observe(*world);
+    }
     void simulate() {
         if (!paused && turbo) {
             // MODALITÀ VELOCE: quanti più tick possibile in ~1/5 di secondo
             const uint32_t start = SDL_GetTicks();
-            while (SDL_GetTicks() - start < 200) world->step();
+            while (SDL_GetTicks() - start < 200) advance();
         } else {
-            for (int k = paused ? step_once : speed; k > 0; k--) world->step();
+            for (int k = paused ? step_once : speed; k > 0; k--) advance();
         }
         // chi viene seguito e si divide: si continua con una delle figlie
         if (selected && !selected->alive && !selected->daughters.empty()) selected = selected->daughters[0];
@@ -447,8 +533,10 @@ private:
             if (view.follow) view.draw_diary(sel);
             view.draw_arena();
         }
-        if (view.show_help) view.draw_help();
         view.draw_hud(*world, !turbo);
+        timeline.draw(canvas, *world);
+        view.draw_missions(*world);
+        if (view.show_help) view.draw_help();
         view.draw_minimap(*world);
         view.draw_panel(*world, sel, paused, speed, clock.fps());
         sounds.update(*world, view.now_ms);

@@ -28,7 +28,8 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 
 - Solo qui: **cibo elastico** (`FOOD_PUSH` e seguenti), **onnivori** (`OMNI_...`), **forme dei
   cibi** (`FOOD_SHAPE`) e tutte le regole di `src/parametri_nuovi.def`: terreno vario,
-  forma del corpo, corpi morbidi, microscopio (tasti Y e 8). Il primo parametro di ogni
+  forma del corpo, corpi morbidi, microscopio (tasti Y e 8), acqua che
+  si muove, missioni (F2), macchina del tempo (F3 e F4). Il primo parametro di ogni
   gruppo spegne la regola (0).
 - I salvataggi e i campioni della versione Python (`.pkl`) non si possono
   caricare: questa usa file suoi (`.bct` e `.bcc`), in `cpp/salvataggi/`.
@@ -49,6 +50,9 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 | `src/world.*` | `world.py` | il mondo e il ciclo di ogni tick |
 | `src/elastic.*` | | cibo elastico: granuli spostati da chi passa |
 | `src/terrain.*` | | fango, gel, rocce e cunicoli |
+| `src/currents.*` | | acqua che si muove: correnti, vortici, scie |
+| `src/missions.*` | | missioni |
+| `src/timeline.*` | | macchina del tempo |
 | `src/tools.*` | `tools.py` | salvataggi, CSV, modalità veloce, arena |
 | `src/canvas.*`, `src/render.*` | `render.py` | figure e disegno |
 | `src/microscope.cpp` | | campo chiaro, contrasto di fase, fluorescenza |
@@ -66,6 +70,9 @@ build/prova_salvataggio 5 100                # salvare, caricare, arena
 build/prova_cibo /tmp/film                    # cibo elastico, con i fotogrammi
 build/prova_onnivori                          # onnivori
 build/prova_corpi                             # terreno, forme, corpi morbidi
+build/prova_acqua                             # correnti e scie
+build/prova_missioni 1                        # missioni, con e senza interventi
+build/prova_tempo 5 2300                      # macchina del tempo: futuri identici e diversi
 ```
 
 `confronto.py` mette in Python il generatore di numeri a caso del C++: così le due
