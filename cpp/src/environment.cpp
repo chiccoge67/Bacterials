@@ -144,6 +144,11 @@ void Environment::affect(Bacterium &b, int i, int j, double bacteriocin, double 
     double hurt = std::max(0.0, 1.0 - b.gene(G_resistance) - b.gene(G_toxin));
     if (b.persister) hurt = 0.0;                             // le persistenti non sentono tossine
     else if (b.heat_shock) hurt *= C::HEAT_SHOCK_PROTECT;    // le proteine dello shock termico proteggono
+    hurt *= b.exposed();                                     // FORMA: chi ha poca superficie ne assorbe meno
+    if (b.ground == G_GEL) {                                 // TERRENO: il gel fa da filtro
+        hurt *= C::GEL_SHIELD;
+        bacteriocin *= C::GEL_SHIELD;
+    }
     double dmg_tox = toxin(i, j) * C::TOXIN_DAMAGE * hurt * shield * k;
     // 8) RIFIUTI
     double dmg_waste = waste(i, j) * C::WASTE_DAMAGE * k;

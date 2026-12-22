@@ -235,6 +235,10 @@ void think(const Brain &br, double (&x)[N_IN], const double (&noise)[N_OUT], Tho
 
 // --- Genoma --------------------------------------------------------------------
 
+Genome::Genome() {
+    for (int t = 0; t < N_TRAITS; t++) traits[t] = TRAITS[t].mean;
+}
+
 Genome Genome::founder() {
     Genome g;
     for (int k = 0; k < N_GENES; k++) {
@@ -242,6 +246,10 @@ Genome Genome::founder() {
         g.genes[k] = clamp(gauss(i.mean, (i.hi - i.lo) * 0.05), i.lo, i.hi);
     }
     g.brain = Brain::founder();
+    for (int t = 0; t < N_TRAITS; t++) {
+        const TraitInfo &i = TRAITS[t];
+        if (*i.on) g.traits[t] = clamp(gauss(i.mean, (i.hi - i.lo) * 0.05), i.lo, i.hi);
+    }
     return g;
 }
 
@@ -288,5 +296,11 @@ Genome Genome::mutated(bool starving, bool hard_times, double rate) const {
     }
     c.cannibal = c.cannibal && c.predator;
     c.brain = brain.mutated();
+    c.traits = traits;
+    for (int t = 0; t < N_TRAITS; t++) {
+        const TraitInfo &i = TRAITS[t];
+        if (*i.on && rnd() < C::MUTATION_RATE * rate)
+            c.traits[t] = clamp(c.traits[t] + gauss(0, (i.hi - i.lo) * C::MUTATION_STRENGTH), i.lo, i.hi);
+    }
     return c;
 }

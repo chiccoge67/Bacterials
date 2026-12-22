@@ -21,7 +21,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#terreno">Terreno vario</a><a href="#forme">Forma del corpo</a><a href="#morbidi">Corpi morbidi</a><a href="#microscopio">Microscopio</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -67,6 +67,8 @@ python main.py</div>
 <tr><td><kbd>J</kbd></td><td>Esporta statistiche e genomi in CSV</td></tr>
 <tr><td><kbd>I</kbd></td><td>Segue il batterio selezionato e mostra il suo diario</td></tr>
 <tr><td><kbd>U</kbd></td><td>Suoni accesi / spenti</td></tr>
+<tr><td><kbd>Y</kbd></td><td>Microscopio (solo C++): campo chiaro, contrasto di fase, fluorescenza, vista normale</td></tr>
+<tr><td><kbd>8</kbd></td><td>Fluorescenza: cambia il gene che si illumina (solo C++)</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
@@ -439,6 +441,44 @@ cannibali possono mangiarli.</li></ul>
 <table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 <tr><td><code>OMNI_FOUNDERS</code></td><td class=num>12</td><td>onnivori del gruppo che arriva da fuori (0 = niente onnivori)</td></tr><tr><td><code>OMNI_FIRST</code></td><td class=num>500</td><td>arrivano a questo tick, nell&#x27;oasi con più prede</td></tr><tr><td><code>OMNI_ARRIVE_DIST</code></td><td class=num>400</td><td>a questa distanza dal suo centro</td></tr><tr><td><code>OMNI_RETURN</code></td><td class=num>3000</td><td>se si estinguono, un altro gruppo arriva dopo questi tick</td></tr><tr><td><code>OMNI_PLANT_ENERGY</code></td><td class=num>0.1</td><td>energia dal cibo vegetale, rispetto alla stessa quantità presa da una preda</td></tr><tr><td><code>OMNI_GRAZE_BELOW</code></td><td class=num>0.4</td><td>senza prede in vista, comincia a mangiare vegetale sotto il 40% di energia...</td></tr><tr><td><code>OMNI_GRAZE_STOP</code></td><td class=num>0.6</td><td>...e smette sopra il 60% (o appena vede una preda)</td></tr><tr><td><code>OMNI_MEAT_TO_DIVIDE</code></td><td class=num>60</td><td>per dividersi deve aver preso da prede o cadaveri almeno questa energia</td></tr></table>
 <img src="docs/onnivori.png" alt="Un gruppo di onnivori in un'oasi di zuccheri">
+
+<h2 id="terreno">Terreno vario (solo versione C++)</h2>
+<p>Intorno alle oasi il terreno non è più tutto uguale. Il batterio selezionato mostra nel pannello dove si trova.</p>
+<ul><li><b>Fango</b> (marrone, spesso intorno alle pozze): si nuota piano, ma è umido e si perde meno acqua.</li>
+<li><b>Gel</b> (azzurro trasparente): si nuota ancora più piano, ma fa da filtro: tossine e batteriocine arrivano indebolite
+e il Bdellovibrio rallenta.</li>
+<li><b>Rocce</b>: sono muri. Dentro ci sono <b>cunicoli</b> con un po' di muschio da mangiare: ci passa solo chi è piccolo.
+I carnivori sono più ingombranti e restano fuori quasi sempre, e da fuori non vedono chi c'è dentro; i protozoi non entrano mai.</li></ul>
+<p>Il terreno si genera con la partita: per cambiarlo si modifica <code>parametri.txt</code> e si ricomincia.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>TERRAIN</code></td><td class=num>1</td><td>1 = il terreno è vario, 0 = tutto uguale (vale per le partite nuove)</td></tr><tr><td><code>TERRAIN_MUD</code></td><td class=num>5</td><td>chiazze di fango per ogni zona fertile (metà intorno alle pozze)</td></tr><tr><td><code>TERRAIN_GEL</code></td><td class=num>4</td><td>chiazze di gel per ogni zona fertile</td></tr><tr><td><code>TERRAIN_ROCKS</code></td><td class=num>6</td><td>rocce per ogni zona fertile, vicino alle oasi</td></tr><tr><td><code>MUD_RADIUS</code></td><td class=num>180, 420</td><td>raggio di una chiazza di fango (min, max)</td></tr><tr><td><code>MUD_SPEED</code></td><td class=num>0.5</td><td>nel fango ci si muove al 50% della velocità</td></tr><tr><td><code>MUD_WATER</code></td><td class=num>0.5</td><td>...ma si perde metà dell&#x27;acqua (il fango è umido)</td></tr><tr><td><code>GEL_RADIUS</code></td><td class=num>160, 340</td><td>raggio di una chiazza di gel (min, max)</td></tr><tr><td><code>GEL_SPEED</code></td><td class=num>0.35</td><td>nel gel ci si muove al 35% della velocità</td></tr><tr><td><code>GEL_SHIELD</code></td><td class=num>0.5</td><td>...ma tossine e batteriocine fanno metà del danno</td></tr><tr><td><code>ROCK_RADIUS</code></td><td class=num>130, 280</td><td>raggio di una roccia (min, max)</td></tr><tr><td><code>CAVE_MAX_RADIUS</code></td><td class=num>9</td><td>nei cunicoli delle rocce entra solo chi ha un raggio più piccolo di questo</td></tr><tr><td><code>CAVE_HUNTER_BULK</code></td><td class=num>2</td><td>carnivori e onnivori sono più ingombranti: il loro raggio conta il doppio</td></tr><tr><td><code>CAVE_FOOD</code></td><td class=num>0.35</td><td>nutriente nelle camere in fondo ai cunicoli (muschio) all&#x27;inizio</td></tr></table>
+<img src="docs/terreno.png" alt="A sinistra una roccia con i suoi cunicoli, a destra gel e rocce visti da lontano">
+
+<h2 id="forme">Forma del corpo ereditaria (solo versione C++)</h2>
+<p>La forma passa alle figlie e muta come gli altri geni. Ogni colonia fondatrice parte con la sua; poi decide la selezione.</p>
+<table><tr><th>Forma</th><th>Vantaggio</th><th>Costo</th></tr>
+<tr><td>Sfera</td><td>poca superficie: perde meno acqua e assorbe meno tossine</td><td>nuota più piano</td></tr>
+<tr><td>Bastoncino</td><td colspan=2>la forma di partenza, senza vantaggi né costi</td></tr>
+<tr><td>Bastoncino lungo</td><td>assorbe più cibo; i protozoi spesso non riescono a inghiottirlo</td><td>perde più acqua, assorbe più tossine, gira piano</td></tr>
+<tr><td>Spirale</td><td>si avvita: fango e gel quasi non la rallentano</td><td>mangia un po' meno</td></tr>
+<tr><td>Flagelli (0–6)</td><td>ognuno dà velocità</td><td>ognuno consuma energia a ogni tick</td></tr></table>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>SHAPES</code></td><td class=num>1</td><td>1 = la forma si eredita e ha vantaggi e costi, 0 = tutti bastoncini uguali</td></tr><tr><td><code>SPHERE_SPEED</code></td><td class=num>0.2</td><td>una sfera è più lenta del 20%...</td></tr><tr><td><code>SPHERE_SAVE</code></td><td class=num>0.35</td><td>...ma perde meno acqua e subisce meno tossine del 35% (poca superficie)</td></tr><tr><td><code>ROD_EAT</code></td><td class=num>0.2</td><td>un bastoncino lungo assorbe il 20% di cibo in più (tanta superficie)...</td></tr><tr><td><code>ROD_LOSS</code></td><td class=num>0.3</td><td>...ma perde più acqua e subisce più tossine del 30%</td></tr><tr><td><code>ROD_TURN</code></td><td class=num>0.3</td><td>...e gira il 30% più piano</td></tr><tr><td><code>ROD_GRAZE</code></td><td class=num>0.5</td><td>...e un protozoo non riesce a inghiottirlo una volta su due</td></tr><tr><td><code>SPIRAL_GRIP</code></td><td class=num>0.9</td><td>una spirale annulla il 90% del rallentamento di fango e gel (si avvita)</td></tr><tr><td><code>SPIRAL_EAT</code></td><td class=num>0.12</td><td>...ma mangia il 12% in meno</td></tr><tr><td><code>FLAGELLUM_SPEED</code></td><td class=num>0.07</td><td>ogni flagello oltre il primo: +7% di velocità (senza flagelli -7%)</td></tr><tr><td><code>FLAGELLUM_COST</code></td><td class=num>0.02</td><td>energia per tick di ogni flagello oltre il primo</td></tr></table>
+
+<h2 id="morbidi">Corpi morbidi (solo versione C++)</h2>
+<p>La membrana è fatta di 16 punti legati da molle. Un urto la ammacca dove è arrivato il colpo, l'ammaccatura si allarga
+ai punti vicini e poi il corpo vibra e torna in forma. Chi nuota veloce si allunga un po'. Quando un batterio è pronto a dividersi si
+<b>strozza</b> al centro per qualche istante, muovendosi piano, e solo alla fine diventa due; se nel frattempo resta senza
+energia o acqua ci ripensa e la strozzatura si riapre.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>SOFT_BODIES</code></td><td class=num>1</td><td>1 = i corpi si deformano e si strozzano dividendosi, 0 = rigidi</td></tr><tr><td><code>SOFT_DENT</code></td><td class=num>0.5</td><td>quanto un urto ammacca il corpo</td></tr><tr><td><code>SOFT_SPRING</code></td><td class=num>0.06</td><td>forza con cui il corpo torna alla sua forma</td></tr><tr><td><code>SOFT_WAVE</code></td><td class=num>0.1</td><td>quanto l&#x27;ammaccatura si allarga lungo la membrana</td></tr><tr><td><code>SOFT_DAMPING</code></td><td class=num>0.12</td><td>attrito interno: più è alto, meno il corpo vibra</td></tr><tr><td><code>SOFT_STRETCH</code></td><td class=num>0.1</td><td>allungamento quando nuota veloce</td></tr><tr><td><code>SOFT_SQUEEZE</code></td><td class=num>0.25</td><td>nella calca i corpi si lasciano schiacciare: gli urti spingono il 25% in meno</td></tr><tr><td><code>DIVIDE_TICKS</code></td><td class=num>45</td><td>tick per strozzarsi in due (0 = divisione istantanea)</td></tr><tr><td><code>DIVIDE_SPEED</code></td><td class=num>0.4</td><td>mentre si divide si muove al 40% della velocità</td></tr></table>
+
+<h2 id="microscopio">Grafica da microscopio (solo versione C++)</h2>
+<p>Il tasto <kbd>Y</kbd> cambia l'oculare. Cambia solo il disegno, non le regole.</p>
+<ul><li><b>Campo chiaro</b>: sfondo illuminato, corpi trasparenti con membrana, DNA e ribosomi; i grumi di riserva si vedono come puntini chiari.</li>
+<li><b>Contrasto di fase</b>: fondo grigio e alone luminoso intorno alle cellule.</li>
+<li><b>Fluorescenza</b>: buio, e brilla quello che si è marcato. Il tasto <kbd>8</kbd> cambia il colorante: colonie, velocità, tossine, batteriocine, resistenza, fotosintesi, respirazione, nuoto, capsula, cacciatori di protozoi;
+più il gene è forte, più la cellula è luminosa.</li></ul>
+<p>Alcuni batteri sono fuori fuoco, come in un vetrino vero. Il disegno costa di più: circa 20–40 millesimi di secondo a fotogramma invece di 2–8.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>MICRO_BLUR</code></td><td class=num>1</td><td>sfocatura dello sfondo e dei batteri fuori fuoco (0 = tutto nitido)</td></tr><tr><td><code>MICRO_DEPTH</code></td><td class=num>0.35</td><td>frazione dei batteri fuori fuoco</td></tr><tr><td><code>MICRO_VIGNETTE</code></td><td class=num>0.75</td><td>quanto si scurisce il bordo dell&#x27;oculare</td></tr><tr><td><code>MICRO_GLOW</code></td><td class=num>1</td><td>alone della fluorescenza</td></tr></table>
+<img src="docs/microscopio.png" alt="Lo stesso punto in vista normale, campo chiaro, contrasto di fase e fluorescenza">
 
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>
@@ -1929,7 +1969,11 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Forme dei cibi (solo C++): zuccheri a quadrifoglio, proteine ovali, grassi esagonali.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Grafica da microscopio (solo C++, tasto Y): campo chiaro, contrasto di fase e fluorescenza dei geni (tasto 8 cambia il gene).</td></tr>
+<tr><td class=num>2026-12-22</td><td>Corpi morbidi (solo C++): negli urti i batteri si ammaccano e tornano in forma; prima di dividersi si allungano e si strozzano in due.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Forma del corpo ereditaria (solo C++): sfere, bastoncini corti e lunghi, spirali e numero di flagelli, ognuna con vantaggi e costi.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Terreno vario (solo C++): fango, gel, rocce e cunicoli dove i piccoli si nascondono.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Forme dei cibi (solo C++): zuccheri a quadrifoglio, proteine ovali, grassi esagonali.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Onnivori (solo C++): una specie nuova che caccia prede e, quando non ne trova, mangia anche il cibo vegetale, che le rende un decimo. Arriva da fuori in gruppo; arancione con il bordo verde.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Cibo elastico (solo nella versione C++): chi passa sposta i granuli di cibo, l&#x27;urto si propaga a quelli intorno, poi i granuli rimbalzano e tornano quasi al loro posto, se nessuno li ha mangiati. Da oggi si lavora solo sulla versione C++: quella Python resta ferma a prima di questa regola.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Versione C++ con SDL2 nella cartella cpp/: stesse regole, stesso disegno e stessi comandi, circa 20 volte più veloce. Le regole si cambiano in cpp/parametri.txt senza ricompilare. Le regole non sono cambiate e la versione Python resta.</td></tr>

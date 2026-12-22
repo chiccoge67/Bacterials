@@ -819,3 +819,5 @@ D(OMV_DECOY, 0.4, "vescicole esca dei Gram-negativi in gruppo: fagi in meno")
 D(PHASE_VAR, 0.003, "variazione di fase: una figlia su ~300 accende o spegne la capsula")
 I(RAIN_PULSE, 60, "dopo la pioggia le oasi ricrescono di colpo (unità di cibo per oasi)")
 D(RPOS_BACT, 1.0, "in fase stazionaria si producono più batteriocine (× 1 + questo)")
+
+#include "parametri_nuovi.def"

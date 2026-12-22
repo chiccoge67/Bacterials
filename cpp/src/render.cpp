@@ -121,8 +121,11 @@ void Renderer::draw_minimap(const World &w) {
                 const Color k = food_kind_color(w.food_kind(i, j));
                 const double f = clamp(w.food(i, j) / C::FOOD_MAX, 0, 1);
                 auto channel = [&](int from, int to) { return static_cast<int>(from + (to * 0.4 - from) * f); };
-                const Color c = w.has_rivers && w.river(i, j)
-                                    ? RIVER_COLOR
+                const int ground = w.terrain.kind(i, j);
+                const Color c = w.has_rivers && w.river(i, j) ? RIVER_COLOR
+                                : ground == G_ROCK || ground == G_CAVE ? Color{100, 96, 92}
+                                : ground == G_MUD ? Color{66, 48, 30}
+                                : ground == G_GEL ? Color{30, 78, 84}
                                     : Color{channel(10, k.r), channel(12, k.g), channel(18, k.b)};
                 mini[static_cast<size_t>(y) * r.w + x] = Canvas::pack(c);
             }
@@ -152,7 +155,7 @@ void Renderer::draw_minimap(const World &w) {
     if (w.has_walls)
         for (int x = 0; x < r.w; x++)
             for (int y = 0; y < r.h; y++)
-                if (w.walls(x * w.gw / r.w, y * w.gh / r.h)) scr.fill(WALL_COLOR, {r.x + x, r.y + y, 1, 1});
+                if (const int i = x * w.gw / r.w, j = y * w.gh / r.h; w.walls(i, j) && w.terrain.kind(i, j) != G_ROCK) scr.fill(WALL_COLOR, {r.x + x, r.y + y, 1, 1});
     // la vista attuale
     scr.rect(WHITE, {r.x + at(cam_x, sx), r.y + at(cam_y, sy), std::max(2, at(view_w(), sx)),
                      std::max(2, at(view_h(), sy))});
@@ -410,10 +413,66 @@ void Renderer::draw_walls(const World &w) {
     const Cells c = visible_cells(C::FOOD_CELL, w.gw, w.gh);
     for (int i = c.i0; i < c.i1; i++)
         for (int j = c.j0; j < c.j1; j++)
-            if (w.walls(i, j)) {
+            if (w.walls(i, j) && w.terrain.kind(i, j) != G_ROCK) {     // (le rocce le disegna draw_terrain)
                 const int x = c.x[i - c.i0], y = c.y[j - c.j0];
                 scr.fill(WALL_COLOR, {x, y, std::max(1, c.x[i - c.i0 + 1] - x), std::max(1, c.y[j - c.j0 + 1] - y)});
             }
+}
+
+// TERRENO VARIO: solo dove ci sono chiazze. Ogni pixel sfuma tra le 4 celle più
+// vicine, così i bordi sono tondi invece che a scalini.
+void Renderer::draw_terrain(const World &w) {
+    const Terrain &t = w.terrain;
+    if (!t.any) return;
+    static const uint32_t PAINT[N_GROUNDS] = {0, Canvas::pack({92, 66, 40}), Canvas::pack({70, 170, 175}),
+                                              Canvas::pack({104, 100, 98}), Canvas::pack({26, 24, 26})};
+    static constexpr int OPACITY[N_GROUNDS] = {0, 150, 70, 256, 210};
+    const Rect view = scr.clip();
+    const double n = C::FOOD_CELL;
+    auto noise = [](int i, int j) {                // rilievo: un numero fisso per ogni cella (-1..1)
+        uint32_t h = static_cast<uint32_t>(i) * 374761393u + static_cast<uint32_t>(j) * 668265263u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return static_cast<double>(h >> 16 & 255) / 127.5 - 1.0;
+    };
+    for (const Terrain::Patch &p : t.patches) {
+        if (!visible(p.x, p.y, p.r)) continue;
+        const Point a = to_screen(p.x - p.r, p.y - p.r), b = to_screen(p.x + p.r, p.y + p.r);
+        const int x0 = std::max(view.x, I(a.x)), x1 = std::min(view.right(), I(b.x) + 1);
+        const int y0 = std::max(view.y, I(a.y)), y1 = std::min(view.bottom(), I(b.y) + 1);
+        for (int y = y0; y < y1; y++) {
+            uint32_t *out = scr.row(y);
+            const double v = (cam_y + (y + 0.5) / zoom) / n - 0.5;
+            const int j = clampi(floordiv(v, 1), 0, w.gh - 2);
+            const double fy = clamp(v - j, 0, 1);
+            for (int x = x0; x < x1; x++) {
+                const double u = (cam_x + (x + 0.5) / zoom) / n - 0.5;
+                const int i = clampi(floordiv(u, 1), 0, w.gw - 2);
+                const unsigned char *c = &t.kind(i, j), *d = c + w.gh;
+                if (!(c[0] | c[1] | d[0] | d[1])) continue;
+                const double fx = clamp(u - i, 0, 1);
+                const double k[4] = {(1 - fx) * (1 - fy), (1 - fx) * fy, fx * (1 - fy), fx * fy};
+                double sum[N_GROUNDS] = {};
+                sum[c[0]] += k[0], sum[c[1]] += k[1], sum[d[0]] += k[2], sum[d[1]] += k[3];
+                // (il cunicolo è scavato: conta insieme alla roccia per il bordo esterno)
+                int g = G_PLAIN;
+                if (sum[G_ROCK] + sum[G_CAVE] > 0.5) g = sum[G_CAVE] > sum[G_ROCK] ? G_CAVE : G_ROCK;
+                else if (sum[G_MUD] > 0.5) g = G_MUD;
+                else if (sum[G_GEL] > 0.5) g = G_GEL;
+                if (g == G_PLAIN) continue;
+                const double bump = noise(i, j) * k[0] + noise(i, j + 1) * k[1] + noise(i + 1, j) * k[2] +
+                                    noise(i + 1, j + 1) * k[3];
+                uint32_t paint = PAINT[g];
+                if (g == G_ROCK) {
+                    // più chiara verso la luce (in alto a sinistra), scura sull'orlo
+                    const double edge = sum[G_ROCK] < 0.75 ? -0.35 : 0.0;
+                    const int s = I(104 * (1 + 0.30 * bump + edge));
+                    paint = Canvas::pack({s, I(s * 0.96), I(s * 0.93)});
+                }
+                const int soft = g == G_ROCK ? 256 : I(OPACITY[g] * (1 + 0.35 * bump) * (g == G_CAVE ? 1 : std::min(1.0, (sum[g] - 0.5) * 4)));
+                out[x] = mix(out[x], paint, clampi(soft, 0, 256));
+            }
+        }
+    }
 }
 
 void Renderer::draw_protozoa(const World &w) {
@@ -466,6 +525,62 @@ static void rod(std::vector<Point> &pts, Point p, double heading, double radius,
     for (int k = 0; k < SIDES; k++) {
         const double t = TAU * k / SIDES, lx = std::cos(t) * radius * stretch, ly = std::sin(t) * radius;
         pts.push_back({p.x + lx * ca - ly * sa, p.y + lx * sa + ly * ca});
+    }
+}
+
+// CONTORNO di un batterio: la forma ereditata (sfera, bastoncino, spirale), le
+// ammaccature della membrana e la strozzatura di chi si sta dividendo
+void Renderer::outline(std::vector<Point> &pts, const Bacterium &b, Point p, double r, double wave) {
+    const double pinch = b.pinched(), curl = b.spiral();
+    if (!C::SHAPES && !b.wobbling && pinch == 0) {
+        rod(pts, p, b.heading, r, b.filament ? 3.0 : 1.5);
+        return;
+    }
+    const double e = C::SHAPES ? b.trait(T_elong) : 0.5;
+    double length = e < 0.5 ? 1.22 + 0.56 * e : 1.5 + 1.3 * (e - 0.5);     // 1.22 (sfera) .. 1.5 .. 2.15
+    double width = 1.5 / length;                                          // la superficie resta la stessa
+    if (curl > 0) {
+        length += (2.3 - length) * curl;
+        width += (0.55 - width) * curl;
+    }
+    if (b.filament) length *= 2;
+    const int sides = curl > 0 ? 36 : 24;
+    const double ca = std::cos(b.heading), sa = std::sin(b.heading), corner = 0.5 + 0.5 * std::min(1.0, 2 * std::fabs(1 - e));
+    pts.clear();
+    for (int k = 0; k < sides; k++) {
+        const double t = TAU * k / sides, ct = std::cos(t), st = std::sin(t);
+        // angoli più pieni per i bastoncini lunghi (una capsula più che un'ellisse)
+        const double cx = std::copysign(std::pow(std::fabs(ct), corner), ct), sy = std::copysign(std::pow(std::fabs(st), corner), st);
+        double lx = cx * length, ly = sy * width;
+        const double at = static_cast<double>(k) * Bacterium::SOFT_N / sides;
+        const int n = static_cast<int>(at);
+        const double f = at - n, dent = b.soft[n] * (1 - f) + b.soft[(n + 1) % Bacterium::SOFT_N] * f;
+        lx *= 1 + dent;
+        ly *= 1 + dent;
+        if (pinch > 0) {
+            // si allunga e si strozza nel mezzo, fino a due lobi
+            const double mid = lx / (0.42 * length);
+            ly *= 1 - 0.92 * pinch * std::exp(-mid * mid);
+            lx *= 1 + 0.4 * pinch;
+        }
+        if (curl > 0) ly += 0.42 * curl * std::sin(lx * 2.9 + wave);       // il corpo si avvita
+        pts.push_back({p.x + (lx * ca - ly * sa) * r, p.y + (lx * sa + ly * ca) * r});
+    }
+}
+
+// FLAGELLI: uno in coda; gli altri si aprono a ventaglio
+void Renderer::draw_flagella(const World &w, const Bacterium &b, Point p, double r, Color c) {
+    const int n = b.flagella();
+    const double z = zoom, tail = std::max(1.0, C::TAIL_LENGTH * z) * (C::SHAPES ? 1.8 : 1.0);
+    for (int k = 0; k < n; k++) {
+        const double fan = n > 1 ? (static_cast<double>(k) / (n - 1) - 0.5) * 1.3 : 0.0;
+        const double wig = std::sin(w.tick * 0.6 + b.id + k * 1.7) * 0.6;
+        const double ax = b.heading + fan, bx = p.x - std::cos(ax) * r * (1.5 - 0.35 * std::fabs(fan)),
+                     by = p.y - std::sin(ax) * r * (1.5 - 0.35 * std::fabs(fan));
+        const double mx = bx - std::cos(ax + wig) * tail, my = by - std::sin(ax + wig) * tail;
+        scr.line(c, bx, by, mx, my, std::max(1, I(z)));
+        if (C::SHAPES && z > 1.2)                  // da vicino la frusta è curva
+            scr.line(c, mx, my, mx - std::cos(ax - wig * 0.8) * tail, my - std::sin(ax - wig * 0.8) * tail, std::max(1, I(z * 0.7)));
     }
 }
 
@@ -587,7 +702,7 @@ void Renderer::draw_bacterium(const World &w, const Bacterium &b) {
     if (b.gene(G_capsule) >= 0.5 && r >= 3) scr.circle(CAPSULE_COLOR, px, py, I(r * 1.9), 1);
     // FILAMENTO (risposta SOS): la cellula si allunga; PERSISTENTE: più scura
     static thread_local std::vector<Point> pts;
-    rod(pts, p, b.heading, r, b.filament ? 3.0 : 1.5);
+    outline(pts, b, p, r, w.tick * 0.35 * std::min(1.0, std::hypot(b.vx, b.vy)) + b.id);
     if (b.persister) col = half(col);
     scr.polygon(col, pts);
     if (b.swarmer && r >= 3) scr.polygon({230, 255, 230}, pts, 1);         // SCIAMATORE: flagelli in più
@@ -602,14 +717,15 @@ void Renderer::draw_bacterium(const World &w, const Bacterium &b) {
     if (r < 3.5) return;                                                   // lontano: niente dettagli
 
     // flagello (coda): ondeggia; se scatta diventa bianco
-    const double tail = std::max(1.0, C::TAIL_LENGTH * z), wig = std::sin(w.tick * 0.6 + b.id) * 0.6;
-    const double bx = p.x - ch * r * 1.5, by = p.y - sh * r * 1.5;
     const bool sprinting = b.last_sprint > 0.6 && !b.resting;
-    scr.line(sprinting ? Color{235, 235, 235} : half(col), bx, by, bx - std::cos(b.heading + wig) * tail,
-             by - std::sin(b.heading + wig) * tail, std::max(1, I(z)));
-    // nucleoide
-    scr.circle({std::min(255, col.r + 50), std::min(255, col.g + 50), std::min(255, col.b + 50)}, px, py,
-               std::max(1, I(r * 0.3)));
+    draw_flagella(w, b, p, r, sprinting ? Color{235, 235, 235} : half(col));
+    // nucleoide (due, uno per lobo, quando si sta dividendo)
+    const Color dna{std::min(255, col.r + 50), std::min(255, col.g + 50), std::min(255, col.b + 50)};
+    const double apart = b.pinched() * r * 0.95;
+    if (apart < 1) scr.circle(dna, px, py, std::max(1, I(r * 0.3)));
+    else
+        for (int side : {-1, 1})
+            scr.circle(dna, I(p.x + ch * apart * side), I(p.y + sh * apart * side), std::max(1, I(r * 0.28)));
     if (b.feign) {                                      // finta morte: occhi a X come un cadavere
         draw_crossed_eyes(b.heading, p, r);
         return;
@@ -670,7 +786,12 @@ void Renderer::draw_selection(const Bacterium &b) {
 // Disegno "contestuale": da vicino forma, flagello e nucleoide; da lontano solo
 // un punto colorato
 void Renderer::draw_bacteria(const World &w, const Bacterium *selected) {
+    if (lens != Lens::Off) {
+        microscope(w, selected);
+        return;
+    }
     scr.set_clip(view_rect());
+    draw_terrain(w);
     draw_waters(w);
     if (overlay != Overlay::None) draw_overlay(w);
     if (w.has_walls) draw_walls(w);
@@ -970,6 +1091,8 @@ void Renderer::draw_help() {
         {"C", "centra sul selezionato"},
         {"F / S", "mostra cibo / raggi dei sensi"},
         {"T", "mappe dell'ambiente"},
+        {"Y", "microscopio: campo chiaro, contrasto di fase, fluorescenza"},
+        {"8", "fluorescenza: cambia il gene che si illumina"},
         {"G", "albero delle specie"},
         {"K", "salva la colonia"},
         {"L", "carica (premi ancora: salvataggi più vecchi)"},
@@ -1013,7 +1136,12 @@ void Renderer::big_text(const std::string &txt, int cx, int cy) {
 
 void Renderer::draw_hud(const World &w, bool dark_nights) {
     const int vw = I(C::VIEW_W), vh = I(C::VIEW_H);
-    auto text_right = [&](const std::string &s, int y, Color c) { scr.text(s, vw - scr.text_width(s) - 12, y, c); };
+    // con il microscopio lo sfondo può essere chiaro: le scritte hanno sotto una striscia scura
+    auto backed = [&](const std::string &s, int x, int y, Color c) {
+        if (lens != Lens::Off) scr.shade({0, 0, 0}, 150, {x - 4, y - 1, scr.text_width(s) + 8, 18});
+        scr.text(s, x, y, c);
+    };
+    auto text_right = [&](const std::string &s, int y, Color c) { backed(s, vw - scr.text_width(s) - 12, y, c); };
     // NOTTE: la vista si scurisce; orologio e stagione in alto a destra
     const int dark = I(255 * C::NIGHT_DARK * (1.0 - w.bio.light));
     if (dark > 3 && dark_nights) scr.shade({0, 0, 20}, dark, view_rect());
@@ -1064,6 +1192,7 @@ void Renderer::draw_hud(const World &w, bool dark_nights) {
         const auto c = w.region_counts();
         scr.text(fmt("Regioni  NO %d  NE %d  SO %d  SE %d", c[0], c[1], c[2], c[3]), 10, y - 18, {200, 200, 210});
     }
+    if (lens != Lens::Off) backed(lens_name(), 10, follow ? 48 : 30, {200, 220, 255});
     if (follow) scr.text("Segui il batterio (I per smettere)", 10, 30, GOLD);
 }
 
@@ -1136,6 +1265,7 @@ int Renderer::panel_bacterium(const World &w, const Bacterium &b, int x, int y) 
     put(fmt(" gen %d  età %d/%.0f", b.generation, b.age, b.lifespan()));
     put(fmt(" energia %.1f/%.0f  acqua %.0f%%", b.energy, b.max_energy(), b.water * 100));
     put(fmt(" raggio %.1f/%.1f", b.radius, g[G_division_size]));
+    if (C::SHAPES) put(fmt(" %s, %d flagelli", b.shape_name(), b.flagella()));
     put(fmt(" vel %.2f perc %.0f eff %.2f", g[G_max_speed], g[G_sense_radius], g[G_efficiency]));
     put(fmt(" enzimi %.2f/%.2f gusto %.1f/%.1f/%.1f", g[G_protease], g[G_lipase], b.pref[0], b.pref[1], b.pref[2]),
         {240, 200, 120});
@@ -1156,6 +1286,8 @@ int Renderer::panel_bacterium(const World &w, const Bacterium &b, int x, int y) 
             line = next;
         }
     };
+    tag(b.pinch > 0, "si sta dividendo");
+    tag(b.ground != G_PLAIN && b.ground != G_ROCK, ground_name(b.ground));
     tag(b.biofilm, "biofilm");
     tag(b.quorum, "quorum");
     tag(b.infected, fmt("infetto %.0f", b.infected));

@@ -816,6 +816,52 @@ PHASE_VAR = 0.003                   # variazione di fase: una figlia su ~300 acc
 RAIN_PULSE = 60                     # dopo la pioggia le oasi ricrescono di colpo (unità di cibo per oasi)
 RPOS_BACT = 1                       # in fase stazionaria si producono più batteriocine (× 1 + questo)
 
+# --- Terreno vario (fango, gel, rocce e cunicoli) ---
+TERRAIN = 1                         # 1 = il terreno è vario, 0 = tutto uguale (vale per le partite nuove)
+TERRAIN_MUD = 5                     # chiazze di fango per ogni zona fertile (metà intorno alle pozze)
+TERRAIN_GEL = 4                     # chiazze di gel per ogni zona fertile
+TERRAIN_ROCKS = 6                   # rocce per ogni zona fertile, vicino alle oasi
+MUD_RADIUS = 180, 420               # raggio di una chiazza di fango (min, max)
+GEL_RADIUS = 160, 340               # raggio di una chiazza di gel (min, max)
+ROCK_RADIUS = 130, 280              # raggio di una roccia (min, max)
+MUD_SPEED = 0.5                     # nel fango ci si muove al 50% della velocità
+MUD_WATER = 0.5                     # ...ma si perde metà dell'acqua (il fango è umido)
+GEL_SPEED = 0.35                    # nel gel ci si muove al 35% della velocità
+GEL_SHIELD = 0.5                    # ...ma tossine e batteriocine fanno metà del danno
+CAVE_MAX_RADIUS = 9                 # nei cunicoli delle rocce entra solo chi ha un raggio più piccolo di questo
+CAVE_HUNTER_BULK = 2                # carnivori e onnivori sono più ingombranti: il loro raggio conta il doppio
+CAVE_FOOD = 0.35                    # nutriente nelle camere in fondo ai cunicoli (muschio) all'inizio
+
+# --- Forma del corpo ereditaria ---
+SHAPES = 1                          # 1 = la forma si eredita e ha vantaggi e costi, 0 = tutti bastoncini uguali
+SPHERE_SPEED = 0.2                  # una sfera è più lenta del 20%...
+SPHERE_SAVE = 0.35                  # ...ma perde meno acqua e subisce meno tossine del 35% (poca superficie)
+ROD_EAT = 0.2                       # un bastoncino lungo assorbe il 20% di cibo in più (tanta superficie)...
+ROD_LOSS = 0.3                      # ...ma perde più acqua e subisce più tossine del 30%
+ROD_TURN = 0.3                      # ...e gira il 30% più piano
+ROD_GRAZE = 0.5                     # ...e un protozoo non riesce a inghiottirlo una volta su due
+SPIRAL_GRIP = 0.9                   # una spirale annulla il 90% del rallentamento di fango e gel (si avvita)
+SPIRAL_EAT = 0.12                   # ...ma mangia il 12% in meno
+FLAGELLUM_SPEED = 0.07              # ogni flagello oltre il primo: +7% di velocità (senza flagelli -7%)
+FLAGELLUM_COST = 0.02               # energia per tick di ogni flagello oltre il primo
+
+# --- Corpi morbidi ---
+SOFT_BODIES = 1                     # 1 = i corpi si deformano e si strozzano dividendosi, 0 = rigidi
+SOFT_DENT = 0.5                     # quanto un urto ammacca il corpo
+SOFT_SPRING = 0.06                  # forza con cui il corpo torna alla sua forma
+SOFT_WAVE = 0.1                     # quanto l'ammaccatura si allarga lungo la membrana
+SOFT_DAMPING = 0.12                 # attrito interno: più è alto, meno il corpo vibra
+SOFT_STRETCH = 0.1                  # allungamento quando nuota veloce
+SOFT_SQUEEZE = 0.25                 # nella calca i corpi si lasciano schiacciare: gli urti spingono il 25% in meno
+DIVIDE_TICKS = 45                   # tick per strozzarsi in due (0 = divisione istantanea)
+DIVIDE_SPEED = 0.4                  # mentre si divide si muove al 40% della velocità
+
+# --- Grafica da microscopio (tasto Y) ---
+MICRO_BLUR = 1                      # sfocatura dello sfondo e dei batteri fuori fuoco (0 = tutto nitido)
+MICRO_DEPTH = 0.35                  # frazione dei batteri fuori fuoco
+MICRO_VIGNETTE = 0.75               # quanto si scurisce il bordo dell'oculare
+MICRO_GLOW = 1                      # alone della fluorescenza
+
 # --- Geni: minimo, massimo, valore medio iniziale ---
 gene.max_speed = 0.3, 3, 1.2        # velocità massima
 gene.sense_radius = 10, 90, 35      # quanto lontano "annusa" il cibo

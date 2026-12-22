@@ -6,7 +6,8 @@
 //   Ecologia    cibo per tipo, cause di morte, protozoi, fiumi
 //   Evoluzione  valore medio di ogni gene, con la sua storia
 //   Biologia    le regole prese dai batteri veri e cosa succede adesso
-//   Parametri   cursori per cambiare le regole MENTRE la simulazione gira
+//   Corpi e mondo  forme, terreno e le altre regole nate in C++
+//   Parametri   (due schede) cursori per cambiare le regole MENTRE la simulazione gira
 //
 // I parametri cambiati valgono subito ma non vengono salvati in parametri.txt:
 // al prossimo avvio si riparte da lì.
@@ -34,6 +35,7 @@ private:
         double lo, hi, initial;
         const char *descr;
         Rect slider;
+        int page;
     };
     std::vector<Live> live;
     struct Change {
@@ -53,11 +55,12 @@ private:
         Color color;
     };
     void chart(Rect box, const World &w, const std::vector<Line> &lines);
-    void bars(Rect box, const std::vector<std::pair<std::string, double>> &items);
+    void bars(Rect box, const std::vector<std::pair<std::string, double>> &items, int hue = 0);
     void overview(const World &w, const Stats &s, Rect a);
     void colonies(const World &w, const Stats &s, Rect a);
     void ecology(const World &w, const Stats &s, Rect a);
     void evolution(const World &w, const Stats &s, Rect a);
     void biology(const World &w, const Stats &s, Rect a);
+    void bodies(const World &w, const Stats &s, Rect a);
     void params(const World &w, const Stats &s, Rect a);
 };

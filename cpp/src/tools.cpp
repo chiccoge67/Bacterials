@@ -3,6 +3,7 @@
 #include <zlib.h>
 
 #include <chrono>
+#include <cstddef>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -42,7 +43,10 @@ static std::vector<std::string> files_by_date(const std::string &folder, const s
 // --- 1) SALVATAGGIO E CARICAMENTO --------------------------------------------------
 
 // Versione dei file: aumenta quando si aggiungono campi in fondo (vedi save_fields)
-static constexpr int SAVE_VERSION = 3;
+static constexpr int SAVE_VERSION = 4;
+
+// Il genoma senza i tratti, che si salvano uno per uno perché possono aumentare
+static constexpr size_t GENOME_CORE = offsetof(Genome, traits);
 
 // ARCHIVIO: la stessa funzione serve per scrivere e per leggere. ar(x) scrive x nel
 // buffer quando si salva e lo legge dal buffer quando si carica.
@@ -127,8 +131,16 @@ public:
         (*this)(o.capacity, o.fill, o.mature, o.bacteria, o.carn);
     }
     void genome(Genome &g) {
-        raw(&g, sizeof g);
+        raw(&g, GENOME_CORE);
         if (loading && version < 3) g.omnivore = false;    // prima al suo posto c'era spazio vuoto
+        if (version < 4) return;                           // (prima della versione 4 non c'erano tratti)
+        int n = N_TRAITS;                                  // quelli nati dopo restano al valore medio
+        (*this)(n);
+        for (int t = 0; t < n; t++) {
+            double v = t < N_TRAITS ? g.traits[t] : 0;
+            (*this)(v);
+            if (loading && t < N_TRAITS) g.traits[t] = v;
+        }
     }
     // un genoma condiviso (da un incrocio) resta condiviso
     void operator()(GenomePtr &g) {
@@ -173,7 +185,7 @@ public:
 static void body_fields(Archive &ar, Body &b) { ar(b.x, b.y, b.vx, b.vy, b.radius, b.heading, b.energy); }
 
 static void bacterium_fields(Archive &ar, Bacterium &b) {
-    static_assert(std::is_trivially_copyable<Genome>::value, "il genoma si salva in un colpo solo");
+    static_assert(std::is_standard_layout<Genome>::value, "il genoma si salva in un colpo solo");
     body_fields(ar, b);
     ar(b.genome);
     ar(b.cause, b.trust, b.diary, b.episodes, b.allies, b.seen);
@@ -192,6 +204,7 @@ static void bacterium_fields(Archive &ar, Bacterium &b) {
        b.cold_shock, b.starve_t, b.rpos, b.prophage, b.bdello, b.fruit, b.res_k, b.germ_k, b.vis2, b.eye_r2, b.hear_r2,
        b.heard_sum, b.heard_side_sum, b.heard_n);
     if (ar.version >= 3) ar(b.grazing, b.meat);
+    if (ar.version >= 4) ar(b.soft, b.soft_v, b.wobbling, b.pinch);
     bool mate = b.mate.has_value();
     ar(mate);
     if (mate) {
@@ -239,6 +252,34 @@ template <class T> static void body_list(Archive &ar, std::vector<std::shared_pt
     for (auto &p : v) {
         ar.shared_ref(p);
         if (!p) throw std::runtime_error("il file è rovinato");
+    }
+}
+
+// Colonne dello storico: dalla versione 4 il file dice i loro nomi, così quelle nate
+// dopo il salvataggio si riempiono di zeri
+static void history_names(Archive &ar, World &w) {
+    std::vector<std::string> names = history_columns();
+    if (ar.version >= 4) ar(names);
+    else {
+        names.clear();                                     // l'elenco com'era allora
+        for (const std::string &n : history_columns()) {
+            bool then = n.rfind("tratto_", 0) != 0 && (ar.version >= 3 || n != "onnivori");
+            for (const char *later : {"sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli"})
+                then = then && n != later;
+            if (then) names.push_back(n);
+        }
+    }
+    if (!ar.loading || names == history_columns()) return;
+    std::vector<int> from;
+    for (const std::string &n : history_columns()) {
+        auto it = std::find(names.begin(), names.end(), n);
+        from.push_back(it == names.end() ? -1 : static_cast<int>(it - names.begin()));
+    }
+    for (HistoryRow &r : w.history_full) {
+        if (r.values.size() != names.size()) throw std::runtime_error("il file è rovinato");
+        std::vector<float> v;
+        for (int k : from) v.push_back(k < 0 ? 0.0f : r.values[k]);
+        r.values = std::move(v);
     }
 }
 
@@ -336,10 +377,14 @@ void save_fields(Archive &ar, World &w) {
     }
     // onnivori (dalla versione 3: nei salvataggi più vecchi arrivano poco dopo)
     if (ar.version >= 3) ar(w.omni_next);
-    else {
-        w.omni_next = w.tick + I(C::OMNI_FIRST);
-        for (HistoryRow &r : w.history_full) r.values.insert(r.values.begin() + history_column("onnivori"), 0.0f);
-    }
+    else w.omni_next = w.tick + I(C::OMNI_FIRST);
+    // dalla versione 4: terreno vario (nei salvataggi più vecchi è tutto uguale)
+    if (ar.version >= 4) {
+        ar(w.terrain.kind);
+        ar(w.terrain.patches);
+        ar(w.terrain.any);
+    } else w.terrain.clear();
+    history_names(ar, w);
     if (ar.loading) {
         for (const auto &g : w.elastic.moving)
             if (g.cell < 0 || g.cell >= w.food.size()) throw std::runtime_error("il file è rovinato");
@@ -350,13 +395,12 @@ void save_fields(Archive &ar, World &w) {
 // Intestazione: chi è, versione, e le misure da cui dipende la forma dei dati
 struct Header {
     char magic[16] = "BACTERIALS-CPP";
-    int version = SAVE_VERSION, genes = N_GENES, inputs = N_IN, hidden = N_HID, body = sizeof(Genome);
+    int version = SAVE_VERSION, genes = N_GENES, inputs = N_IN, hidden = N_HID, body = static_cast<int>(GENOME_CORE);
     int columns = static_cast<int>(history_columns().size());
     // un file di una versione più vecchia va bene, uno più nuovo no
     bool can_read(const Header &o) const {
         return !std::memcmp(magic, o.magic, sizeof magic) && o.version >= 1 && o.version <= version && genes == o.genes &&
-               inputs == o.inputs && hidden == o.hidden && body == o.body &&
-               columns == o.columns + (o.version < 3);     // (la colonna degli onnivori)
+               inputs == o.inputs && hidden == o.hidden && body == o.body;
     }
 };
 
@@ -461,7 +505,7 @@ std::vector<std::string> export_csv(const World &w) {
     auto is_real = [](const std::string &n) {
         for (const char *r : {"cibo", "neuroni_medi", "ossigeno", "luce", "diversita", "qi"})
             if (n == r) return true;
-        return n.rfind("gene_", 0) == 0;
+        return n.rfind("gene_", 0) == 0 || n.rfind("tratto_", 0) == 0;
     };
     bool regions = false;
     for (auto &r : w.history_full) regions |= r.has_regions;
@@ -479,15 +523,17 @@ std::vector<std::string> export_csv(const World &w) {
         h << '\n';
     }
     std::ofstream g(paths[1]);
-    g << "id;specie;tipo;generazione;eta;energia;acqua;raggio;x;y;stato;neuroni;connessioni;prede";
+    g << "id;specie;tipo;forma;generazione;eta;energia;acqua;raggio;x;y;stato;neuroni;connessioni;prede";
     for (const GeneInfo &i : GENES) g << ';' << i.name;
+    for (const TraitInfo &t : TRAITS) g << ';' << t.name;
     g << '\n';
     for (auto &p : w.bacteria) {
         const Bacterium &b = *p;
-        g << b.id << ";S" << b.species << ';' << b.kind_name() << ';' << b.generation << ';' << b.age << ';'
+        g << b.id << ";S" << b.species << ';' << b.kind_name() << ';' << b.shape_name() << ';' << b.generation << ';' << b.age << ';'
           << num(b.energy) << ';' << num(b.water) << ';' << num(b.radius) << ';' << I(b.x) << ';' << I(b.y) << ';'
           << state_name(b) << ';' << b.genome->brain.neurons() << ';' << b.genome->brain.size << ';' << b.kills;
         for (double v : b.genome->genes) g << ';' << num(v);
+        for (double v : b.genome->traits) g << ';' << num(v);
         g << '\n';
     }
     if (!h || !g) return {};
@@ -547,7 +593,7 @@ std::string save_champion(const Bacterium &b) {
     Archive ar;
     Genome g = *b.genome;
     ar(name);
-    ar(g);
+    ar.genome(g);
     const std::string path = join_path(champion_folder(), fmt("campione_%s_%d.bcc", time_stamp().c_str(), b.id));
     return write_file(path, ar) ? name : "";
 }

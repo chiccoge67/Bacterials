@@ -30,8 +30,23 @@ def cpp_params(prefix):
     return rows
 
 
+def cpp_table(*prefixes):
+    """Tabella dei parametri C++ che cominciano con uno dei prefissi."""
+    rows = [r for p in prefixes for r in cpp_params(p)]
+    return ("<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>"
+            + "".join(f"<tr><td><code>{n}</code></td><td class=num>{v}</td><td>{e(d)}</td></tr>" for n, v, d in rows)
+            + "</table>")
+
+
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Grafica da microscopio (solo C++, tasto Y): campo chiaro, contrasto di fase e fluorescenza dei geni "
+                   "(tasto 8 cambia il gene)."),
+    ("2026-12-22", "Corpi morbidi (solo C++): negli urti i batteri si ammaccano e tornano in forma; prima di dividersi si "
+                   "allungano e si strozzano in due."),
+    ("2026-12-22", "Forma del corpo ereditaria (solo C++): sfere, bastoncini corti e lunghi, spirali e numero di flagelli, "
+                   "ognuna con vantaggi e costi."),
+    ("2026-12-22", "Terreno vario (solo C++): fango, gel, rocce e cunicoli dove i piccoli si nascondono."),
     ("2026-12-22", "Forme dei cibi (solo C++): zuccheri a quadrifoglio, proteine ovali, grassi esagonali."),
     ("2026-12-22", "Onnivori (solo C++): una specie nuova che caccia prede e, quando non ne trova, mangia anche il cibo "
                    "vegetale, che le rende un decimo. Arriva da fuori in gruppo; arancione con il bordo verde."),
@@ -325,7 +340,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#terreno">Terreno vario</a><a href="#forme">Forma del corpo</a><a href="#morbidi">Corpi morbidi</a><a href="#microscopio">Microscopio</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -371,6 +386,8 @@ python main.py</div>
 <tr><td><kbd>J</kbd></td><td>Esporta statistiche e genomi in CSV</td></tr>
 <tr><td><kbd>I</kbd></td><td>Segue il batterio selezionato e mostra il suo diario</td></tr>
 <tr><td><kbd>U</kbd></td><td>Suoni accesi / spenti</td></tr>
+<tr><td><kbd>Y</kbd></td><td>Microscopio (solo C++): campo chiaro, contrasto di fase, fluorescenza, vista normale</td></tr>
+<tr><td><kbd>8</kbd></td><td>Fluorescenza: cambia il gene che si illumina (solo C++)</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
@@ -696,6 +713,44 @@ cannibali possono mangiarli.</li></ul>
 <table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
 {"".join(f"<tr><td><code>{n}</code></td><td class=num>{v}</td><td>{e(d)}</td></tr>" for n, v, d in cpp_params("OMNI_"))}</table>
 <img src="docs/onnivori.png" alt="Un gruppo di onnivori in un'oasi di zuccheri">
+
+<h2 id="terreno">Terreno vario (solo versione C++)</h2>
+<p>Intorno alle oasi il terreno non è più tutto uguale. Il batterio selezionato mostra nel pannello dove si trova.</p>
+<ul><li><b>Fango</b> (marrone, spesso intorno alle pozze): si nuota piano, ma è umido e si perde meno acqua.</li>
+<li><b>Gel</b> (azzurro trasparente): si nuota ancora più piano, ma fa da filtro: tossine e batteriocine arrivano indebolite
+e il Bdellovibrio rallenta.</li>
+<li><b>Rocce</b>: sono muri. Dentro ci sono <b>cunicoli</b> con un po' di muschio da mangiare: ci passa solo chi è piccolo.
+I carnivori sono più ingombranti e restano fuori quasi sempre, e da fuori non vedono chi c'è dentro; i protozoi non entrano mai.</li></ul>
+<p>Il terreno si genera con la partita: per cambiarlo si modifica <code>parametri.txt</code> e si ricomincia.</p>
+{cpp_table("TERRAIN", "MUD_", "GEL_", "ROCK_", "CAVE_")}
+<img src="docs/terreno.png" alt="A sinistra una roccia con i suoi cunicoli, a destra gel e rocce visti da lontano">
+
+<h2 id="forme">Forma del corpo ereditaria (solo versione C++)</h2>
+<p>La forma passa alle figlie e muta come gli altri geni. Ogni colonia fondatrice parte con la sua; poi decide la selezione.</p>
+<table><tr><th>Forma</th><th>Vantaggio</th><th>Costo</th></tr>
+<tr><td>Sfera</td><td>poca superficie: perde meno acqua e assorbe meno tossine</td><td>nuota più piano</td></tr>
+<tr><td>Bastoncino</td><td colspan=2>la forma di partenza, senza vantaggi né costi</td></tr>
+<tr><td>Bastoncino lungo</td><td>assorbe più cibo; i protozoi spesso non riescono a inghiottirlo</td><td>perde più acqua, assorbe più tossine, gira piano</td></tr>
+<tr><td>Spirale</td><td>si avvita: fango e gel quasi non la rallentano</td><td>mangia un po' meno</td></tr>
+<tr><td>Flagelli (0–6)</td><td>ognuno dà velocità</td><td>ognuno consuma energia a ogni tick</td></tr></table>
+{cpp_table("SHAPES", "SPHERE_", "ROD_", "SPIRAL_", "FLAGELLUM_")}
+
+<h2 id="morbidi">Corpi morbidi (solo versione C++)</h2>
+<p>La membrana è fatta di 16 punti legati da molle. Un urto la ammacca dove è arrivato il colpo, l'ammaccatura si allarga
+ai punti vicini e poi il corpo vibra e torna in forma. Chi nuota veloce si allunga un po'. Quando un batterio è pronto a dividersi si
+<b>strozza</b> al centro per qualche istante, muovendosi piano, e solo alla fine diventa due; se nel frattempo resta senza
+energia o acqua ci ripensa e la strozzatura si riapre.</p>
+{cpp_table("SOFT_", "DIVIDE_")}
+
+<h2 id="microscopio">Grafica da microscopio (solo versione C++)</h2>
+<p>Il tasto <kbd>Y</kbd> cambia l'oculare. Cambia solo il disegno, non le regole.</p>
+<ul><li><b>Campo chiaro</b>: sfondo illuminato, corpi trasparenti con membrana, DNA e ribosomi; i grumi di riserva si vedono come puntini chiari.</li>
+<li><b>Contrasto di fase</b>: fondo grigio e alone luminoso intorno alle cellule.</li>
+<li><b>Fluorescenza</b>: buio, e brilla quello che si è marcato. Il tasto <kbd>8</kbd> cambia il colorante: colonie, velocità, tossine, batteriocine, resistenza, fotosintesi, respirazione, nuoto, capsula, cacciatori di protozoi;
+più il gene è forte, più la cellula è luminosa.</li></ul>
+<p>Alcuni batteri sono fuori fuoco, come in un vetrino vero. Il disegno costa di più: circa 20–40 millesimi di secondo a fotogramma invece di 2–8.</p>
+{cpp_table("MICRO_")}
+<img src="docs/microscopio.png" alt="Lo stesso punto in vista normale, campo chiaro, contrasto di fase e fluorescenza">
 
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>

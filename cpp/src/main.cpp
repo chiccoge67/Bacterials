@@ -235,6 +235,13 @@ private:
             case SDLK_t:                                     // mappe dell'ambiente
                 view.overlay = static_cast<Overlay>((static_cast<int>(view.overlay) + 1) % static_cast<int>(Overlay::Count));
                 break;
+            case SDLK_y:                                     // microscopio
+                view.lens = static_cast<Lens>((static_cast<int>(view.lens) + 1) % static_cast<int>(Lens::Count));
+                break;
+            case SDLK_8:                                     // fluorescenza: un altro gene
+                view.lens = Lens::Fluorescence;
+                view.next_dye();
+                break;
             case SDLK_g: view.show_tree = !view.show_tree; break;
             case SDLK_h: view.show_graphs = !view.show_graphs; break;
             case SDLK_b:

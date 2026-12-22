@@ -51,6 +51,10 @@ I segui un batterio con il suo diario · U suoni ·
 - **Cibo**: esiste solo nelle oasi (60, raggruppate in 5 zone fertili), il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
 - **Cibo elastico** (solo C++, parametri `FOOD_PUSH`... in `cpp/parametri.txt`): chi passa sposta i granuli, l'urto si propaga a quelli vicini, poi rimbalzano e tornano quasi al loro posto se non vengono mangiati.
 - **Forme dei cibi** (solo C++, `FOOD_SHAPE`): zuccheri a quadrifoglio, proteine ovali, grassi esagonali.
+- **Terreno vario** (solo C++, `TERRAIN`): fango (rallenta, ma tiene l'umidità), gel (rallenta, ma filtra le tossine), rocce con cunicoli dove solo i piccoli si nascondono.
+- **Forma del corpo** (solo C++, `SHAPES`): sfere, bastoncini, bastoncini lunghi, spirali e flagelli si ereditano e mutano, ognuno con vantaggi e costi.
+- **Corpi morbidi** (solo C++, `SOFT_BODIES`): i corpi si ammaccano negli urti e si strozzano prima di dividersi.
+- **Microscopio** (solo C++, tasto Y): campo chiaro, contrasto di fase, fluorescenza dei geni (tasto 8).
 - **Tipi di cibo**: zuccheri (verde, ×1), proteine (arancio, ×1.6, servono proteasi) e grassi (giallo, ×2.4, servono lipasi). I batteri imparano quale cibo rende di più e lo cercano.
 - **Colonie**: 5 colonie con nome, colore e specialità competono con le batteriocine, vanno in guerra, si alleano contro la più forte e si incrociano: gli ibridi fondano colonie e specie nuove.
 - **Fiumi**: separano le colonie; chi non sa nuotare annega; il nuoto si evolve (gene) e si impara attraversando.

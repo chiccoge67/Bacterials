@@ -102,7 +102,7 @@ void Protozoa::step() {
                 if (!cell) continue;
                 for (const BacteriumPtr &ptr : *cell) {
                     Bacterium &b = *ptr;
-                    if (!b.alive) continue;
+                    if (!b.alive || b.ground == G_CAVE) continue;      // nei cunicoli non arrivano
                     const double dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy;
                     const bool hunter = is_hunter(b);
                     if (hunter && d2 < hunter2 && !b.dormant) {
@@ -192,11 +192,13 @@ void Protozoa::move(Protozoan &p, const Bacterium *prey, double r) {
     }
     double sp = C::PROTO_SPEED * p.speed_k * w.move_scale * (p.infected ? 0.5 : 1.0) *
                 (p.digest ? C::PROTO_SATED_SLOW : 1.0);                // sazio rallenta
+    const int ground = w.terrain.at(p.x, p.y);
+    if (ground == G_MUD || ground == G_GEL) sp *= ground == G_MUD ? C::MUD_SPEED : C::GEL_SPEED;
     p.vx = p.vx * 0.8 + std::cos(p.heading) * sp * 0.2;
     p.vy = p.vy * 0.8 + std::sin(p.heading) * sp * 0.2;
     p.x = clamp(p.x + p.vx, r, C::WORLD_W - r);
     p.y = clamp(p.y + p.vy, r, C::WORLD_H - r);
-    if (w.wall_at(p.x, p.y)) {
+    if (w.wall_at(p.x, p.y) || w.terrain.at(p.x, p.y) == G_CAVE) {
         p.x -= p.vx;
         p.y -= p.vy;
         p.heading += PI;
@@ -214,6 +216,7 @@ void Protozoa::bite(Protozoan &p, const BacteriumPtr &ptr, bool hunter) {
     if (b.biofilm && rnd() < C::PROTO_BIOFILM_SHIELD) return;          // il biofilm resiste
     if (b.spore && rnd() < 0.5) return;                                // la spora è dura
     if (rnd() < C::CAPSULE_GRAZE * b.gene(G_capsule)) return;          // la capsula fa scivolare il morso
+    if (b.long_rod() > 0 && rnd() < C::ROD_GRAZE * b.long_rod()) return;
     if (b.filament && rnd() < C::FILAMENT_GRAZE) return;               // troppo lungo da inghiottire
     if (b.neighbors >= C::MICROCOLONY && rnd() < C::MICROCOLONY_GRAZE) return;    // microcolonia compatta
     p.digest = I(C::PROTO_DIGEST);

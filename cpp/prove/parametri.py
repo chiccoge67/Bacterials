@@ -2,6 +2,7 @@
 config.py contro parametri.txt, geni compresi.     python parametri.py"""
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,6 +15,9 @@ ONLY_CPP = ("FOOD_PUSH", "FOOD_PUSH_SIDE", "FOOD_SPRING", "FOOD_WAVE", "FOOD_WAV
             "FOOD_SHIFT_MAX", "FOOD_SETTLE", "FOOD_SETTLE_MAX",
             "OMNI_FOUNDERS", "OMNI_FIRST", "OMNI_ARRIVE_DIST", "OMNI_RETURN", "OMNI_PLANT_ENERGY", "OMNI_GRAZE_BELOW", "OMNI_GRAZE_STOP",
             "OMNI_MEAT_TO_DIVIDE", "FOOD_SHAPE")
+# ...e tutte quelle scritte in parametri_nuovi.def
+with open(os.path.join(HERE, "..", "src", "parametri_nuovi.def"), encoding="utf-8") as f:
+    ONLY_CPP += tuple(re.findall(r"^[DIA]\((\w+)", f.read(), re.M))
 FIXED = {"BRAIN_MAX_HIDDEN", "EYE_RAYS", "MEM_CELLS"}     # nel C++ sono in config.h (danno la forma al cervello)
 
 

@@ -55,6 +55,21 @@ struct GeneInfo {
 extern GeneInfo GENES[N_GENES];
 int gene_index(const std::string &name);   // -1 se non esiste
 
+// --- TRATTI (caratteri ereditari nati solo nel C++) ---------------------------
+enum Trait {
+#define T(nome, lo, hi, medio, acceso, descr) T_##nome,
+#include "tratti.def"
+#undef T
+    N_TRAITS
+};
+struct TraitInfo {
+    const char *name;
+    double lo, hi, mean;
+    const double *on;                      // il parametro che accende la sua regola
+    const char *descr;
+};
+extern const TraitInfo TRAITS[N_TRAITS];
+
 // SPECIALITÀ delle colonie: nome -> gene che la definisce
 struct Specialty {
     const char *name;

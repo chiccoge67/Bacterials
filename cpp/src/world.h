@@ -5,6 +5,7 @@
 #include "elastic.h"
 #include "natura.h"
 #include "predators.h"
+#include "terrain.h"
 
 // OASI: una zona di cibo circolare. Il profilo (massimo al centro, 0 al bordo)
 // dice quanto nutriente può contenere ogni cella.
@@ -51,6 +52,9 @@ struct Stats {
     const char *stagione = "";
     std::array<double, 3> oasi_tipo{}, gusto{};
     std::array<double, N_GENES> genes{};           // media di ogni gene
+    std::array<double, N_TRAITS> traits{};         // e di ogni tratto
+    double sfere = 0, bastoncini = 0, bastoncini_lunghi = 0, spirali = 0;      // FORME (vegetariani e carnivori)
+    double nel_fango = 0, nel_gel = 0, nei_cunicoli = 0, in_divisione = 0;
 };
 
 // STORICO per i grafici e i CSV: una riga ogni HISTORY_EVERY tick. Le colonne
@@ -124,6 +128,7 @@ public:
     bool has_rivers = false, has_walls = false, regions = false;
     int walls_version = 0;
     bool food_dirty = true;                        // il cibo è cambiato fuori dalla ricrescita
+    Terrain terrain{*this};                        // TERRENO VARIO: fango, gel, rocce, cunicoli
     ElasticFood elastic{*this};                    // CIBO ELASTICO: granuli spostati da chi passa
     std::vector<Oasis> oases;
     int oases_dried = 0;
@@ -223,6 +228,7 @@ private:
     void births_and_deaths();
     void on_death(Bacterium &b);
     void age_corpses();
+    void found_shapes();
     void decompose(const Corpse &c);
     void events();
     void end_event();

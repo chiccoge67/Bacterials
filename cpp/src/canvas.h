@@ -45,6 +45,16 @@ public:
     // Riga dell'immagine, per chi scrive i pixel da solo (deve restare dentro clip())
     uint32_t *row(int y) { return &px[static_cast<size_t>(y) * w]; }
 
+    // Inchiostro: da qui in poi tutte le figure (non i testi) si disegnano con questa
+    // opacità (256 = piena). Se `light` è vero il colore si SOMMA, come una luce.
+    void ink(int opacity, bool light = false) {
+        alpha = opacity;
+        additive = light;
+    }
+    void soften(Rect r, int radius);                                 // sfocatura
+    // Luce che si allarga: aggiunge all'immagine una copia sfocata di sé stessa
+    void bloom(Rect r, int radius, double strength);
+
     void set_clip(Rect r);
     void clear_clip() { set_clip({0, 0, w, h}); }
     const Rect &clip() const { return area; }
@@ -72,6 +82,8 @@ private:
     int w, h;
     std::vector<uint32_t> px;
     Rect area;                         // si disegna solo qui dentro
+    int alpha = 256;                   // inchiostro (vedi ink)
+    bool additive = false;
     struct Glyphs {                    // una scritta già pronta: copertura 0..255
         int w = 0, h = 0;
         std::vector<uint8_t> a;
@@ -81,8 +93,9 @@ private:
     const Glyphs &render(const std::string &txt, FontKind f);
 
     void dot(uint32_t c, int x, int y) {
-        if (area.contains(x, y)) px[static_cast<size_t>(y) * w + x] = c;
+        if (area.contains(x, y)) put(px[static_cast<size_t>(y) * w + x], c);
     }
+    void put(uint32_t &p, uint32_t c) const;
     void span(uint32_t c, int x0, int x1, int y);
     void vspan(uint32_t c, int x, int y0, int y1);
     void segment(uint32_t c, int x0, int y0, int x1, int y1, int width);
@@ -94,6 +107,18 @@ inline uint32_t mix(uint32_t under, uint32_t over, int a) {
     rb += (((over & 0xFF00FF) - rb) * static_cast<uint32_t>(a)) >> 8;
     g += (((over & 0x00FF00) - g) * static_cast<uint32_t>(a)) >> 8;
     return 0xFF000000u | (rb & 0xFF00FF) | (g & 0x00FF00);
+}
+
+// Somma la luce c (attenuata da a, 0..256) a un pixel
+inline uint32_t add_light(uint32_t p, uint32_t c, int a) {
+    const auto ch = [&](int s) {
+        const uint32_t v = (p >> s & 255) + ((c >> s & 255) * static_cast<uint32_t>(a) >> 8);
+        return (v > 255 ? 255u : v) << s;
+    };
+    return 0xFF000000u | ch(16) | ch(8) | ch(0);
+}
+inline void Canvas::put(uint32_t &p, uint32_t c) const {
+    p = additive ? add_light(p, c, alpha) : alpha >= 256 ? c : mix(p, c, alpha);
 }
 
 // Testi in UTF-8: lunghezza, taglio e riempimento contando i caratteri

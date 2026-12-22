@@ -33,6 +33,12 @@ GeneInfo GENES[N_GENES] = {
 #undef G
 };
 
+const TraitInfo TRAITS[N_TRAITS] = {
+#define T(nome, lo, hi, medio, acceso, descr) {#nome, lo, hi, medio, &C::acceso, descr},
+#include "tratti.def"
+#undef T
+};
+
 int gene_index(const std::string &name) {
     for (int g = 0; g < N_GENES; g++)
         if (name == GENES[g].name) return g;

@@ -135,6 +135,8 @@ void World::reset() {
     make_rivers();
     has_walls = regions = walls_dirty = false;
     walls_version++;
+    terrain.generate();
+    found_shapes();
     ponds_base = ponds;
     event = Event::None;
     event_ticks = 0;
@@ -176,6 +178,19 @@ void World::reset() {
     has_iq_base = has_iq_mark = false;
     prey_scent = danger_scent = cannibal_scent = Field(sw, sh);
     natura.reset();
+}
+
+// FORMA: ogni colonia fondatrice nasce con la sua forma del corpo; poi evolve
+void World::found_shapes() {
+    if (C::SHAPES == 0) return;
+    static constexpr double START[5][3] = {{0.5, 0.1, 1}, {0.08, 0.05, 1}, {0.5, 0.9, 1}, {0.92, 0.1, 1}, {0.55, 0.1, 4}};
+    for (auto &b : bacteria) {
+        const double *s = START[b->colony % 5];
+        auto &t = b->genome->traits;
+        t[T_elong] = clamp(s[0] + gauss(0, 0.04), 0, 1);
+        t[T_curl] = clamp(s[1] + gauss(0, 0.04), 0, 1);
+        t[T_flagella] = clamp(s[2] + gauss(0, 0.3), 0, 6);
+    }
 }
 
 // --- CIBO -------------------------------------------------------------------------
@@ -519,6 +534,7 @@ void World::neighbors_and_push() {
         b.alarm_from = nullptr;
         b.pack = 0;
         b.bumped = false;
+        b.ground = static_cast<unsigned char>(terrain.at(b.x, b.y));
         b.crowd.clear();
         b.seen.clear();
         // EVOLUZIONE DEI SENSI: portata degli occhi e dell'udito dai geni
@@ -549,6 +565,7 @@ void World::neighbors_and_push() {
                     if (&b == &a) continue;
                     const double dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
                     if (!b.predator()) {
+                        if (b.ground == G_CAVE && a.ground != G_CAVE) continue;    // nascosta in un cunicolo
                         if (d2 >= b.vis2 || a.fooled_by(b)) continue;
                         if (d2 < a.target_d2) {    // preda più vicina
                             a.target = &b;
@@ -602,7 +619,7 @@ void World::neighbors_and_push() {
                 // raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
                 const double min_d = (a.radius + b.radius) * C::BODY_SCALE;
                 const double lunge = min_d * C::CATCH_REACH;       // BALZO del carnivoro sulla preda
-                if (d2 < lunge * lunge && a.can_eat(b)) {
+                if (d2 < lunge * lunge && a.can_eat(b) && (b.ground != G_CAVE || a.ground == G_CAVE)) {
                     if (b.biofilm && rnd() < biofilm_shield(b))
                         a.digest = floordiv(C::CARNIVORE_DIGEST, 4);       // la matrice del biofilm lo respinge
                     else {
@@ -676,6 +693,10 @@ void World::meet(Bacterium &a, Bacterium &b, double dx, double dy, double d2, do
     } else {
         d = std::sqrt(d2);
         push = (min_d - d) / d * C::PUSH_STRENGTH * 0.5;
+        if (C::SOFT_BODIES) {                      // CORPI MORBIDI: si ammaccano invece di spingere e basta
+            a.dent(std::atan2(dy, dx), (min_d - d) / min_d);
+            push *= 1.0 - C::SOFT_SQUEEZE;
+        }
     }
     a.x -= dx * push;
     a.y -= dy * push;
@@ -1121,6 +1142,7 @@ void World::paint_walls(double x, double y, double radius, bool on) {
             if ((i - ci) * (i - ci) + (j - cj) * (j - cj) > n * n) continue;
             walls(i, j) = on;
             if (on) food(i, j) = 0.0;
+            else terrain.wipe(i * gh + j);
         }
     if (on) food_dirty = true;
     has_walls = walls.any();
@@ -1134,7 +1156,7 @@ void World::toggle_regions() {
     for (int i = 0; i < gw; i++)
         for (int j = 0; j < gh; j++)
             if ((i >= i0 && i < i0 + w) || (j >= j0 && j < j0 + w)) {
-                walls(i, j) = regions;
+                walls(i, j) = regions || terrain.kind(i, j) == G_ROCK;
                 if (regions) food(i, j) = 0.0;
             }
     has_walls = walls.any();
@@ -1507,6 +1529,8 @@ void World::step() {
     think_and_act();
     neighbors_and_push();
     if (tick % I(C::EYES_EVERY) == 0) eyes();
+    if (C::SOFT_BODIES)
+        for (auto &b : bacteria) b->soften();      // CORPI MORBIDI
     carnivores_and_corpses();
     carnivore_radio();
     protozoa.step();                               // PREDATORI ESTERNI
@@ -1608,6 +1632,11 @@ void World::births_and_deaths() {
         }
         // (una parte dei posti resta ai carnivori)
         if (!b.can_divide() || population >= C::MAX_BACTERIA * (b.predator() ? 1.0 : C::VEG_POP_CAP)) {
+            b.pinch = std::max(0.0, b.pinch - 1);  // ci ripensa: la strozzatura si riapre
+            survivors.push_back(p);
+            continue;
+        }
+        if (C::SOFT_BODIES && ++b.pinch < C::DIVIDE_TICKS) {       // si sta strozzando in due
             survivors.push_back(p);
             continue;
         }
@@ -1615,6 +1644,8 @@ void World::births_and_deaths() {
         const bool hard = b.predator() && prey_at(b.x, b.y) < C::CANNIBAL_PREY_SCARCE;
         auto daughters = b.divide(starving, hard);
         b.daughters.assign(daughters.begin(), daughters.end());
+        if (C::SOFT_BODIES)                        // appena staccate, la membrana si richiude e vibra
+            for (auto &d : daughters) d->dent(d->heading + PI, 0.3);
         if (b.mate) colonies.hybrid(*daughters[0], *b.mate);       // INCROCIO: una figlia nasce ibrida
         if (b.neighbors >= C::DISPERSAL_CROWD && !b.crowd.empty()) {
             // DISPERSIONE: nate in mezzo alla folla, partono dalla parte opposta
@@ -1792,6 +1823,16 @@ Stats World::stats() const {
         s.energia_media += b.energy / one;
         s.gen_max = std::max(s.gen_max, double(b.generation));
         for (int g = 0; g < N_GENES; g++) s.genes[g] += b.genome->genes[g];
+        for (int t = 0; t < N_TRAITS; t++) s.traits[t] += b.genome->traits[t] / one;
+        const Bacterium::Shape shape = b.shape();
+        s.sfere += shape == Bacterium::Sphere;
+        s.spirali += shape == Bacterium::Spiral;
+        s.bastoncini += shape == Bacterium::Rod;
+        s.bastoncini_lunghi += shape == Bacterium::LongRod;
+        s.nel_fango += b.ground == G_MUD;
+        s.nel_gel += b.ground == G_GEL;
+        s.nei_cunicoli += b.ground == G_CAVE;
+        s.in_divisione += b.pinch > 0;
         if (!pred)
             for (int k = 0; k < 3; k++) s.gusto[k] += b.pref[k];
     }
@@ -1853,6 +1894,7 @@ static const struct {
     COL(persistenti),    COL(filamenti),   COL(sciamatori),        COL(fotosintetici), COL(aerobi),
     COL(con_crispr),     COL(ossigeno),    COL(luce),              COL(bdellovibrio), COL(lisogeni),
     COL(diversita),      COL(gram_pos),    COL(capsulati),         COL(fase_stazionaria), COL(onnivori),
+    COL(sfere),          COL(bastoncini),  COL(bastoncini_lunghi), COL(spirali),     COL(nei_cunicoli),
 #undef COL
 };
 
@@ -1863,6 +1905,7 @@ const std::vector<std::string> &history_columns() {
         v.push_back("qi");
         for (int g = 0; g < N_GENES; g++)
             if (g != G_hue) v.push_back(std::string("gene_") + GENES[g].name);
+        for (const TraitInfo &t : TRAITS) v.push_back(std::string("tratto_") + t.name);
         return v;
     }();
     return names;
@@ -1882,6 +1925,7 @@ void World::record_history() {
     row.values.push_back(static_cast<float>(iq < 0 ? 100.0 : iq));
     for (int g = 0; g < N_GENES; g++)
         if (g != G_hue) row.values.push_back(static_cast<float>(s.genes[g]));
+    for (double t : s.traits) row.values.push_back(static_cast<float>(t));
     if (regions) {
         row.has_regions = true;
         row.regions = region_counts();

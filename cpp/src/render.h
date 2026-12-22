@@ -14,6 +14,9 @@ enum class Overlay {            // MAPPE DELL'AMBIENTE (tasto T)
 enum class Brush { None, Oasis, Wall, Water, Toxin, Eraser, Reward, Punish };
 extern const char *const BRUSH_NAMES[8];
 
+// MICROSCOPIO (tasto Y): come si guarda il campo
+enum class Lens { Off, Bright, Phase, Fluorescence, Count };
+
 class Renderer {
 public:
     explicit Renderer(Canvas &canvas);
@@ -55,6 +58,10 @@ public:
          show_brain = false;
     bool follow = false;                                   // la telecamera segue il selezionato
     Overlay overlay = Overlay::None;
+    Lens lens = Lens::Off;
+    int dye = 0;                                           // FLUORESCENZA: gene marcato (vedi DYES)
+    const char *lens_name() const;
+    void next_dye();
     Brush brush = Brush::None;
     std::vector<ArenaResult> arena_result;                 // classifica dell'ultima arena
     // aggiornati da main.cpp a ogni fotogramma
@@ -79,11 +86,19 @@ private:
     void food_far(const World &w, const Cells &c);         // zoom lontano
     void draw_waters(const World &w);
     void draw_walls(const World &w);
+    void draw_terrain(const World &w);                     // fango, gel, rocce
+    // microscope.cpp
+    void microscope(const World &w, const Bacterium *selected);
+    void lens_cell(const World &w, const Bacterium &b, bool blurred);
+    void lens_background();
+    void lens_vignette();
     void draw_overlay(const World &w);
     void draw_protozoa(const World &w);
     void draw_corpses(const World &w);
     void draw_links(const World &w);
     void draw_bacterium(const World &w, const Bacterium &b);
+    static void outline(std::vector<Point> &pts, const Bacterium &b, Point p, double r, double wave);
+    void draw_flagella(const World &w, const Bacterium &b, Point p, double r, Color c);
     void draw_eyes(const World &w, const Bacterium &b, Point p, double r);
     void draw_crossed_eyes(double heading, Point p, double r);
     void draw_selection(const Bacterium &b);

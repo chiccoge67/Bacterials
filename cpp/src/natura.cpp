@@ -336,8 +336,9 @@ void Natura::step() {
                 continue;                    // il Bdellovibrio è dentro
             }
         } else p.heading = std::atan2(best->y - p.y, best->x - p.x);
-        p.x += std::cos(p.heading) * C::BDELLO_SPEED * w.move_scale;
-        p.y += std::sin(p.heading) * C::BDELLO_SPEED * w.move_scale;
+        const double sp = C::BDELLO_SPEED * w.move_scale * (w.terrain.at(p.x, p.y) == G_GEL ? C::GEL_SPEED : 1.0);
+        p.x += std::cos(p.heading) * sp;
+        p.y += std::sin(p.heading) * sp;
         if (!(0 < p.x && p.x < C::WORLD_W && 0 < p.y && p.y < C::WORLD_H)) {
             p.heading += PI;
             p.x = clamp(p.x, 1, C::WORLD_W - 1);

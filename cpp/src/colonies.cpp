@@ -260,6 +260,8 @@ void Colonies::hybrid(Bacterium &d, const Bacterium::Mate &mate) {
     const double h1 = genes[G_hue], h2 = mg[G_hue];
     for (int g = 0; g < N_GENES; g++)
         if (rnd() >= 0.5) genes[g] = mg.genes[g];
+    for (int t = 0; t < N_TRAITS; t++)
+        if (*TRAITS[t].on && rnd() >= 0.5) d.genome->traits[t] = mg.traits[t];
     genes[G_hue] = std::fabs(h1 - h2) < 0.5 ? (h1 + h2) / 2 : pymod((h1 + h2) / 2 + 0.5, 1.0);
     d.genome->brain.blend(mg.brain);
     d.hybrid = true;

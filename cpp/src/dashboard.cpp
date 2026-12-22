@@ -2,8 +2,9 @@
 
 #include <SDL_keycode.h>
 
-static const char *const TABS[] = {"Panoramica", "Colonie", "Ecologia", "Evoluzione", "Biologia", "Parametri"};
-static constexpr int N_TABS = 6;
+static const char *const TABS[] = {"Panoramica", "Colonie", "Ecologia", "Evoluzione", "Biologia", "Corpi e mondo",
+                                   "Parametri", "Parametri nuovi"};
+static constexpr int N_TABS = 8, FIRST_PARAMS = 6;      // le ultime due schede hanno i cursori
 static constexpr Color CARD{24, 28, 42}, EDGE{60, 70, 100}, TXT{215, 220, 235}, FAINT{130, 140, 165},
     ACCENT{255, 210, 120}, TRACK{40, 46, 66}, BUTTON{60, 70, 110};
 static constexpr int N_SERIES = 8;
@@ -15,6 +16,7 @@ static const struct {
     const char *name;
     double lo, hi;
     const char *descr;
+    int page = 0;                          // 0 = scheda Parametri, 1 = Parametri nuovi
 } LIVE_PARAMS[] = {
     {"FOOD_REGROW_TOTAL", 0.0, 120.0, "cibo che ricresce per tick"},
     {"FOOD_TO_ENERGY", 5.0, 120.0, "energia per unità di cibo"},
@@ -48,11 +50,27 @@ static const struct {
     {"HUNTER_DAMAGE", 0.0, 10.0, "forza dei cacciatori di protozoi"},
     {"LEARN_RATE", 0.0, 0.2, "velocità di apprendimento"},
     {"ENV_STRESS_COST", 0.0, 2.0, "costo di temperatura e pH sbagliati"},
+    {"MUD_SPEED", 0.1, 1.0, "fango: velocità", 1},
+    {"GEL_SPEED", 0.1, 1.0, "gel: velocità", 1},
+    {"GEL_SHIELD", 0.0, 1.0, "gel: tossine che passano", 1},
+    {"CAVE_MAX_RADIUS", 4.0, 20.0, "cunicoli: raggio massimo", 1},
+    {"SPHERE_SPEED", 0.0, 0.6, "sfere: lentezza", 1},
+    {"SPHERE_SAVE", 0.0, 0.8, "sfere: acqua risparmiata", 1},
+    {"ROD_EAT", 0.0, 0.8, "bastoncini lunghi: più cibo", 1},
+    {"ROD_LOSS", 0.0, 1.0, "bastoncini lunghi: più sete", 1},
+    {"SPIRAL_EAT", 0.0, 0.5, "spirali: cibo in meno", 1},
+    {"FLAGELLUM_SPEED", 0.0, 0.2, "velocità per ogni flagello", 1},
+    {"FLAGELLUM_COST", 0.0, 0.1, "costo di ogni flagello", 1},
+    {"SOFT_DENT", 0.0, 1.5, "corpi morbidi: ammaccature", 1},
+    {"SOFT_SPRING", 0.01, 0.2, "corpi morbidi: elasticità", 1},
+    {"DIVIDE_TICKS", 0, 200, "tick per dividersi in due", 1},
+    {"MICRO_BLUR", 0.0, 3.0, "microscopio: sfocatura", 1},
+    {"MICRO_DEPTH", 0.0, 1.0, "microscopio: batteri fuori fuoco", 1},
 };
 
 Dashboard::Dashboard(Renderer &renderer) : scr(renderer.scr) {
     for (auto &p : LIVE_PARAMS)
-        if (const Param *param = find_param(p.name)) live.push_back({param, p.lo, p.hi, *param->value, p.descr, {}});
+        if (const Param *param = find_param(p.name)) live.push_back({param, p.lo, p.hi, *param->value, p.descr, {}, p.page});
 }
 
 // --- comandi ---------------------------------------------------------------------------
@@ -70,13 +88,15 @@ void Dashboard::mouse_down(int x, int y, const World &w) {
             tab = static_cast<int>(i);
             return;
         }
-    if (tab != N_TABS - 1) return;                    // i cursori ci sono solo nell'ultima scheda
+    if (tab < FIRST_PARAMS) return;
     if (reset_button.contains(x, y)) {
-        for (Live &l : live) *l.param->value = l.initial;
+        for (Live &l : live)
+            if (l.page == tab - FIRST_PARAMS) *l.param->value = l.initial;
         changes.push_back({w.tick, "tutti=valori iniziali", ""});
         return;
     }
     for (size_t i = 0; i < live.size(); i++) {
+        if (live[i].page != tab - FIRST_PARAMS) continue;
         const Rect s = live[i].slider;
         if (Rect{s.x, s.y - 5, s.w, s.h + 10}.contains(x, y)) {
             drag = static_cast<int>(i);
@@ -141,7 +161,7 @@ void Dashboard::chart(Rect b, const World &w, const std::vector<Line> &lines) {
     put(fmt("max %.*f", digits, top), b.right() - 70, b.bottom() - 14, FAINT, FontKind::Small);
 }
 
-void Dashboard::bars(Rect b, const std::vector<std::pair<std::string, double>> &items) {
+void Dashboard::bars(Rect b, const std::vector<std::pair<std::string, double>> &items, int hue) {
     if (items.empty()) return;
     double top = 1e-9;
     for (auto &it : items) top = std::max(top, it.second);
@@ -150,7 +170,7 @@ void Dashboard::bars(Rect b, const std::vector<std::pair<std::string, double>> &
     for (size_t i = 0; i < items.size(); i++, y += bh) {
         put(items[i].first, b.x, y, TXT, FontKind::Small);
         const int len = I((b.w - 220) * items[i].second / top);
-        scr.fill(SERIES[i % N_SERIES], {b.x + 150, y + 2, std::max(1, len), bh - 4});
+        scr.fill(SERIES[(hue + i) % N_SERIES], {b.x + 150, y + 2, std::max(1, len), bh - 4});
         put(fmt("%.*f", top > 5 ? 0 : 2, items[i].second), b.x + 156 + len, y, FAINT, FontKind::Small);
     }
 }
@@ -160,7 +180,7 @@ void Dashboard::draw(const World &w) {
     scr.clear_clip();
     scr.fill(BG, {0, 0, W, H});
     put("BACTERIALS · DASHBOARD", 16, 10, ACCENT, FontKind::Big);
-    put(fmt("tick %d   (TAB chiude · ←/→ o 1-6 cambiano scheda · la simulazione continua)", w.tick), 330, 14, FAINT);
+    put(fmt("tick %d   (TAB chiude · ←/→ o 1-8 cambiano scheda · la simulazione continua)", w.tick), 330, 14, FAINT);
     tabs.clear();
     int x = 16;
     for (int i = 0; i < N_TABS; i++) {
@@ -172,7 +192,8 @@ void Dashboard::draw(const World &w) {
     }
     using Page = void (Dashboard::*)(const World &, const Stats &, Rect);
     static constexpr Page PAGES[N_TABS] = {&Dashboard::overview,  &Dashboard::colonies, &Dashboard::ecology,
-                                           &Dashboard::evolution, &Dashboard::biology,  &Dashboard::params};
+                                           &Dashboard::evolution, &Dashboard::biology,  &Dashboard::bodies,
+                                           &Dashboard::params,    &Dashboard::params};
     (this->*PAGES[tab])(w, w.stats(), {16, 76, W - 32, H - 92});
 }
 
@@ -297,15 +318,18 @@ void Dashboard::ecology(const World &w, const Stats &s, Rect a) {
 
 void Dashboard::evolution(const World &w, const Stats &s, Rect a) {
     const Rect box = card(a, "Geni: valore medio (barra = posizione nell'intervallo del gene)");
-    const int colw = (box.w - 20) / 2, per = N_GENES / 2, lh = std::min(30, (box.h - 10) / per);   // tutti meno il colore
+    static constexpr int ROWS = N_GENES - 1 + N_TRAITS;                    // tutti meno il colore, più i tratti
+    const int colw = (box.w - 20) / 2, per = (ROWS + 1) / 2, lh = std::min(30, (box.h - 10) / per);
     const size_t n = std::min<size_t>(200, w.history_full.size()), from = w.history_full.size() - n;
     std::vector<Point> pts;
-    for (int g = 0, i = 0; g < N_GENES; g++) {
+    for (int g = 0, i = 0; g < N_GENES + N_TRAITS; g++) {
         if (g == G_hue) continue;
-        const GeneInfo &info = GENES[g];
+        const bool trait = g >= N_GENES;
+        const int k = g - N_GENES;
+        const GeneInfo info = trait ? GeneInfo{TRAITS[k].name, TRAITS[k].lo, TRAITS[k].hi, TRAITS[k].mean, ""} : GENES[g];
         const int x = box.x + i / per * (colw + 20), y = box.y + i % per * lh;
         const Color color = SERIES[i++ % N_SERIES];
-        const double v = s.popolazione > 0 ? s.genes[g] : info.mean, range = info.hi - info.lo;
+        const double v = s.popolazione > 0 ? (trait ? s.traits[k] : s.genes[g]) : info.mean, range = info.hi - info.lo;
         put(info.name, x, y, TXT, FontKind::Small);
         scr.fill(TRACK, {x + 120, y + 3, 200, 9});
         scr.fill(color, {x + 120, y + 3, I(200 * (v - info.lo) / range), 9});
@@ -313,7 +337,7 @@ void Dashboard::evolution(const World &w, const Stats &s, Rect a) {
         scr.line(WHITE, mx, y + 1, mx, y + 13);
         put(fmt("%.2f", v), x + 326, y, FAINT, FontKind::Small);
         if (n < 2) continue;
-        const int col = history_column(std::string("gene_") + info.name);
+        const int col = history_column(std::string(trait ? "tratto_" : "gene_") + info.name);
         pts.clear();
         for (size_t j = 0; j < n; j++)
             pts.push_back({x + 370 + static_cast<double>(j) * (colw - 380) / (n - 1),
@@ -391,11 +415,31 @@ void Dashboard::biology(const World &w, const Stats &s, Rect a) {
           {{"aerobi", "aerobi", SERIES[0]}, {"fotosintetici", "foto", SERIES[2]}, {"persistenti", "pers", SERIES[4]}});
 }
 
+// Le regole nate nella versione C++: forma dei corpi e mondo che li circonda
+void Dashboard::bodies(const World &w, const Stats &s, Rect a) {
+    const int half = (a.w - 10) / 2, x2 = a.x + half + 10, h = (a.h - 10) / 2;
+    const Rect shapes = card({a.x, a.y, half, h}, "Forma del corpo (vegetariani e carnivori)");
+    bars({shapes.x, shapes.y, shapes.w, 100},
+         {{"sfere", s.sfere}, {"bastoncini", s.bastoncini}, {"bastoncini lunghi", s.bastoncini_lunghi}, {"spirali", s.spirali}}, 2);
+    put(fmt("flagelli medi %.1f   si stanno dividendo %.0f", s.traits[T_flagella], s.in_divisione), shapes.x,
+        shapes.y + 104, TXT);
+    chart({shapes.x, shapes.y + 126, shapes.w, shapes.h - 128}, w,
+          {{"sfere", "sfere", SERIES[2]}, {"bastoncini", "bastonc.", SERIES[3]},
+           {"bastoncini_lunghi", "lunghi", SERIES[4]}, {"spirali", "spirali", SERIES[5]}});
+    const Rect ground = card({x2, a.y, half, h}, "Terreno");
+    bars({ground.x, ground.y, ground.w, 75},
+         {{"nel fango", s.nel_fango}, {"nel gel", s.nel_gel}, {"nei cunicoli", s.nei_cunicoli}}, 2);
+    chart({ground.x, ground.y + 82, ground.w, ground.h - 84}, w, {{"nei_cunicoli", "nei cunicoli", SERIES[4]}});
+}
+
 void Dashboard::params(const World &, const Stats &, Rect a) {
     const Rect box = card(a, "Parametri in tempo reale: trascina i cursori (valgono subito)");
-    const int colw = (box.w - 30) / 2, per = (static_cast<int>(live.size()) + 1) / 2, lh = std::min(40, (box.h - 60) / per);
-    for (int i = 0; i < static_cast<int>(live.size()); i++) {
-        Live &l = live[i];
+        std::vector<Live *> shown;
+    for (Live &l : live)
+        if (l.page == tab - FIRST_PARAMS) shown.push_back(&l);
+    const int colw = (box.w - 30) / 2, per = (static_cast<int>(shown.size()) + 1) / 2, lh = std::min(40, (box.h - 60) / per);
+    for (int i = 0; i < static_cast<int>(shown.size()); i++) {
+        Live &l = *shown[i];
         const int x = box.x + i / per * (colw + 30), y = box.y + i % per * lh;
         const double v = *l.param->value;
         const bool changed = v != l.initial;

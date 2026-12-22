@@ -68,10 +68,11 @@ batteri · A/D/W/Z sposta la vista (Z = giù, tastiera italiana; MAIUSC veloce) 
 rotellina o E/Q zoom (Q non esce) · click sulla minimappa per centrare · click
 sinistro cibo/selezione · click destro nuovo batterio · C centra · F cibo ·
 S sensi · T mappe dell'ambiente · G albero delle specie · R reset · ESC esce.
-TAB dashboard (6 schede, parametri live) · F12 foto della finestra.
+TAB dashboard (8 schede in C++, parametri live) · F12 foto della finestra.
 Strumenti: F1/? elenco comandi · K salva · L carica · H grafici · B cervello ·
 V evento · 1-5 pennelli (oasi, muro, acqua, tossine, gomma), 0 nessuno ·
 X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
+Y microscopio · 8 colorante (solo C++) ·
 6/7 allevamento (premia/punisci col click) · O salva campione · P arena.
 
 ## Regole della simulazione decise con Chicco (in ordine)
@@ -263,6 +264,19 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
 35. Forme dei cibi (solo C++, chiesto da Chicco): zuccheri a quadrifoglio, proteine
     ovali, grassi esagonali (`FOOD_SHAPE`, `in_grain` in render.cpp). Solo disegno.
 
+36. Dieci idee nuove (solo C++, chieste tutte da Chicco il 22/12, dalla più semplice alla
+    più difficile, consegnate a tappe). Parametri in `parametri_nuovi.def`: il primo di
+    ogni sezione spegne la regola. I caratteri ereditari nuovi sono "tratti"
+    (`tratti.def`, `Genome::traits`), separati dai geni per non toccare il confronto con Python.
+37. Terreno vario (`terrain.*`, `TERRAIN`): fango, gel, rocce (= muri) e cunicoli
+    (`Bacterium::ground`, ricalcolato a ogni tick). Nei cunicoli entra solo chi è piccolo.
+38. Forma del corpo (`SHAPES`, tratti elong, curl, flagella): `sphere()`, `long_rod()`,
+    `spiral()`, `flagella()`; ogni colonia parte con la sua (`World::found_shapes`).
+39. Corpi morbidi (`SOFT_BODIES`): membrana di 16 punti (`soft`), strozzatura prima della
+    divisione (`pinch`, `DIVIDE_TICKS`). A 8000 tick (vegetariani, carnivori, onnivori):
+    seme 2 973, 295, 5; seme 5 902, 226, 15; seme 7 979, 296, 0. Vince una forma diversa in ogni partita.
+40. Microscopio (`microscope.cpp`, tasto Y, tasto 8 cambia colorante). Solo disegno.
+
 ## Versione C++ (`cpp/`)
 
 - Un file C++ per ogni file Python, con gli stessi nomi (tabella in
@@ -277,7 +291,7 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
   numero: il C++ estrae i numeri a caso nello stesso ordine del Python;
   una regola spenta non deve estrarre numeri a caso, se no il confronto salta),
   `prove/confronto_foto.py`, `build/prova_salvataggio`, `build/prova_cibo`,
-  `build/prova_onnivori`. Il
+  `build/prova_onnivori`, `build/prova_corpi`. Il
   confronto con Python spegne le regole nate solo in C++ (`NEW_RULES` in
   `confronto.py`, `ONLY_CPP` in `parametri.py`): aggiungere lì ogni regola nuova.
 - I puntatori ai batteri morti valgono solo per pochi tick (`World::graveyard`):

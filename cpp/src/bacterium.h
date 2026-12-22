@@ -219,7 +219,28 @@ struct Bacterium : Body {
     explicit Bacterium(Empty) : Body(false) {}       // vuoto: lo riempie il caricamento
     static int next_id;
 
+    // CORPI MORBIDI: membrana divisa in SOFT_N punti (0 = davanti); quanto ognuno è
+    // rientrato (-) o sporge (+), in frazione del raggio, e quanto in fretta si muove
+    static constexpr int SOFT_N = 16;
+    float soft[SOFT_N] = {}, soft_v[SOFT_N] = {};
+    bool wobbling = false;                 // la membrana si sta muovendo
+    double pinch = 0;                      // tick di strozzatura: sta per dividersi
+    unsigned char ground = 0;              // TERRENO sotto di lui (un Ground), ricalcolato a ogni tick
+
     double gene(Gene g) const { return genome->genes[g]; }
+    double trait(Trait t) const { return genome->traits[t]; }
+    // FORMA: quanto è sfera, bastoncino lungo o spirale (0..1)
+    double sphere() const { return C::SHAPES ? std::max(0.0, 1.0 - 2.0 * trait(T_elong)) : 0.0; }
+    double long_rod() const { return C::SHAPES ? std::max(0.0, 2.0 * trait(T_elong) - 1.0) : 0.0; }
+    double spiral() const { return C::SHAPES ? clamp(2.5 * (trait(T_curl) - 0.4), 0.0, 1.0) : 0.0; }
+    int flagella() const { return C::SHAPES ? static_cast<int>(std::lround(trait(T_flagella))) : 1; }
+    double exposed() const { return 1.0 + C::ROD_LOSS * long_rod() - C::SPHERE_SAVE * sphere(); }    // superficie
+    enum Shape { Rod, LongRod, Sphere, Spiral, N_SHAPES };
+    Shape shape() const;
+    const char *shape_name() const;
+    double pinched() const { return C::DIVIDE_TICKS > 0 ? std::min(1.0, pinch / C::DIVIDE_TICKS) : 0.0; }
+    void dent(double angle, double depth);           // ammaccatura (angolo nel campo)
+    void soften();                                   // la membrana torna in forma
     bool available() const override { return alive; }
     bool is_predator() const override { return genome->predator; }
     bool predator() const { return genome->predator; }

@@ -26,8 +26,10 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 
 ## Cosa cambia rispetto a Python
 
-- Solo qui: **cibo elastico** (`FOOD_PUSH` e seguenti), **onnivori** (`OMNI_...`) e
-  **forme dei cibi** (`FOOD_SHAPE`).
+- Solo qui: **cibo elastico** (`FOOD_PUSH` e seguenti), **onnivori** (`OMNI_...`), **forme dei
+  cibi** (`FOOD_SHAPE`) e tutte le regole di `src/parametri_nuovi.def`: terreno vario,
+  forma del corpo, corpi morbidi, microscopio (tasti Y e 8). Il primo parametro di ogni
+  gruppo spegne la regola (0).
 - I salvataggi e i campioni della versione Python (`.pkl`) non si possono
   caricare: questa usa file suoi (`.bct` e `.bcc`), in `cpp/salvataggi/`.
 - Lo stesso seme dà una partita diversa da quella in Python (generatore di
@@ -37,7 +39,7 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 
 | C++ | Python | |
 |---|---|---|
-| `parametri.txt`, `src/parametri.def`, `src/geni.def`, `src/config.*` | `config.py` | regole, geni, valori iniziali |
+| `parametri.txt`, `src/parametri.def`, `src/parametri_nuovi.def`, `src/geni.def`, `src/tratti.def`, `src/config.*` | `config.py` | regole, geni, valori iniziali |
 | `src/genome.*` | `genome.py` | geni e cervello |
 | `src/bacterium.*` | `bacterium.py` | il singolo batterio |
 | `src/environment.*` | `environment.py` | campi chimici, albero delle specie |
@@ -46,8 +48,10 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 | `src/colonies.*`, `src/predators.*` | `colonies.py`, `predators.py` | colonie, protozoi |
 | `src/world.*` | `world.py` | il mondo e il ciclo di ogni tick |
 | `src/elastic.*` | | cibo elastico: granuli spostati da chi passa |
+| `src/terrain.*` | | fango, gel, rocce e cunicoli |
 | `src/tools.*` | `tools.py` | salvataggi, CSV, modalità veloce, arena |
 | `src/canvas.*`, `src/render.*` | `render.py` | figure e disegno |
+| `src/microscope.cpp` | | campo chiaro, contrasto di fase, fluorescenza |
 | `src/dashboard.*`, `src/sounds.*`, `src/main.cpp` | `dashboard.py`, `sounds.py`, `main.py` | dashboard, suoni, finestra |
 | `src/rng.h`, `src/util.h` | | numeri a caso e piccoli attrezzi |
 
@@ -61,6 +65,7 @@ python3 prove/confronto_foto.py 7 180 /tmp/foto --misto    # stesse schermate
 build/prova_salvataggio 5 100                # salvare, caricare, arena
 build/prova_cibo /tmp/film                    # cibo elastico, con i fotogrammi
 build/prova_onnivori                          # onnivori
+build/prova_corpi                             # terreno, forme, corpi morbidi
 ```
 
 `confronto.py` mette in Python il generatore di numeri a caso del C++: così le due

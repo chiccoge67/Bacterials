@@ -64,6 +64,14 @@ const char *Bacterium::kind_name() const {
     return cannibal() ? "cannibale" : scavenger() ? "saprofago" : "predatore";
 }
 
+Bacterium::Shape Bacterium::shape() const {
+    return spiral() > 0.25 ? Spiral : sphere() > 0.4 ? Sphere : long_rod() > 0.4 ? LongRod : Rod;
+}
+const char *Bacterium::shape_name() const {
+    static const char *names[N_SHAPES] = {"bastoncino", "bastoncino lungo", "sfera", "spirale"};
+    return names[shape()];
+}
+
 double Bacterium::metabolism() const {
     double k = predator() ? C::CARNIVORE_METABOLISM : 1.0;
     double rest = resting ? C::REST_METABOLISM : 1.0;
@@ -76,7 +84,7 @@ double Bacterium::metabolism() const {
                   C::PHAGE_RES_COST * gene(G_phage_res) + (biofilm ? C::BIOFILM_COST : 0.0) +
                   C::CAMO_COST * gene(G_camo) + C::BRAIN_CONN_COST * genome->brain.size   // un cervello grande costa
                   + C::VOICE_COST * std::fabs(voice)                                      // parlare costa
-                  + sense_cost() + (role == Role::Defender ? C::DEFENDER_COST : 0.0) + env_stress;
+                  + sense_cost() + C::FLAGELLUM_COST * (flagella() - 1) + (role == Role::Defender ? C::DEFENDER_COST : 0.0) + env_stress;
     return k * cost * (playing ? C::PLAY_COST : 1.0) * bio_metab *
            (energy < C::MAINTENANCE_LOW * max_energy() ? C::MAINTENANCE_METAB : 1.0);
 }
@@ -540,7 +548,7 @@ void Bacterium::step(World &w, const double (&decision)[N_OUT]) {
     double noise = 0.05 * (1.0 + C::BROWNIAN_SMALL * std::max(0.0, (8.0 - radius) / 8.0));
     if (food_trend < -0.05 && !predator()) noise *= C::TUMBLE_NOISE;
     noise *= 1.0 - C::MAGNETO_STRAIGHT * gene(G_magneto);
-    heading += turn * C::MAX_TURN + gauss(0, noise);
+    heading += turn * C::MAX_TURN * (1.0 - C::ROD_TURN * long_rod()) + gauss(0, noise);
     if (has_bias)       // TASSIE: piccola virata verso l'ossigeno o la temperatura giusta
         heading += clamp(wrap_angle(std::atan2(bias_y, bias_x) - heading), -C::TAXIS_TURN, C::TAXIS_TURN);
     // FATICA: lo scatto prolungato stanca
@@ -552,14 +560,17 @@ void Bacterium::step(World &w, const double (&decision)[N_OUT]) {
     if (biofilm) speed *= C::BIOFILM_SPEED;      // attaccato al biofilm si muove poco
     speed *= 1.0 + C::FEAR_BOOST * fear;         // PAURA: adrenalina
     speed *= bio_speed;                          // freddo, sciame, matrice del biofilm
+    speed *= (1.0 - C::SPHERE_SPEED * sphere()) * (1.0 + C::FLAGELLUM_SPEED * (flagella() - 1));    // FORMA
+    speed *= w.terrain.speed(*this, ground);     // fango e gel
+    if (pinch) speed *= C::DIVIDE_SPEED;         // si sta dividendo
     const double k = 1.0 - C::FRICTION;
     vx = vx * C::FRICTION + std::cos(heading) * speed * k;
     vy = vy * C::FRICTION + std::sin(heading) * speed * k;
     x += vx;
     y += vy;
     bounce_walls();
-    if (w.wall_at(x, y)) {
-        // MURO: torna indietro e rimbalza
+    if (w.wall_at(x, y) || (ground != G_CAVE && !w.terrain.fits(*this, x, y))) {
+        // MURO (o cunicolo troppo stretto): torna indietro e rimbalza
         x -= vx;
         y -= vy;
         vx = vy = 0.0;
@@ -574,6 +585,7 @@ void Bacterium::step(World &w, const double (&decision)[N_OUT]) {
     if (is_sentinel()) factor *= C::SENTINEL_EAT;     // la vedetta mangia meno: fa la guardia
     if (role == Role::Forager) factor *= C::FORAGER_EAT;      // chi raccoglie mangia di più
     else if (role == Role::Breeder) factor *= C::BREEDER_EAT;
+    factor *= 1.0 + C::ROD_EAT * long_rod() - C::SPIRAL_EAT * spiral();      // FORMA: superficie che assorbe
     if (yield_t) factor = 0.0;                        // ha ceduto il posto: non mangia
     double food = 0.0, eaten = 0.0, gain = 0.0;
     if (factor != 0) {
@@ -647,7 +659,8 @@ void Bacterium::step(World &w, const double (&decision)[N_OUT]) {
     energy -= drowning;
 
     // 6) BERE: l'acqua cala sempre; dentro una pozza si beve
-    water -= C::WATER_LOSS * w.water_mult * dry_k * (biofilm ? C::BIOFILM_WATER : 1.0);
+    water -= C::WATER_LOSS * w.water_mult * dry_k * (biofilm ? C::BIOFILM_WATER : 1.0) * exposed() *
+             (ground == G_MUD ? C::MUD_WATER : 1.0);
     bool was = drinking;
     drinking = w.in_pond(x, y) || river_in;
     if (drinking && !was && water < 0.6) log(w.tick, "arriva a una pozza e beve");
@@ -862,6 +875,45 @@ void Bacterium::feed(double amount) {
     meat += amount;
     energy = std::min(energy + amount, max_energy());
     satiety = std::min(1.0, satiety + C::SATIETY_GAIN * amount / max_energy());
+}
+
+// --- CORPI MORBIDI ---------------------------------------------------------------
+
+// Un urto: la membrana rientra dove è stata toccata
+void Bacterium::dent(double angle, double depth) {
+    const double at = pymod(angle - heading, TAU) / TAU * SOFT_N;
+    const float v = static_cast<float>(-C::SOFT_DENT * std::min(depth, 0.3));
+    for (int k = -2; k <= 2; k++) {
+        const int n = (static_cast<int>(at + 0.5) + k + SOFT_N) % SOFT_N;
+        const double d = at - (std::floor(at + 0.5) + k);
+        soft_v[n] += v * static_cast<float>(std::exp(-d * d * 0.6));
+    }
+    wobbling = true;
+}
+
+void Bacterium::soften() {
+    // nuotando veloce il corpo si allunga
+    const double stretch = std::min(1.0, std::hypot(vx, vy) / 2.0) * C::SOFT_STRETCH;
+    if (!wobbling && stretch < 0.02) return;
+    static const std::array<float, SOFT_N> AXIS = [] {
+        std::array<float, SOFT_N> a{};
+        for (int k = 0; k < SOFT_N; k++) a[k] = static_cast<float>(std::cos(2 * TAU * k / SOFT_N));
+        return a;
+    }();
+    const float spring = static_cast<float>(clamp(C::SOFT_SPRING, 0.001, 0.4)), s = static_cast<float>(stretch);
+    const float wave = static_cast<float>(clamp(C::SOFT_WAVE, 0, 0.3));
+    const float slip = static_cast<float>(1 - clamp(C::SOFT_DAMPING, 0.01, 1));
+    float mean = 0, top = 0;
+    for (int k = 0; k < SOFT_N; k++) {
+        const float side = soft[(k + 1) % SOFT_N] + soft[(k + SOFT_N - 1) % SOFT_N] - 2 * soft[k];
+        soft_v[k] = (soft_v[k] - spring * (soft[k] - s * AXIS[k]) + wave * side) * slip;
+    }
+    for (int k = 0; k < SOFT_N; k++) mean += (soft[k] += soft_v[k]) / SOFT_N;
+    for (int k = 0; k < SOFT_N; k++) {
+        soft[k] = clamp(soft[k] - mean, -0.45, 0.45);          // il volume non cambia: rientra qui, sporge là
+        top = std::max({top, std::fabs(soft[k]), 4 * std::fabs(soft_v[k])});
+    }
+    wobbling = top > 0.004f;
 }
 
 // --- MOLTIPLICARSI -----------------------------------------------------------------

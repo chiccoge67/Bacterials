@@ -100,8 +100,11 @@ struct Genome {
     bool predator = false;
     bool cannibal = false;             // solo un carnivoro può essere cannibale
     bool omnivore = false;             // carnivoro che senza prede mangia anche vegetale
+    std::array<double, N_TRAITS> traits;   // (ultimo campo: i salvataggi vecchi non ce l'hanno)
+    Genome();
 
     double operator[](Gene g) const { return genes[g]; }
+    double operator[](Trait t) const { return traits[t]; }
     static Genome founder();
     // Copia con mutazioni casuali (usata alla divisione). starving = la madre
     // si divide in una zona senza cibo; hard_times = carnivori senza prede.

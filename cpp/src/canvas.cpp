@@ -133,11 +133,14 @@ void Canvas::span(uint32_t c, int x0, int x1, int y) {
     if (x1 < x0) std::swap(x0, x1);
     x0 = std::max(x0, area.x);
     x1 = std::min(x1, area.right() - 1);
-    if (x0 <= x1) std::fill_n(row(y) + x0, x1 - x0 + 1, c);
+    if (x0 > x1) return;
+    if (alpha >= 256 && !additive) std::fill_n(row(y) + x0, x1 - x0 + 1, c);
+    else
+        for (uint32_t *p = row(y) + x0, *end = row(y) + x1; p <= end; p++) put(*p, c);
 }
 void Canvas::vspan(uint32_t c, int x, int y0, int y1) {
     if (x < area.x || x >= area.right()) return;
-    for (int y = std::max(y0, area.y); y <= std::min(y1, area.bottom() - 1); y++) row(y)[x] = c;
+    for (int y = std::max(y0, area.y); y <= std::min(y1, area.bottom() - 1); y++) put(row(y)[x], c);
 }
 
 void Canvas::fill(Color c, Rect r) {
@@ -342,6 +345,103 @@ void Canvas::arc(Color c, Rect box, double from, double to) {
         line(c, last, next);
         last = next;
     }
+}
+
+// --- ottica ------------------------------------------------------------------------------
+
+namespace {
+// Copia rimpicciolita di 4 volte di un pezzo della tela, tre numeri per pixel
+struct Small {
+    int w = 0, h = 0;
+    std::vector<float> a;
+};
+
+// Media mobile larga 2r+1 su n valori distanti `step` l'uno dall'altro
+void slide(float *v, int n, int step, int r, std::vector<float> &line) {
+    line.resize(static_cast<size_t>(n));
+    for (int k = 0; k < n; k++) line[k] = v[k * step];
+    float sum = line[0] * static_cast<float>(r + 1);
+    for (int k = 1; k <= r; k++) sum += line[std::min(k, n - 1)];
+    const float inv = 1.0f / static_cast<float>(2 * r + 1);
+    for (int k = 0; k < n; k++) {
+        v[k * step] = sum * inv;
+        sum += line[std::min(k + r + 1, n - 1)] - line[std::max(k - r, 0)];
+    }
+}
+
+void blur_small(Small &s, int r) {
+    std::vector<float> line;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int y = 0; y < s.h; y++)
+            for (int c = 0; c < 3; c++) slide(&s.a[(static_cast<size_t>(y) * s.w) * 3 + c], s.w, 3, r, line);
+        for (int x = 0; x < s.w; x++)
+            for (int c = 0; c < 3; c++) slide(&s.a[static_cast<size_t>(x) * 3 + c], s.h, s.w * 3, r, line);
+    }
+}
+}  // namespace
+
+// Rimpicciolisce il rettangolo di F volte, lo sfoca e chiama f(pixel, r, g, b)
+// con il valore sfocato (interpolato) di ogni pixel
+template <int F, class Fn> static void blurred(Canvas &c, Rect r, int radius, Fn &&f) {
+    Small s;
+    s.w = (r.w + F - 1) / F;
+    s.h = (r.h + F - 1) / F;
+    if (s.w < 2 || s.h < 2) return;
+    s.a.assign(static_cast<size_t>(s.w) * s.h * 3, 0);
+    for (int y = 0; y < s.h; y++)
+        for (int x = 0; x < s.w; x++) {
+            int n = 0, sum[3] = {0, 0, 0};
+            for (int j = y * F; j < std::min(r.h, y * F + F); j++) {
+                const uint32_t *p = c.row(r.y + j) + r.x;
+                for (int i = x * F; i < std::min(r.w, x * F + F); i++, n++) {
+                    sum[0] += p[i] >> 16 & 255;
+                    sum[1] += p[i] >> 8 & 255;
+                    sum[2] += p[i] & 255;
+                }
+            }
+            for (int k = 0; k < 3; k++) s.a[(static_cast<size_t>(y) * s.w + x) * 3 + k] = static_cast<float>(sum[k]) / n;
+        }
+    blur_small(s, std::max(1, radius / F));
+    std::vector<int> left(r.w);
+    std::vector<float> part(r.w);
+    for (int x = 0; x < r.w; x++) {
+        const double u = clamp((x + 0.5) / F - 0.5, 0, s.w - 1.001);
+        left[x] = static_cast<int>(u);
+        part[x] = static_cast<float>(u - left[x]);
+    }
+    std::vector<float> line(static_cast<size_t>(s.w) * 3);
+    for (int y = 0; y < r.h; y++) {
+        const double v = clamp((y + 0.5) / F - 0.5, 0, s.h - 1.001);
+        const int j = static_cast<int>(v);
+        const float fy = static_cast<float>(v - j);
+        const float *a = &s.a[static_cast<size_t>(j) * s.w * 3], *b = a + static_cast<size_t>(s.w) * 3;
+        for (size_t k = 0; k < line.size(); k++) line[k] = a[k] + (b[k] - a[k]) * fy;
+        uint32_t *out = c.row(r.y + y) + r.x;
+        for (int x = 0; x < r.w; x++) {
+            const float *p = &line[static_cast<size_t>(left[x]) * 3], t = part[x];
+            f(out[x], p[0] + (p[3] - p[0]) * t, p[1] + (p[4] - p[1]) * t, p[2] + (p[5] - p[2]) * t);
+        }
+    }
+}
+
+void Canvas::soften(Rect r, int radius) {
+    if (radius < 1) return;
+    auto set = [](uint32_t &p, float a, float b, float c) {
+        p = pack({static_cast<int>(a), static_cast<int>(b), static_cast<int>(c)});
+    };
+    if (radius < 6) blurred<2>(*this, r, radius, set);
+    else blurred<4>(*this, r, radius, set);
+}
+
+void Canvas::bloom(Rect r, int radius, double strength) {
+    const float k = static_cast<float>(strength);
+    if (radius < 1 || k <= 0) return;
+    blurred<4>(*this, r, radius, [k](uint32_t &p, float a, float b, float c) {
+        auto light = [&](int shift, float v) {
+            return std::min(255, static_cast<int>(static_cast<float>(p >> shift & 255) + v * k));
+        };
+        p = pack({light(16, a), light(8, b), light(0, c)});
+    });
 }
 
 // --- foto (PNG) --------------------------------------------------------------------------
