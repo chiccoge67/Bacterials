@@ -7,6 +7,9 @@ energia, acqua, raggi e cibo, nascite, morti, cadaveri, protozoi.
 
     python confronto.py SEME TICK [--misto] [NOME=VALORE ...]
 
+Le regole nate solo nel C++ (NEW_RULES) vengono spente: così si controlla che
+tutto il resto sia rimasto com'era.
+
 Con --misto si parte da batteri con geni, energia ed età a caso (anche
 carnivori e cannibali) e si usano tutti gli strumenti e gli eventi: così in
 pochi tick si prova quasi tutto il codice.
@@ -28,6 +31,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
+NEW_RULES = {"FOOD_PUSH": 0}      # cibo elastico
 MASK = (1 << 64) - 1
 GAMMA = 0x9E3779B97F4A7C15
 state = draws = 0
@@ -207,7 +211,7 @@ def main():
             params.append(a.split("="))
     exe = os.environ.get("TRACCIA", os.path.join(HERE, "..", "build", "prova_traccia"))
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
-        f.writelines(f"{n} = {v}\n" for n, v in params)
+        f.writelines(f"{n} = {v}\n" for n, v in [*NEW_RULES.items(), *params])
     out = subprocess.run([exe, str(seed), str(ticks), f.name, "--dettagli", str(detail)]
                          + ["--misto"] * mixed,
                          capture_output=True, text=True, check=True).stdout.splitlines()

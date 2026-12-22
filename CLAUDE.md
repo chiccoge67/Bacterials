@@ -27,8 +27,9 @@ al manuale a ogni modifica delle regole.
 3. Aggiornare anche `README.md` (sezione "Regole attuali").
 4. Tutti i parametri delle regole stanno in `config.py`, con un commento in
    italiano. Niente numeri magici nel resto del codice.
-5. **Due versioni, stesse regole**: ogni modifica a una regola va fatta sia in
-   Python sia in `cpp/` (vedi "Versione C++"), poi si lanciano le prove.
+5. **Si lavora solo sulla versione C++** (`cpp/`, deciso da Chicco il 22/12). La
+   versione Python non si tocca più. Le regole nuove vanno in
+   `cpp/src/parametri.def`; poi si lanciano le prove (vedi "Versione C++").
 6. Prima di consegnare: prova di equilibrio a lungo termine (almeno 6.000–8.000
    tick, senza grafica) e uno screenshot per controllare il disegno.
 
@@ -58,7 +59,7 @@ al manuale a ogni modifica delle regole.
 - `natura.py` — secondo blocco di migliorie (`MIGLIORIE_NATURA`, aggiunte in
   coda a `biology.MIGLIORIE`): Bdellovibrio, profagi, T6SS, azoto, umidità,
   sale, sorgente calda, corpi fruttiferi, vento, record e diversità
-- `genera_manuale.py` → `manuale.html`
+- `genera_manuale.py` → `manuale.html` (le regole solo C++ le legge da `cpp/parametri.txt`)
 
 ## Comandi
 
@@ -237,6 +238,17 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     stesse regole e stesso disegno, circa 20 volte più veloce. La versione
     Python resta e continua a funzionare.
 
+33. Cibo elastico (solo C++, `cpp/src/elastic.*`, chiesto da Chicco): ogni granulo
+    (uno per cella) ha una molla verso il suo posto e urta gli 8 vicini (solo
+    quando si avvicinano). Chi si muove, batteri e protozoi, lo spinge
+    soprattutto di lato (`FOOD_PUSH`, `FOOD_PUSH_SIDE`); poi rimbalza e torna
+    quasi al suo posto (`FOOD_SETTLE`, al massimo `FOOD_SETTLE_MAX` px). Si
+    mangia il granulo davvero più vicino (`ElasticFood::cell_under`, usata da
+    `food_at`, `taste_at`, `eat`). Si calcolano solo i granuli in moto
+    (`moving`), circa 26.000 con la popolazione piena: +3 ms a tick.
+    `FOOD_PUSH = 0` spegne tutto. Popolazioni a 8000 tick (vegetariani e
+    carnivori): seme 2 1065 e 210, seme 5 1126 e 149, seme 7 1125 e 150.
+
 ## Versione C++ (`cpp/`)
 
 - Un file C++ per ogni file Python, con gli stessi nomi (tabella in
@@ -248,13 +260,16 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
   (altrimenti i valori vecchi del file vincono su quelli nuovi).
 - Compilare: `./compila.sh` (`-DPROVE=ON` anche per le prove).
 - Prove: `prove/parametri.py`, `prove/confronto.py` (stessa partita numero per
-  numero: il C++ estrae i numeri a caso nello stesso ordine del Python, quindi
-  una regola nuova deve chiamare il caso nello stesso ordine nelle due versioni),
-  `prove/confronto_foto.py`, `build/prova_salvataggio`.
+  numero: il C++ estrae i numeri a caso nello stesso ordine del Python;
+  una regola spenta non deve estrarre numeri a caso, se no il confronto salta),
+  `prove/confronto_foto.py`, `build/prova_salvataggio`, `build/prova_cibo`. Il
+  confronto con Python spegne le regole nate solo in C++ (`NEW_RULES` in
+  `confronto.py`, `ONLY_CPP` in `parametri.py`): aggiungere lì ogni regola nuova.
 - I puntatori ai batteri morti valgono solo per pochi tick (`World::graveyard`):
   chi deve ricordare un batterio a lungo usa un `BacteriumPtr`.
 - Salvataggi `.bct` e campioni `.bcc`: se si aggiunge un campo a World,
-  Bacterium o Genome va aggiunto anche in `tools.cpp`.
+  Bacterium o Genome va aggiunto anche in `tools.cpp`: in fondo a `save_fields`,
+  con `SAVE_VERSION` + 1 e `if (ar.version >= N)`, così i file vecchi si caricano.
 - Misure (22/12, ~1275 batteri, stesso computer): Python 150-175 ms a tick,
   C++ circa 8 ms (127 tick al secondo); disegno 3-5 ms. A 8000 tick, vegetariani
   e carnivori: seme 2 1086 e 189, seme 5 1131 e 144, seme 7 1093 e 182.

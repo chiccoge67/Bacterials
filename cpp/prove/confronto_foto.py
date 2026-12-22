@@ -89,7 +89,7 @@ def main():
     os.makedirs(ours, exist_ok=True)
     exe = os.environ.get("FOTO", os.path.join(confronto.HERE, "..", "build", "prova_foto"))
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
-        f.writelines(f"{n} = {v}\n" for n, v in params)
+        f.writelines(f"{n} = {v}\n" for n, v in [*confronto.NEW_RULES.items(), *params])
     subprocess.run([exe, str(seed), str(ticks), theirs, f.name] + ["--misto"] * mixed, check=True)
     os.unlink(f.name)
     draw_python(seed, ticks, params, mixed, ours)

@@ -74,7 +74,7 @@ private:
         int i0, j0, i1, j1;
         std::vector<int> x, y;                             // bordi delle celle sullo schermo
     };
-    Cells visible_cells(double cell, int gw, int gh) const;
+    Cells visible_cells(double cell, int gw, int gh, int margin = 0) const;
     void food_grains(const World &w, const Cells &c);      // zoom vicino
     void food_far(const World &w, const Cells &c);         // zoom lontano
     void draw_waters(const World &w);

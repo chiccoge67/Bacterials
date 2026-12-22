@@ -41,11 +41,15 @@ static std::vector<std::string> files_by_date(const std::string &folder, const s
 
 // --- 1) SALVATAGGIO E CARICAMENTO --------------------------------------------------
 
+// Versione dei file: aumenta quando si aggiungono campi in fondo (vedi save_fields)
+static constexpr int SAVE_VERSION = 2;
+
 // ARCHIVIO: la stessa funzione serve per scrivere e per leggere. ar(x) scrive x nel
 // buffer quando si salva e lo legge dal buffer quando si carica.
 class Archive {
 public:
     bool loading = false;
+    int version = SAVE_VERSION;                            // versione del file che si legge
     std::vector<char> buf;
     size_t pos = 0;
     std::vector<std::shared_ptr<Body>> bodies;             // batteri e cadaveri, con il loro numero
@@ -320,15 +324,26 @@ void save_fields(Archive &ar, World &w) {
        w.walls_built, w.farms_sown, w.trades, w.river_crossings, w.teachings, w.false_alarms, w.imitations,
        w.predators_born, w.kin_shared, w.iq, w.iq_food, w.iq_parts, w.iq_base, w.has_iq_base, w.has_iq_mark, w.iq_mark);
     ar(w.history, w.history_full);
+    // cibo elastico (dalla versione 2: nei salvataggi più vecchi il cibo è tutto al suo posto)
+    if (ar.version >= 2) {
+        ar(w.elastic.shift);
+        ar(w.elastic.moving);
+    }
+    if (ar.loading) {
+        for (const auto &g : w.elastic.moving)
+            if (g.cell < 0 || g.cell >= w.food.size()) throw std::runtime_error("il file è rovinato");
+        w.elastic.rebuild();
+    }
 }
 
 // Intestazione: chi è, versione, e le misure da cui dipende la forma dei dati
 struct Header {
     char magic[16] = "BACTERIALS-CPP";
-    int version = 1, genes = N_GENES, inputs = N_IN, hidden = N_HID, body = sizeof(Genome);
+    int version = SAVE_VERSION, genes = N_GENES, inputs = N_IN, hidden = N_HID, body = sizeof(Genome);
     int columns = static_cast<int>(history_columns().size());
-    bool operator==(const Header &o) const {
-        return !std::memcmp(magic, o.magic, sizeof magic) && version == o.version && genes == o.genes &&
+    // un file di una versione più vecchia va bene, uno più nuovo no
+    bool can_read(const Header &o) const {
+        return !std::memcmp(magic, o.magic, sizeof magic) && o.version >= 1 && o.version <= version && genes == o.genes &&
                inputs == o.inputs && hidden == o.hidden && body == o.body && columns == o.columns;
     }
 };
@@ -356,8 +371,9 @@ static bool read_file(const std::string &path, Archive &ar, std::string &error) 
         error = "non riesco ad aprire il file";
         return false;
     }
-    Header h, good;
-    bool ok = gzread(f, &h, sizeof h) == static_cast<int>(sizeof h) && h == good;
+    Header h;
+    const Header ours;
+    bool ok = gzread(f, &h, sizeof h) == static_cast<int>(sizeof h) && ours.can_read(h);
     if (!ok) error = "non è un salvataggio di questa versione";
     std::vector<char> chunk(1 << 20);
     int n = 0;
@@ -369,6 +385,7 @@ static bool read_file(const std::string &path, Archive &ar, std::string &error) 
     }
     gzclose(f);
     ar.loading = true;
+    ar.version = h.version;
     return ok;
 }
 

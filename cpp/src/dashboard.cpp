@@ -18,6 +18,10 @@ static const struct {
 } LIVE_PARAMS[] = {
     {"FOOD_REGROW_TOTAL", 0.0, 120.0, "cibo che ricresce per tick"},
     {"FOOD_TO_ENERGY", 5.0, 120.0, "energia per unità di cibo"},
+    {"FOOD_PUSH", 0.0, 1.0, "spinta sul cibo di chi passa"},
+    {"FOOD_SPRING", 0.005, 0.1, "rimbalzo: molla del cibo"},
+    {"FOOD_WAVE", 0.0, 0.3, "onda verso il cibo vicino"},
+    {"FOOD_DAMPING", 0.01, 0.3, "attrito del cibo che rimbalza"},
     {"BASE_METABOLISM", 0.005, 0.08, "metabolismo di base"},
     {"MOVE_COST", 0.0, 0.2, "costo del movimento"},
     {"WATER_LOSS", 0.0, 0.004, "sete: acqua persa per tick"},

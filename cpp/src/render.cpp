@@ -159,12 +159,12 @@ void Renderer::draw_minimap(const World &w) {
 
 // --- terreno --------------------------------------------------------------------------
 
-Renderer::Cells Renderer::visible_cells(double cell, int gw, int gh) const {
+Renderer::Cells Renderer::visible_cells(double cell, int gw, int gh, int margin) const {
     Cells c;
-    c.i0 = std::max(0, floordiv(cam_x, cell));
-    c.j0 = std::max(0, floordiv(cam_y, cell));
-    c.i1 = std::min(gw, floordiv(cam_x + view_w(), cell) + 1);
-    c.j1 = std::min(gh, floordiv(cam_y + view_h(), cell) + 1);
+    c.i0 = std::max(0, floordiv(cam_x, cell) - margin);
+    c.j0 = std::max(0, floordiv(cam_y, cell) - margin);
+    c.i1 = std::min(gw, floordiv(cam_x + view_w(), cell) + 1 + margin);
+    c.j1 = std::min(gh, floordiv(cam_y + view_h(), cell) + 1 + margin);
     for (int i = c.i0; i <= c.i1; i++) c.x.push_back(static_cast<int>(std::lround((i * cell - cam_x) * zoom)));
     for (int j = c.j0; j <= c.j1; j++) c.y.push_back(static_cast<int>(std::lround((j * cell - cam_y) * zoom)));
     return c;
@@ -180,7 +180,7 @@ void Renderer::draw_food(const World &w) {
     const Cells c = visible_cells(C::FOOD_CELL, w.gw, w.gh);
     if (c.i1 <= c.i0 || c.j1 <= c.j0) return;
     scr.set_clip(view);
-    if (std::lround(C::FOOD_CELL * zoom) >= 4) food_grains(w, c);
+    if (std::lround(C::FOOD_CELL * zoom) >= 4) food_grains(w, visible_cells(C::FOOD_CELL, w.gw, w.gh, 1));
     else food_far(w, c);
     scr.clear_clip();
 }
@@ -198,6 +198,11 @@ void Renderer::food_grains(const World &w, const Cells &c) {
                     last[k * m + y] = x;
                 }
     }
+    struct Grain {
+        Color color;
+        int x, y, rows, level;
+    };
+    std::vector<Grain> grains;
     for (int i = c.i0; i < c.i1; i++)
         for (int j = c.j0; j < c.j1; j++) {
             const Rect cell{c.x[i - c.i0], c.y[j - c.j0], c.x[i - c.i0 + 1] - c.x[i - c.i0],
@@ -215,12 +220,17 @@ void Renderer::food_grains(const World &w, const Cells &c) {
                 grain[k] = halo[k] + (full[k] - halo[k]) * (0.35 + 0.65 * f);
             }
             if (f > 0) scr.fill({I(halo[0]), I(halo[1]), I(halo[2])}, cell);
-            const Color dot{I(grain[0]), I(grain[1]), I(grain[2])};
-            const int level = static_cast<int>(f * (FOOD_LEVELS - 1) + 0.5) * m;
-            for (int y = 0; y < std::min(m, cell.h); y++)
-                if (last[level + y] >= 0)
-                    scr.fill(dot, {cell.x + first[level + y], cell.y + y, last[level + y] - first[level + y] + 1, 1});
+            // CIBO ELASTICO: il granulo può essere fuori posto, anche sopra le celle vicine
+            const ElasticFood::Shift s = w.elastic.shift(i, j);
+            const int dx = static_cast<int>(std::lround(s.x * zoom)), dy = static_cast<int>(std::lround(s.y * zoom));
+            grains.push_back({{I(grain[0]), I(grain[1]), I(grain[2])}, cell.x + dx, cell.y + dy,
+                              dx || dy ? m : std::min(m, cell.h), static_cast<int>(f * (FOOD_LEVELS - 1) + 0.5) * m});
         }
+    // i granuli dopo tutti gli aloni, se no l'alone della cella dopo li coprirebbe
+    for (const Grain &g : grains)
+        for (int y = 0; y < g.rows; y++)
+            if (last[g.level + y] >= 0)
+                scr.fill(g.color, {g.x + first[g.level + y], g.y + y, last[g.level + y] - first[g.level + y] + 1, 1});
 }
 
 void Renderer::food_far(const World &w, const Cells &c) {

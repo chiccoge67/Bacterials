@@ -1,8 +1,8 @@
 # BACTERIALS in C++
 
-La stessa simulazione della versione Python, riscritta in C++ con SDL2: stesse
-regole, stesso disegno, stessi comandi, ma circa 20 volte più veloce. La
-versione Python nella cartella sopra resta com'è e continua a funzionare.
+La simulazione riscritta in C++ con SDL2, molto più veloce di quella in Python.
+**Dal 22/12/2026 si lavora solo qui**: la versione Python nella cartella sopra
+continua a funzionare, ma non ha le regole nuove (la prima è il cibo elastico).
 
 ## Compilare e avviare (Mac)
 
@@ -26,6 +26,7 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 
 ## Cosa cambia rispetto a Python
 
+- **Cibo elastico** (`FOOD_PUSH` e seguenti): solo qui.
 - I salvataggi e i campioni della versione Python (`.pkl`) non si possono
   caricare: questa usa file suoi (`.bct` e `.bcc`), in `cpp/salvataggi/`.
 - Lo stesso seme dà una partita diversa da quella in Python (generatore di
@@ -43,12 +44,13 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 | `src/natura.*` | `natura.py` | secondo blocco di biologia |
 | `src/colonies.*`, `src/predators.*` | `colonies.py`, `predators.py` | colonie, protozoi |
 | `src/world.*` | `world.py` | il mondo e il ciclo di ogni tick |
+| `src/elastic.*` | | cibo elastico: granuli spostati da chi passa |
 | `src/tools.*` | `tools.py` | salvataggi, CSV, modalità veloce, arena |
 | `src/canvas.*`, `src/render.*` | `render.py` | figure e disegno |
 | `src/dashboard.*`, `src/sounds.*`, `src/main.cpp` | `dashboard.py`, `sounds.py`, `main.py` | dashboard, suoni, finestra |
 | `src/rng.h`, `src/util.h` | | numeri a caso e piccoli attrezzi |
 
-## Prove: le due versioni sono uguali?
+## Prove
 
 ```bash
 ./compila.sh -DPROVE=ON
@@ -56,8 +58,10 @@ python3 prove/parametri.py                    # stessi valori delle regole
 python3 prove/confronto.py 21 200 --misto     # stessa partita, numero per numero
 python3 prove/confronto_foto.py 7 180 /tmp/foto --misto    # stesse schermate
 build/prova_salvataggio 5 100                # salvare, caricare, arena
+build/prova_cibo /tmp/film                    # cibo elastico, con i fotogrammi
 ```
 
 `confronto.py` mette in Python il generatore di numeri a caso del C++: così le due
-versioni devono giocare la stessa identica partita. **Quando si cambia una regola
-va cambiata in tutte e due le versioni, e queste prove dicono se combaciano.**
+versioni devono giocare la stessa identica partita, con le regole nate solo in C++
+spente (`NEW_RULES`). Serve a controllare di non aver rotto il resto: una regola
+nuova va aggiunta a `NEW_RULES` (come si spegne) e a `ONLY_CPP` in `parametri.py`.

@@ -30,6 +30,7 @@ void World::reset() {
     tick = 0;
     food = Field(gw, gh);
     food_kind = Grid<signed char>(gw, gh);
+    elastic.reset();
     oases.clear();
     oases_dried = 0;
     // ZONE di oasi: la prima al centro, dove nasce la colonia
@@ -180,13 +181,13 @@ void World::reset() {
 
 // Cibo "percepito" da b: quantità × quanto b gradisce quel tipo
 double World::taste_at(const Bacterium &b, double x, double y) const {
-    const int i = cell_i(x), j = cell_j(y);
-    const double f = food(i, j);
-    return f != 0 ? f * b.pref[food_kind(i, j)] : 0.0;
+    const int c = elastic.cell_under(x, y);
+    const double f = food.a[c];
+    return f != 0 ? f * b.pref[food_kind.a[c]] : 0.0;
 }
 
 double World::eat(double x, double y, double amount) {
-    double &f = food(cell_i(x), cell_j(y));
+    double &f = food.a[elastic.cell_under(x, y)];
     double taken = std::min(amount, f * food_area());
     f -= taken / food_area();
     return taken;
@@ -1456,6 +1457,7 @@ void World::step() {
     carnivore_radio();
     protozoa.step();                               // PREDATORI ESTERNI
     natura.step();                                 // BDELLOVIBRIO
+    elastic.step();                                // CIBO ELASTICO
     vegetarian_alarm();
     graveyard.emplace_back();
     if (graveyard.size() > 4) graveyard.pop_front();

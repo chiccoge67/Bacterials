@@ -2,6 +2,7 @@
 #pragma once
 #include "biology.h"
 #include "colonies.h"
+#include "elastic.h"
 #include "natura.h"
 #include "predators.h"
 
@@ -75,8 +76,8 @@ public:
     // --- letture usate dai batteri
     int cell_i(double x) const { return clampi(floordiv(x, C::FOOD_CELL), 0, gw - 1); }
     int cell_j(double y) const { return clampi(floordiv(y, C::FOOD_CELL), 0, gh - 1); }
-    double food_at(double x, double y) const { return food(cell_i(x), cell_j(y)); }
-    int kind_at(double x, double y) const { return food_kind(cell_i(x), cell_j(y)); }
+    double food_at(double x, double y) const { return food.a[elastic.cell_under(x, y)]; }
+    int kind_at(double x, double y) const { return food_kind.a[elastic.cell_under(x, y)]; }
     double taste_at(const Bacterium &b, double x, double y) const;
     double prey_at(double x, double y) const { return scent(prey_scent, x, y); }
     double danger_at(double x, double y) const { return scent(danger_scent, x, y); }
@@ -123,6 +124,7 @@ public:
     bool has_rivers = false, has_walls = false, regions = false;
     int walls_version = 0;
     bool food_dirty = true;                        // il cibo è cambiato fuori dalla ricrescita
+    ElasticFood elastic{*this};                    // CIBO ELASTICO: granuli spostati da chi passa
     std::vector<Oasis> oases;
     int oases_dried = 0;
     std::vector<Point> clusters, homes;

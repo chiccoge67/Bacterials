@@ -20,8 +20,21 @@ import genome
 
 ROOT = Path(__file__).parent
 
+def cpp_params(prefix):
+    """Le regole nate solo nella versione C++ (nome, valore, spiegazione), lette da cpp/parametri.txt."""
+    rows = []
+    for line in (ROOT / "cpp" / "parametri.txt").read_text(encoding="utf-8").splitlines():
+        found = re.match(r"(\w+)\s*=\s*([^#]*)#\s*(.*)", line)
+        if found and found[1].startswith(prefix) and not hasattr(C, found[1]):
+            rows.append((found[1], found[2].strip(), found[3]))
+    return rows
+
+
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Cibo elastico (solo nella versione C++): chi passa sposta i granuli di cibo, l'urto si propaga a quelli "
+                   "intorno, poi i granuli rimbalzano e tornano quasi al loro posto, se nessuno li ha mangiati. Da oggi "
+                   "si lavora solo sulla versione C++: quella Python resta ferma a prima di questa regola."),
     ("2026-12-22", "Versione C++ con SDL2 nella cartella cpp/: stesse regole, stesso disegno e stessi comandi, circa 20 "
                    "volte più veloce. Le regole si cambiano in cpp/parametri.txt senza ricompilare. Le regole non sono "
                    "cambiate e la versione Python resta."),
@@ -359,9 +372,10 @@ python main.py</div>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
 
 <h2 id="cpp">Versione C++ (più veloce)</h2>
-<p>Nella cartella <code>cpp/</code> c'è la stessa simulazione riscritta in C++ con SDL2: stesse regole, stesso disegno e
-stessi comandi di questo manuale. Con la popolazione piena un tick costa circa 8 millesimi di secondo invece di
-150–175: è circa <b>20 volte più veloce</b>.</p>
+<p>Nella cartella <code>cpp/</code> c'è la stessa simulazione riscritta in C++ con SDL2: stesso disegno e stessi
+comandi di questo manuale. <b>È la versione su cui si lavora</b>: le regole nuove, come il
+<a href="#elastico" style="color:var(--blue)">cibo elastico</a>, ci sono solo qui. Con la popolazione piena un tick costa circa 8 millesimi di secondo invece di
+150–175 (più circa 3 per il cibo elastico): è più di <b>10 volte più veloce</b>.</p>
 <div class=formula>cd cpp
 ./compila.sh
 ./bacterials</div>
@@ -398,6 +412,17 @@ mantenere la simulazione fluida c'è un tetto di sicurezza di {C.MAX_BACTERIA} b
 <p>Il campo è diviso in celle di {C.FOOD_CELL}×{C.FOOD_CELL} pixel, ognuna con una densità di nutriente da 0 a
 {fmt(C.FOOD_MAX)} (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo verde</b>: più è grande e
 luminoso, più nutriente contiene.</p>
+<h3 id="elastico">Cibo elastico (solo versione C++)</h3>
+<p>I granuli non sono fissi: un batterio (o un protozoo) che passa li <b>sposta di lato</b> per farsi strada. Il granulo
+spostato urta quelli vicini, che si spostano a loro volta: la spinta si propaga intorno e si smorza. Passato il
+batterio, i granuli <b>rimbalzano</b> avanti e indietro e tornano <b>quasi</b> dov'erano. Un granulo
+mangiato non torna. Chi è fermo mangia ma non spinge. Il batterio mangia il granulo che ha davvero più vicino, anche se
+è fuori posto; la quantità di cibo non cambia.</p>
+<img src="docs/cibo_elastico.gif" alt="Un batterio attraversa un'oasi e sposta il cibo">
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+{"".join(f"<tr><td><code>{n}</code></td><td class=num>{v}</td><td>{e(d)}</td></tr>" for n, v, d in cpp_params("FOOD_"))}</table>
+<p>Si cambiano in <code>cpp/parametri.txt</code>; spinta, rimbalzo, onda e attrito anche dalla dashboard, mentre la
+simulazione corre. Con <code>FOOD_PUSH = 0</code> il cibo torna fermo come prima.</p>
 <h3>Oasi e deserti</h3>
 <p>Il cibo esiste solo nelle <b>oasi</b>: {C.OASIS_COUNT} zone circolari con raggio da {C.OASIS_RADIUS[0]} a
 {C.OASIS_RADIUS[1]} pixel, più ricche al centro e più povere ai bordi. Le oasi non sono sparse a caso: sono

@@ -11,8 +11,8 @@ pip install -r requirements.txt
 python main.py
 ```
 
-**Versione C++** (cartella [`cpp/`](cpp/README.md)): stesse regole, stesso disegno e
-stessi comandi, circa 20 volte più veloce. `cd cpp && ./compila.sh && ./bacterials`
+**Versione C++** (cartella [`cpp/`](cpp/README.md)): è la versione su cui si lavora,
+con le regole nuove, molto più veloce. `cd cpp && ./compila.sh && ./bacterials`
 
 ## Comandi
 
@@ -49,6 +49,7 @@ I segui un batterio con il suo diario · U suoni ·
 ## Regole attuali (tutte in `config.py`)
 
 - **Cibo**: esiste solo nelle oasi (60, raggruppate in 5 zone fertili), il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
+- **Cibo elastico** (solo C++, parametri `FOOD_PUSH`... in `cpp/parametri.txt`): chi passa sposta i granuli, l'urto si propaga a quelli vicini, poi rimbalzano e tornano quasi al loro posto se non vengono mangiati.
 - **Tipi di cibo**: zuccheri (verde, ×1), proteine (arancio, ×1.6, servono proteasi) e grassi (giallo, ×2.4, servono lipasi). I batteri imparano quale cibo rende di più e lo cercano.
 - **Colonie**: 5 colonie con nome, colore e specialità competono con le batteriocine, vanno in guerra, si alleano contro la più forte e si incrociano: gli ibridi fondano colonie e specie nuove.
 - **Fiumi**: separano le colonie; chi non sa nuotare annega; il nuoto si evolve (gene) e si impara attraversando.

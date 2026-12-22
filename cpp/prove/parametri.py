@@ -9,6 +9,9 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 import config as C
 
 
+# regole nate dopo il 22/12/2026, quando si è deciso di lavorare solo sulla versione C++
+ONLY_CPP = ("FOOD_PUSH", "FOOD_PUSH_SIDE", "FOOD_SPRING", "FOOD_WAVE", "FOOD_WAVE_MIN", "FOOD_DAMPING",
+            "FOOD_SHIFT_MAX", "FOOD_SETTLE", "FOOD_SETTLE_MAX")
 FIXED = {"BRAIN_MAX_HIDDEN", "EYE_RAYS", "MEM_CELLS"}     # nel C++ sono in config.h (danno la forma al cervello)
 
 
@@ -25,6 +28,8 @@ with open(os.path.join(HERE, "..", "parametri.txt"), encoding="utf-8") as f:
             continue
         name, value = (t.strip() for t in line.split("=", 1))
         numbers = [float(t) for t in value.replace(",", " ").split()]
+        if name in ONLY_CPP:
+            continue
         gene = name.split(".")[-1] if name.lower().startswith("gen") else None
         if gene in C.GENES:
             ours = C.GENES[gene]
