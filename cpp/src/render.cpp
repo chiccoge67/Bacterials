@@ -3,7 +3,7 @@
 #include <unordered_map>
 
 static constexpr Color PANEL_BG{22, 24, 34}, POP_COLOR{110, 200, 255}, FOOD_COLOR{120, 210, 110},
-    SCAV_COLOR{150, 30, 50}, CANN_BORDER{255, 215, 60}, CORPSE_COLOR{150, 140, 125}, POND_COLOR{22, 48, 100},
+    SCAV_COLOR{150, 30, 50}, OMNI_COLOR{255, 140, 30}, OMNI_BORDER{120, 255, 110}, CANN_BORDER{255, 215, 60}, CORPSE_COLOR{150, 140, 125}, POND_COLOR{22, 48, 100},
     POND_EDGE{70, 125, 200}, RIVER_COLOR{28, 62, 120}, RIVER_FLOW_COLOR{70, 120, 190}, PROTO_COLOR{120, 95, 150},
     PROTO_INFECTED{95, 120, 110}, PROTO_EDGE{190, 160, 230}, PROTO_NUCLEUS{70, 45, 100},
     PROTO_VACUOLE{170, 150, 90}, BIOFILM_COLOR{38, 66, 44}, WALL_COLOR{120, 120, 130}, FARM_COLOR{90, 120, 40},
@@ -48,6 +48,7 @@ Color Renderer::veg_color(double hue, double energy_frac) {
 
 static Color body_color(const Bacterium &b) {
     const double ef = std::nearbyint(clamp(b.energy / b.max_energy(), 0.0, 1.0) * 10) / 10;
+    if (b.omnivore()) return hsv(0.08, 0.88, 0.55 + 0.45 * ef);      // onnivoro: arancione
     if (b.scavenger()) return hsv(0.97, 0.75, 0.35 + 0.3 * ef);      // saprofago: rosso scuro (bordeaux)
     if (b.predator()) return hsv(0.0, 0.85, 0.5 + 0.5 * ef);         // predatore: rosso vivo
     return Renderer::veg_color(b.gene(G_hue), ef);
@@ -139,6 +140,7 @@ void Renderer::draw_minimap(const World &w) {
     for (const auto &b : w.bacteria) {
         // (vegetariani: il colore della loro colonia)
         const Color c = b->cannibal()    ? CANN_BORDER
+                        : b->omnivore()  ? OMNI_COLOR
                         : b->scavenger() ? SCAV_COLOR
                         : b->predator()  ? CARN_COLOR
                         : b->colony >= 0 && b->colony < static_cast<int>(tints.size()) ? tints[b->colony]
@@ -568,6 +570,7 @@ void Renderer::draw_bacterium(const World &w, const Bacterium &b) {
     scr.polygon(col, pts);
     if (b.swarmer && r >= 3) scr.polygon({230, 255, 230}, pts, 1);         // SCIAMATORE: flagelli in più
     if (b.cannibal()) scr.polygon(CANN_BORDER, pts, std::max(1, I(z)));    // cannibale: bordo giallo
+    else if (b.omnivore()) scr.polygon(OMNI_BORDER, pts, std::max(1, I(z * 1.5)));   // onnivoro: bordo verde
     else if (b.predator()) scr.polygon({255, 170, 150}, pts, 1);           // bordo chiaro: si riconoscono meglio
     if (b.is_sentinel()) scr.polygon({240, 240, 240}, pts, 1);             // VEDETTA: bordo bianco
     const double ch = std::cos(b.heading), sh = std::sin(b.heading);
@@ -729,6 +732,7 @@ void Renderer::draw_tree(const World &w) {
         const double y = ypos[id], born = X(sp.born), end = X(sp.extinct >= 0 ? sp.extinct : now);
         const Color col = sp.kind == Species::Vegetarian ? veg_color(sp.hue, 1.0)
                           : sp.kind == Species::Cannibal ? CANN_BORDER
+                          : sp.kind == Species::Omnivore ? OMNI_COLOR
                                                          : CARN_COLOR;
         scr.line(col, born, y, end, y, sp.alive ? 3 : 1);
         if (ypos.count(sp.parent)) scr.line({110, 115, 135}, born, ypos[sp.parent], born, y);
@@ -837,6 +841,7 @@ void Renderer::draw_graphs(const World &w) {
     const Plot plots[4] = {
         {"Popolazione",
          {series("vegetariani", VEG_COLOR), series("carnivori", CARN_COLOR), series("cannibali", CANN_BORDER),
+          series("onnivori", OMNI_COLOR),
           series("letargo", POND_EDGE)},
          PlotScale::Shared},
         second,
@@ -1057,6 +1062,7 @@ void Renderer::draw_panel(const World &w, const Bacterium *selected, bool paused
     put(fmt("  Vegetariani: %.0f  (allarme %.0f)", s.vegetariani, s.in_allarme), VEG_COLOR);
     put(fmt("  Carnivori:   %.0f", s.carnivori), CARN_COLOR);
     put(fmt("    pred %.0f · sapr %.0f · cann %.0f", s.predatori, s.saprofagi, s.cannibali), CARN_COLOR);
+    put(fmt("  Onnivori:    %.0f  (al pascolo %.0f)", s.onnivori, s.al_pascolo), OMNI_COLOR);
     put(fmt("Nascite %.0f  gen max %.0f  E media %.0f", s.nascite, s.gen_max, s.energia_media));
     put(fmt("Oasi Z%.0f P%.0f G%.0f  gusto %.1f/%.1f/%.1f", s.oasi_tipo[0], s.oasi_tipo[1], s.oasi_tipo[2], s.gusto[0],
             s.gusto[1], s.gusto[2]),
@@ -1097,7 +1103,8 @@ int Renderer::panel_bacterium(const World &w, const Bacterium &b, int x, int y) 
     const Genome &g = *b.genome;
     auto put = [&](const std::string &s, Color c = TEXT) { y = scr.text(s, x, y, c); };
     std::string title = "vegetariano";
-    if (b.predator()) title = std::string(b.scavenger() ? "SAPROFAGO" : "PREDATORE") + (b.cannibal() ? " CANNIBALE" : "");
+    if (b.omnivore()) title = "ONNIVORO";
+    else if (b.predator()) title = std::string(b.scavenger() ? "SAPROFAGO" : "PREDATORE") + (b.cannibal() ? " CANNIBALE" : "");
     put(fmt("#%d %s%s", b.id, title.c_str(), b.alive ? "" : (" (morto: " + b.cause + ")").c_str()), WHITE);
     if (b.colony >= 0 && b.colony < static_cast<int>(w.colonies.list.size())) {
         const Colony &c = w.colonies.list[b.colony];
@@ -1186,6 +1193,7 @@ int Renderer::panel_bacterium(const World &w, const Bacterium &b, int x, int y) 
             : t && t->is_predator()  ? " punta un carnivoro"
             : t                      ? " vede una preda"
             : b.shared               ? " segue compagno"
+            : b.grazing              ? " senza prede: mangia vegetale"
                                      : " esplora");
     }
     return y;

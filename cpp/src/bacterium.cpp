@@ -60,6 +60,7 @@ double Bacterium::lifespan() const {
 
 const char *Bacterium::kind_name() const {
     if (!predator()) return "vegetariano";
+    if (omnivore()) return "onnivoro";
     return cannibal() ? "cannibale" : scavenger() ? "saprofago" : "predatore";
 }
 
@@ -173,7 +174,24 @@ Point Bacterium::lead(const Body &t, double own_speed) const {
 
 void Bacterium::sense(World &w, double (&out)[N_IN]) {
     const double r = gene(G_sense_radius);
-    const bool pred_ = predator();
+    if (omnivore()) {
+        // ONNIVORI: la preda viene prima di tutto; senza prede e con fame si
+        // ripiega sul cibo vegetale, finché le forze tornano
+        const bool prey = (target && target->available()) || (shared && shared->available());
+        const bool before = grazing;
+        grazing = !prey && energy < (before ? C::OMNI_GRAZE_STOP : C::OMNI_GRAZE_BELOW) * max_energy();
+        if (grazing && !before) {
+            plan.reset();                          // il viaggio di caccia non serve più
+            lurking = false;
+            aim.reset();
+            log(w.tick, "non trova prede: mangia vegetale");
+        } else if (before && !grazing) {
+            plan.reset();
+            food_mem.reset();
+            if (prey) log(w.tick, "vede una preda e torna a cacciare");
+        }
+    }
+    const bool pred_ = hunting();
     // per un predatore il "cibo" sono le prede; i vegetariani "sentono" il
     // cibo pesato da quanto lo gradiscono
     auto smell = [&](double px, double py) { return pred_ ? w.prey_at(px, py) : w.taste_at(*this, px, py); };
@@ -194,11 +212,11 @@ void Bacterium::sense(World &w, double (&out)[N_IN]) {
     // pericolo: per i vegetariani tutti i carnivori, per i carnivori normali i
     // cannibali; un cannibale non teme nessuno
     auto danger_fn = [&](const Point &p) {
-        return !pred_ ? w.danger_at(p.x, p.y) : !cannibal() ? w.cannibal_at(p.x, p.y) : 0.0;
+        return !predator() ? w.danger_at(p.x, p.y) : !cannibal() ? w.cannibal_at(p.x, p.y) : 0.0;
     };
     double danger = danger_fn({x, y});
     double danger_side = danger_fn(probe_at(PI / 4, r)) - danger_fn(probe_at(-PI / 4, r));
-    if (!pred_ && alarm > 0.05 && !liar) {
+    if (!predator() && alarm > 0.05 && !liar) {
         // ALLARME: sa dove sta il carnivoro (visto o segnalato dai compagni)
         double rel = wrap_angle(std::atan2(alarm_y - y, alarm_x - x) - heading);
         double side = std::sin(rel);
@@ -552,7 +570,7 @@ void Bacterium::step(World &w, const double (&decision)[N_OUT]) {
     if (w.has_rivers) river(w);
 
     // 3) MANGIARE (i carnivori vivono di prede, vedi World::neighbors_and_push)
-    double factor = predator() ? C::CARNIVORE_PLANT_FACTOR : 1.0;
+    double factor = hunting() ? C::CARNIVORE_PLANT_FACTOR : 1.0;
     if (is_sentinel()) factor *= C::SENTINEL_EAT;     // la vedetta mangia meno: fa la guardia
     if (role == Role::Forager) factor *= C::FORAGER_EAT;      // chi raccoglie mangia di più
     else if (role == Role::Breeder) factor *= C::BREEDER_EAT;
@@ -573,8 +591,15 @@ void Bacterium::step(World &w, const double (&decision)[N_OUT]) {
             last_kind = kind;
         }
         double value = C::FOOD_KIND_ENERGY[kind] * digestion(kind);
-        // RESPIRAZIONE o FERMENTAZIONE (secondo il gene e l'ossigeno)
-        gain = eaten * C::FOOD_TO_ENERGY * gene(G_efficiency) * value * bio_yield;
+        if (omnivore()) {
+            // ONNIVORI: l'energia del cibo vale come quella di una preda, ma
+            // ne assorbono solo un decimo
+            value = C::FOOD_KIND_ENERGY[kind];
+            gain = eaten * C::FOOD_TO_ENERGY * value * C::PREDATION_EFFICIENCY * hunt_skill() * C::OMNI_PLANT_ENERGY;
+        } else {
+            // RESPIRAZIONE o FERMENTAZIONE (secondo il gene e l'ossigeno)
+            gain = eaten * C::FOOD_TO_ENERGY * gene(G_efficiency) * value * bio_yield;
+        }
         // i fermentatori (e chi trabocca di cibo) producono acetato
         fermented += eaten * ((1.0 - gene(G_aerobic)) + (food > C::OVERFLOW_FOOD ? 0.3 : 0.0));
         learn_taste(kind, value);
@@ -834,6 +859,7 @@ double Bacterium::devour(Bacterium &prey) {
 }
 
 void Bacterium::feed(double amount) {
+    meat += amount;
     energy = std::min(energy + amount, max_energy());
     satiety = std::min(1.0, satiety + C::SATIETY_GAIN * amount / max_energy());
 }
@@ -844,6 +870,7 @@ bool Bacterium::can_divide() const {
     return alive && !infected && !dormant && !bdello && cooldown == 0 &&
            radius >= gene(G_division_size) * bio_divsize && energy >= C::DIVISION_MIN_ENERGY &&
            !filament && !persister                   // SOS e persistenti
+           && (!omnivore() || meat >= C::OMNI_MEAT_TO_DIVIDE)    // il vegetale basta solo per vivere
            && water >= C::DIV_WATER_MIN              // niente divisione senz'acqua
            && neighbors < C::CONTACT_INHIBIT;        // inibizione da contatto
 }

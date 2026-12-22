@@ -120,6 +120,8 @@ struct Bacterium : Body {
     Body *shared = nullptr;                // preda segnalata da un compagno
     Bacterium *informer = nullptr;         // il compagno che l'ha segnalata
     int hops = 0;
+    bool grazing = false;                  // ONNIVORI: senza prede, ora cerca cibo vegetale
+    double meat = 0;                       // energia presa da prede e cadaveri da quando è nato
     int pack = 0;                          // alleati carnivori vicini (branco)
     std::vector<Bacterium *> crowd;        // vicini
     // AI avanzata
@@ -222,6 +224,8 @@ struct Bacterium : Body {
     bool is_predator() const override { return genome->predator; }
     bool predator() const { return genome->predator; }
     bool cannibal() const { return genome->cannibal; }
+    bool omnivore() const { return genome->omnivore; }
+    bool hunting() const { return predator() && !grazing; }     // cerca prede (e non cibo vegetale)
     double max_energy() const { return 20.0 + 3.0 * radius * radius; }
     double lifespan() const;
     bool is_sentinel() const { return !predator() && gene(G_sentinel) > 0.5; }

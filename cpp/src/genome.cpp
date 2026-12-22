@@ -268,7 +268,10 @@ Genome Genome::mutated(bool starving, bool hard_times, double rate) const {
     }
     c.predator = predator;
     c.cannibal = cannibal;
-    if (predator) {
+    c.omnivore = omnivore;
+    if (omnivore) {
+        // GLI ONNIVORI restano onnivori: sono una specie a sé
+    } else if (predator) {
         if (rnd() < C::CARNIVORE_REVERT) c.predator = false;
         // CANNIBALI: la mutazione è più probabile quando i carnivori sono in
         // difficoltà (poche prede vegetariane intorno)

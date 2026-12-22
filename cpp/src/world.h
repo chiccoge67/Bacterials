@@ -30,7 +30,7 @@ struct Stats {
     double popolazione = 0, tick = 0, nascite = 0;
     double morti_fame = 0, morti_vecchiaia = 0, morti_predati = 0, morti_sete = 0, morti_tossine = 0,
            morti_rifiuti = 0, morti_fagi = 0, morti_batteriocine = 0, annegati = 0, non_vitali = 0;
-    double vegetariani = 0, carnivori = 0, predatori = 0, saprofagi = 0, cannibali = 0;
+    double vegetariani = 0, carnivori = 0, onnivori = 0, al_pascolo = 0, predatori = 0, saprofagi = 0, cannibali = 0;
     double in_allarme = 0, assetati = 0, letargo = 0, a_riposo = 0, biofilm = 0, quorum = 0, spore = 0,
            infetti = 0, esploratori = 0, vedette = 0, aggiratori = 0, falchi = 0, finti_morti = 0, appostati = 0,
            trappole = 0, con_piano = 0, parlanti = 0, giocano = 0, difensori = 0, raccoglitori = 0,
@@ -154,6 +154,7 @@ public:
     int births = 0, corpses_eaten = 0, cannibalized = 0, fights = 0, yields = 0, unmasked = 0, feigns = 0,
         traps = 0, walls_built = 0, farms_sown = 0, trades = 0, river_crossings = 0, teachings = 0,
         false_alarms = 0, imitations = 0, predators_born = 0;
+    int omni_next = 0;                             // ONNIVORI: tick del prossimo arrivo (se non ce ne sono)
     double kin_shared = 0;                         // energia donata tra parenti
     double iq = -1, iq_food = 0;                   // INDICE DI INTELLIGENZA (100 = all'inizio)
     std::array<double, 4> iq_parts{}, iq_base{};   // cibo, fuga, caccia, previsione
@@ -215,6 +216,7 @@ private:
     void eyes();
     void carnivores_and_corpses();
     void carnivore_radio();
+    void omnivores_arrive();
     void vegetarian_alarm();
     void check_trust(Bacterium &v);
     void meal(Bacterium &hunter, double gain);

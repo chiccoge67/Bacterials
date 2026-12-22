@@ -31,7 +31,7 @@ set_target_properties(bacterials PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOU
 # PROVE: cmake -DPROVE=ON ... (vedi README.md)
 option(PROVE "compila anche i programmi di prova" OFF)
 if(PROVE)
-  foreach(p traccia salvataggio foto cibo)
+  foreach(p traccia salvataggio foto cibo onnivori)
     add_executable(prova_${p} prove/${p}.cpp)
     target_link_libraries(prova_${p} PRIVATE motore)
   endforeach()

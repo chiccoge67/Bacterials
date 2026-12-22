@@ -99,6 +99,7 @@ struct Genome {
     Brain brain;
     bool predator = false;
     bool cannibal = false;             // solo un carnivoro può essere cannibale
+    bool omnivore = false;             // carnivoro che senza prede mangia anche vegetale
 
     double operator[](Gene g) const { return genes[g]; }
     static Genome founder();

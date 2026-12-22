@@ -42,7 +42,7 @@ static std::vector<std::string> files_by_date(const std::string &folder, const s
 // --- 1) SALVATAGGIO E CARICAMENTO --------------------------------------------------
 
 // Versione dei file: aumenta quando si aggiungono campi in fondo (vedi save_fields)
-static constexpr int SAVE_VERSION = 2;
+static constexpr int SAVE_VERSION = 3;
 
 // ARCHIVIO: la stessa funzione serve per scrivere e per leggere. ar(x) scrive x nel
 // buffer quando si salva e lo legge dal buffer quando si carica.
@@ -126,6 +126,10 @@ public:
         (*this)(o.profile);
         (*this)(o.capacity, o.fill, o.mature, o.bacteria, o.carn);
     }
+    void genome(Genome &g) {
+        raw(&g, sizeof g);
+        if (loading && version < 3) g.omnivore = false;    // prima al suo posto c'era spazio vuoto
+    }
     // un genoma condiviso (da un incrocio) resta condiviso
     void operator()(GenomePtr &g) {
         int k = -1;
@@ -143,7 +147,7 @@ public:
             if (loading) g = std::make_shared<Genome>();
             genomes.push_back(g);
             genome_index[g.get()] = k;
-            raw(g.get(), sizeof(Genome));
+            genome(*g);
         } else g = genomes[k];
     }
     // puntatori ad altri batteri o cadaveri: si salva il loro numero
@@ -187,6 +191,7 @@ static void bacterium_fields(Archive &ar, Bacterium &b) {
        b.swarmer, b.exo, b.enzyme_temp, b.fermented, b.stressed, b.iron_f, b.dry_k, b.has_acclim, b.acclim, b.temp_shift,
        b.cold_shock, b.starve_t, b.rpos, b.prophage, b.bdello, b.fruit, b.res_k, b.germ_k, b.vis2, b.eye_r2, b.hear_r2,
        b.heard_sum, b.heard_side_sum, b.heard_n);
+    if (ar.version >= 3) ar(b.grazing, b.meat);
     bool mate = b.mate.has_value();
     ar(mate);
     if (mate) {
@@ -329,6 +334,12 @@ void save_fields(Archive &ar, World &w) {
         ar(w.elastic.shift);
         ar(w.elastic.moving);
     }
+    // onnivori (dalla versione 3: nei salvataggi più vecchi arrivano poco dopo)
+    if (ar.version >= 3) ar(w.omni_next);
+    else {
+        w.omni_next = w.tick + I(C::OMNI_FIRST);
+        for (HistoryRow &r : w.history_full) r.values.insert(r.values.begin() + history_column("onnivori"), 0.0f);
+    }
     if (ar.loading) {
         for (const auto &g : w.elastic.moving)
             if (g.cell < 0 || g.cell >= w.food.size()) throw std::runtime_error("il file è rovinato");
@@ -344,7 +355,8 @@ struct Header {
     // un file di una versione più vecchia va bene, uno più nuovo no
     bool can_read(const Header &o) const {
         return !std::memcmp(magic, o.magic, sizeof magic) && o.version >= 1 && o.version <= version && genes == o.genes &&
-               inputs == o.inputs && hidden == o.hidden && body == o.body && columns == o.columns;
+               inputs == o.inputs && hidden == o.hidden && body == o.body &&
+               columns == o.columns + (o.version < 3);     // (la colonna degli onnivori)
     }
 };
 
@@ -506,8 +518,8 @@ int run_fast(int ticks, const std::string &load) {
         if (w->tick % 500 == 0 || w->tick == target) {
             const Stats s = w->stats();
             const auto now = Clock::now();
-            std::printf("tick %6d  vegetariani %4.0f  carnivori %4.0f  specie %3.0f  (%.0f tick/s)\n", w->tick,
-                        s.vegetariani, s.carnivori, s.specie_vive,
+            std::printf("tick %6d  vegetariani %4.0f  carnivori %4.0f  onnivori %3.0f  specie %3.0f  (%.0f tick/s)\n", w->tick,
+                        s.vegetariani, s.carnivori, s.onnivori, s.specie_vive,
                         (w->tick - last_tick) / std::max(seconds(now - last), 1e-6));
             std::fflush(stdout);
             last = now;
@@ -549,7 +561,7 @@ std::vector<Champion> list_champions() {
         if (!read_file(path, ar, error)) continue;
         try {
             ar(c.name);
-            ar(c.genome);
+            ar.genome(c.genome);
             out.push_back(c);
         } catch (const std::exception &) {}                // (un file rovinato si salta)
     }

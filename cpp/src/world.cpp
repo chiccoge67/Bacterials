@@ -165,6 +165,7 @@ void World::reset() {
     for (const char *k : {"fame", "vecchiaia", "predato", "sete"}) deaths.add(k, 0);
     births = corpses_eaten = cannibalized = fights = yields = unmasked = feigns = traps = walls_built = farms_sown =
         trades = river_crossings = teachings = false_alarms = imitations = predators_born = 0;
+    omni_next = I(C::OMNI_FIRST);
     kin_shared = 0;
     oasis_info.clear();
     arena = false;
@@ -597,7 +598,7 @@ void World::neighbors_and_push() {
                         a.threat_d2 = d2;
                     }
                     if (d2 < a.eye_r2 && !hidden) a.seen.push_back({dx, dy, d2, b.predator() ? EYE_ENEMY : EYE_MATE});
-                } else if (b.predator() && d2 < C::PACK_RADIUS * C::PACK_RADIUS) a.pack++;
+                } else if (b.predator() && a.omnivore() == b.omnivore() && d2 < C::PACK_RADIUS * C::PACK_RADIUS) a.pack++;
                 // raggio d'ingombro: la forma a bastoncello è lunga 1.5 raggi
                 const double min_d = (a.radius + b.radius) * C::BODY_SCALE;
                 const double lunge = min_d * C::CATCH_REACH;       // BALZO del carnivoro sulla preda
@@ -794,7 +795,7 @@ void World::eyes() {
         Bacterium &b = *p;
         double close[C::EYE_RAYS][N_EYE_KINDS] = {};
         const double view = std::sqrt(b.eye_r2);
-        const bool swim = b.swim_power() >= C::SWIM_SAFE, veg = !b.predator();
+        const bool swim = b.swim_power() >= C::SWIM_SAFE, veg = !b.hunting();
         // acqua: si controlla solo la pozza più vicina
         double pd2;
         const int k = nearest_pond_index(b.x, b.y, &pd2);
@@ -847,7 +848,7 @@ void World::eyes() {
 // cerca le oasi con più vegetariani e meno concorrenti.
 std::optional<Point> World::plan_trip(const Bacterium &b) const {
     if (oasis_info.empty()) return std::nullopt;
-    const bool pred = b.predator();
+    const bool pred = b.predator(), hunts = b.hunting();     // (l'onnivoro senza prede cerca il cibo)
     // quanto costa il viaggio, per tick
     const double v = std::max(0.05, b.gene(G_max_speed) * move_scale * C::PLAN_SPEED *
                                         (pred ? C::CARNIVORE_SPEED_FACTOR : 1.0));
@@ -860,7 +861,7 @@ std::optional<Point> World::plan_trip(const Bacterium &b) const {
     for (const OasisInfo &o : oasis_info) {
         const double d = std::hypot(o.x - b.x, o.y - b.y);
         double score;
-        if (pred) score = o.veg / (d + C::PLAN_DIST0) / (1.0 + o.carn * C::PLAN_DANGER);
+        if (hunts) score = o.veg / (d + C::PLAN_DIST0) / (1.0 + o.carn * C::PLAN_DANGER);
         else       // RICERCA DEL CIBO MIGLIORE: l'oasi vale quanto il suo cibo rende a lui
             score = o.food * b.pref[o.kind] / (d + C::PLAN_DIST0) / (1.0 + o.carn * C::PLAN_DANGER) /
                     (1.0 + o.veg / C::PLAN_CROWD);
@@ -960,6 +961,7 @@ void World::carnivore_radio() {
                 if (!cell) continue;
                 for (const Message &m : *cell) {
                     if (m.from == c || !m.target->available()) continue;
+                    if (m.from->omnivore() != c->omnivore()) continue;         // ogni specie ha il suo branco
                     if (m.target->is_predator() && !c->cannibal()) continue;   // non insegue altri carnivori
                     const double sx = m.from->x - c->x, sy = m.from->y - c->y, d2 = sx * sx + sy * sy;
                     if (d2 > r2) continue;
@@ -986,7 +988,7 @@ void World::meal(Bacterium &hunter, double gain) {
     mates.clear();
     for (Bacterium *c : carnivores) {
         const double dx = c->x - hunter.x, dy = c->y - hunter.y;
-        if (c != &hunter && c->alive && dx * dx + dy * dy < r2) mates.push_back(c);
+        if (c != &hunter && c->alive && c->omnivore() == hunter.omnivore() && dx * dx + dy * dy < r2) mates.push_back(c);
     }
     const double share = mates.empty() ? 0.0 : gain * C::PACK_SHARE;
     hunter.feed(gain - share);
@@ -1441,6 +1443,58 @@ void World::measure_iq() {
     iq = 100.0 * sum / 4;
 }
 
+// ONNIVORI: un piccolo gruppo di una specie nuova arriva da fuori, sul bordo
+// dell'oasi con più prede. Se si estinguono, più tardi ne arriva un altro.
+void World::omnivores_arrive() {
+    if (arena || C::OMNI_FOUNDERS < 1) return;
+    for (auto &b : bacteria)
+        if (b->omnivore()) {
+            omni_next = tick + I(C::OMNI_RETURN);
+            return;
+        }
+    if (tick < omni_next) return;
+    const OasisInfo *best = nullptr;
+    for (const OasisInfo &o : oasis_info)
+        if (o.veg > 0 && (!best || o.veg > best->veg)) best = &o;
+    if (!best) return;
+    // sul bordo, dalla parte da cui non c'è un fiume in mezzo
+    double cx = best->x, cy = best->y;
+    const double from = uniform(0, TAU);
+    for (int k = 0; k < 16; k++) {
+        const double a = from + k * TAU / 16;
+        bool dry = true;
+        for (double d = 0; d <= C::OMNI_ARRIVE_DIST + 120; d += C::FOOD_CELL)
+            dry = dry && !river_at(best->x + std::cos(a) * d, best->y + std::sin(a) * d);
+        if (!dry) continue;
+        cx += std::cos(a) * C::OMNI_ARRIVE_DIST;
+        cy += std::sin(a) * C::OMNI_ARRIVE_DIST;
+        break;
+    }
+    const Colony &col = colonies.found(rnd(), "onnivora");
+    const int id = col.id;
+    int species = 0;
+    for (int n = 0; n < C::OMNI_FOUNDERS; n++) {
+        const double a = uniform(0, TAU), d = uniform(0, 120);
+        const double x = clamp(cx + std::cos(a) * d, 10, C::WORLD_W - 10);
+        const double y = clamp(cy + std::sin(a) * d, 10, C::WORLD_H - 10);
+        auto g = std::make_shared<Genome>(Genome::founder());
+        g->predator = g->omnivore = true;
+        g->genes[G_diet] = uniform(0, 0.2);        // soprattutto cacciatori
+        g->genes[G_hue] = pymod(colonies.list[id].hue + gauss(0, 0.01), 1.0);
+        auto b = std::make_shared<Bacterium>(x, y, g, C::START_ENERGY, C::MIN_RADIUS * 1.5);
+        b->colony = id;
+        if (species) b->species = species;
+        else species = tree.new_species(*b, 0, tick);
+        b->log(tick, "arriva da fuori: è un onnivoro");
+        bacteria.push_back(b);
+    }
+    Species *s = tree.find(species);
+    s->total = I(C::OMNI_FOUNDERS);
+    s->colony = id;
+    colonies.list[id].total = I(C::OMNI_FOUNDERS);
+    colonies.note(fmt("arrivano %d onnivori: la colonia %s", I(C::OMNI_FOUNDERS), colonies.name(id).c_str()));
+}
+
 // --- UN PASSO DI SIMULAZIONE ---------------------------------------------------------------------
 
 void World::step() {
@@ -1472,6 +1526,7 @@ void World::step() {
         colonies.update();
         natura.observe();
     }
+    if (tick % I(C::FOOD_UPDATE_EVERY) == 0) omnivores_arrive();
     age_corpses();
     events();
     if (tick % I(C::HISTORY_EVERY) == 0) record_history();
@@ -1686,9 +1741,11 @@ Stats World::stats() const {
         const Bacterium &b = *p;
         const bool pred = b.predator();
         s.vegetariani += !pred;
-        s.carnivori += pred;
-        s.predatori += pred && !b.scavenger();
-        s.saprofagi += b.scavenger();
+        s.onnivori += b.omnivore();                // (contati a parte: non sono tra i carnivori)
+        s.al_pascolo += b.grazing;
+        s.carnivori += pred && !b.omnivore();
+        s.predatori += pred && !b.scavenger() && !b.omnivore();
+        s.saprofagi += b.scavenger() && !b.omnivore();
         s.cannibali += b.cannibal();
         s.in_allarme += !pred && b.alarm >= C::ALARM_MIN;
         s.assetati += b.water < C::WATER_SEEK;
@@ -1795,7 +1852,7 @@ static const struct {
     COL(nuotatori),      COL(annegati),    COL(ibridi),            COL(attraversamenti), COL(mangiati_protozoi),
     COL(persistenti),    COL(filamenti),   COL(sciamatori),        COL(fotosintetici), COL(aerobi),
     COL(con_crispr),     COL(ossigeno),    COL(luce),              COL(bdellovibrio), COL(lisogeni),
-    COL(diversita),      COL(gram_pos),    COL(capsulati),         COL(fase_stazionaria),
+    COL(diversita),      COL(gram_pos),    COL(capsulati),         COL(fase_stazionaria), COL(onnivori),
 #undef COL
 };
 

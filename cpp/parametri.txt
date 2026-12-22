@@ -148,6 +148,15 @@ CANNIBAL_MUTATION_BASE = 0.001      # probabilità per figlia di un carnivoro in
 CANNIBAL_MUTATION_STRESS = 0.05     # probabilità quando i carnivori sono in difficoltà (poche prede intorno)
 CANNIBAL_PREY_SCARCE = 0.05         # sotto questo "odore di prede" i carnivori sono in difficoltà
 CANNIBAL_REVERT = 0.01              # probabilità che un cannibale torni carnivoro normale
+# Onnivori: una specie a sé. Cacciano come i carnivori; se non vedono prede e hanno
+# fame mangiano anche il cibo vegetale, che rende loro un decimo di una preda.
+OMNI_FOUNDERS = 12                  # onnivori del gruppo che arriva da fuori (0 = niente onnivori)
+OMNI_FIRST = 500                    # arrivano a questo tick, in un'oasi libera vicina alle colonie
+OMNI_RETURN = 3000                  # se si estinguono, un altro gruppo arriva dopo questi tick
+OMNI_PLANT_ENERGY = 0.1             # energia dal cibo vegetale, rispetto alla stessa quantità presa da una preda
+OMNI_GRAZE_BELOW = 0.4              # senza prede in vista, comincia a mangiare vegetale sotto il 40% di energia...
+OMNI_GRAZE_STOP = 0.6               # ...e smette sopra il 60% (o appena vede una preda)
+OMNI_MEAT_TO_DIVIDE = 60            # per dividersi deve aver preso da prede o cadaveri almeno questa energia
 # Intelligenza di branco (richiamo dei carnivori)
 CALL_HOPS = 2                       # il richiamo sulla preda viene ripetuto fino a 2 volte di compagno in compagno
 COMM_RADIUS = 130                   # raggio entro cui i carnivori si scambiano informazioni

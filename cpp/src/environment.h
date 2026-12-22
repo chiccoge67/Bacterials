@@ -51,7 +51,7 @@ private:
 // specie madre. Quando una figlia si allontana abbastanza dal fondatore della
 // sua specie (o cambia dieta), fonda una specie nuova.
 struct Species {
-    enum Kind { Vegetarian, Carnivore, Cannibal };
+    enum Kind { Vegetarian, Carnivore, Cannibal, Omnivore };
     int id = 0, parent = 0;                // 0 = nessuna madre
     std::array<double, N_GENES> founder{};
     int born = 0;

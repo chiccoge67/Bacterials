@@ -31,7 +31,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-NEW_RULES = {"FOOD_PUSH": 0}      # cibo elastico
+NEW_RULES = {"FOOD_PUSH": 0, "OMNI_FOUNDERS": 0}      # cibo elastico, onnivori
+NEW_STATS = {"onnivori"}          # colonne dello storico che Python non ha
 MASK = (1 << 64) - 1
 GAMMA = 0x9E3779B97F4A7C15
 state = draws = 0
@@ -218,7 +219,8 @@ def main():
     os.unlink(f.name)
     cpp = [tuple(map(float, r.split())) for r in out if r[0] not in "#@"]
     cpp_dump = [tuple(map(float, r[1:].split())) for r in out if r.startswith("#")]
-    cpp_stats = {r[1:].split()[0]: float(r.split()[1]) for r in out if r.startswith("@")}
+    cpp_stats = {r[1:].split()[0]: float(r.split()[1]) for r in out if r.startswith("@")
+                 and r[1:].split()[0] not in NEW_STATS}
     worst = 0.0
     for (row, dump), other in zip(run_python(seed, ticks, params, detail, mixed), cpp):
         bad = [(n, a, b) for n, a, b in zip(NAMES, row, other) if abs(a - b) > 1e-6 * max(1.0, abs(a))]

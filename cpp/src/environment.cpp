@@ -236,7 +236,7 @@ static std::array<double, N_GENES> normalized(const Genome &g) {
     return v;
 }
 static int species_kind(const Bacterium &b) {
-    return !b.predator() ? Species::Vegetarian : b.cannibal() ? Species::Cannibal : Species::Carnivore;
+    return b.omnivore() ? Species::Omnivore : !b.predator() ? Species::Vegetarian : b.cannibal() ? Species::Cannibal : Species::Carnivore;
 }
 
 int SpeciesTree::new_species(Bacterium &b, int parent, int tick) {

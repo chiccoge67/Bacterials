@@ -31,6 +31,8 @@ static const struct {
     {"CARNIVORE_SPEED_FACTOR", 0.3, 1.2, "velocità dei carnivori"},
     {"PREDATION_EFFICIENCY", 0.1, 1.0, "energia presa dalla preda"},
     {"CATCH_REACH", 1.0, 2.0, "balzo dei carnivori"},
+    {"OMNI_PLANT_ENERGY", 0.0, 1.0, "onnivori: resa del vegetale (preda = 1)"},
+    {"OMNI_GRAZE_BELOW", 0.0, 1.0, "onnivori: fame per il vegetale"},
     {"TOXIN_DAMAGE", 0.0, 0.02, "danno delle tossine"},
     {"PHAGE_INFECT", 0.0, 0.05, "contagio dei fagi"},
     {"HGT_RATE", 0.0, 0.02, "scambio di geni a contatto"},
@@ -179,10 +181,11 @@ void Dashboard::draw(const World &w) {
 void Dashboard::overview(const World &w, const Stats &s, Rect a) {
     const std::pair<const char *, std::string> tiles[] = {
         {"Popolazione", fmt("%.0f", s.popolazione)}, {"Vegetariani", fmt("%.0f", s.vegetariani)},
-        {"Carnivori", fmt("%.0f", s.carnivori)},     {"Protozoi", fmt("%.0f", s.protozoi)},
+        {"Carnivori", fmt("%.0f", s.carnivori)},     {"Onnivori", fmt("%.0f", s.onnivori)},
+        {"Protozoi", fmt("%.0f", s.protozoi)},
         {"Colonie vive", fmt("%.0f", s.colonie_vive)}, {"Specie vive", fmt("%.0f", s.specie_vive)},
         {"QI colonia", s.qi < 0 ? "..." : fmt("%.0f", s.qi)}, {"Generazione max", fmt("%.0f", s.gen_max)}};
-    const int tw = (a.w - 7 * 10) / 8;
+    const int n = static_cast<int>(std::size(tiles)), tw = (a.w - (n - 1) * 10) / n;
     int x = a.x;
     for (auto &t : tiles) {
         card({x, a.y, tw, 70});
@@ -193,7 +196,7 @@ void Dashboard::overview(const World &w, const Stats &s, Rect a) {
     const int h = (a.h - 90) / 2, half = (a.w - 10) / 2;
     chart(card({a.x, a.y + 80, a.w, h}, "Popolazione"), w,
           {{"vegetariani", "vegetariani", SERIES[0]}, {"carnivori", "carnivori", SERIES[1]},
-           {"protozoi", "protozoi", SERIES[4]}});
+           {"onnivori", "onnivori", SERIES[7]}, {"protozoi", "protozoi", SERIES[4]}});
     chart(card({a.x, a.y + 90 + h, half, h}, "Colonie e specie vive"), w,
           {{"colonie_vive", "colonie", SERIES[5]}, {"specie_vive", "specie", SERIES[3]}});
     chart(card({a.x + half + 10, a.y + 90 + h, half, h}, "Indice di intelligenza"), w, {{"qi", "QI", SERIES[3]}});
