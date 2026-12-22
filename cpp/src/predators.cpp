@@ -240,7 +240,7 @@ void Protozoa::bite(Protozoan &p, const BacteriumPtr &ptr, bool hunter) {
 
 // Il protozoo infettato muore: dal suo corpo escono nuovi cacciatori
 void Protozoa::burst(Protozoan &p) {
-    if (p.guest && w.bacteria.size() < C::MAX_BACTERIA) {
+    if (p.guest && w.bacteria.size() < w.max_bacteria()) {
         const Bacterium &g = *p.guest;
         for (int k = 0; k < C::HUNTER_BURST; k++) {
             double a = uniform(0, TAU);

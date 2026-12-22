@@ -898,6 +898,11 @@ SYMB_LOSS = 0.08                    # probabilità che una figlia perda la via c
 SYMB_BOND = 40                      # scambi recenti perché due specie siano considerate inseparabili
 SYMB_MEMBERS = 6                    # ...con almeno questi batteri vivi per specie
 
+# --- Colonie enormi e più core ---
+BIG_COLONIES = 10000                # quanti batteri possono vivere insieme (0 = MAX_BACTERIA)
+BIG_FOOD = 10                       # con le colonie enormi ricresce dieci volte tanto cibo; quello in più, dove si vive
+THREADS = 0                         # core del computer da usare (0 = tutti, 1 = uno solo; la partita non cambia)
+
 # --- Macchina del tempo (tasto F3) ---
 REWIND_EVERY = 250                  # ogni quanti tick si tiene in memoria una fotografia del mondo (0 = mai)
 REWIND_MEMORY = 400                 # memoria massima per le fotografie, in MB (circa 10-20 MB l'una; quelle vecchie si diradano)

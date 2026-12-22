@@ -81,6 +81,9 @@ public:
     World &operator=(const World &) = delete;
     void reset();
     void step();
+    // COLONIE ENORMI (non durante le missioni, che sono misurate sulle colonie normali)
+    bool huge() const { return C::BIG_COLONIES > 0 && missions.state != Missions::Running; }
+    double max_bacteria() const { return huge() ? C::BIG_COLONIES : C::MAX_BACTERIA; }
 
     // --- letture usate dai batteri
     int cell_i(double x) const { return clampi(floordiv(x, C::FOOD_CELL), 0, gw - 1); }
@@ -206,6 +209,7 @@ private:
         Thought thought;
     };
     std::vector<Pass> passes;
+    static void absorb(Bacterium &b, const Pass &p);
 
     double scent(const Field &f, double x, double y) const {
         return f(clampi(floordiv(x, C::SCENT_CELL), 0, sw - 1), clampi(floordiv(y, C::SCENT_CELL), 0, sh - 1));

@@ -1,5 +1,7 @@
 #include "elastic.h"
 
+#include "parallel.h"
+
 #include "world.h"
 
 static const double CRUMB = 1e-3;                  // meno cibo di così: il granulo non c'è più
@@ -143,7 +145,10 @@ void ElasticFood::step() {
         }
 
     // forze: la molla verso il proprio posto, gli urti con i vicini, l'attrito
-    for (Grain &g : moving) {
+    const size_t n = moving.size();
+    parallel(n, 2048, [&](size_t from, size_t to) {
+    for (size_t m = from; m < to; m++) {
+        Grain &g = moving[m];
         float fx = -spring * g.x, fy = -spring * g.y;
         around(g.cell, [&](int c, float dx, float dy) {
             const int k = where.a[c];
@@ -157,9 +162,11 @@ void ElasticFood::step() {
         g.vx = (g.vx + fx) * slip;
         g.vy = (g.vy + fy) * slip;
     }
+    });
 
-    for (size_t k = 0; k < moving.size();) {
-        Grain &g = moving[k];
+    parallel(n, 2048, [&](size_t from, size_t to) {
+    for (size_t m = from; m < to; m++) {
+        Grain &g = moving[m];
         g.x += g.vx;
         g.y += g.vy;
         // torna QUASI al suo posto: il posto segue un poco lo spostamento
@@ -185,10 +192,16 @@ void ElasticFood::step() {
             g.vx *= 0.5f;
             g.vy *= 0.5f;
         }
+        shift.a[g.cell] = {sx, sy};
+    }
+    });
+
+    // chi si è fermato o è stato mangiato esce dall'elenco
+    for (size_t k = 0; k < moving.size();) {
+        const Grain &g = moving[k];
         const bool eaten = w.food.a[g.cell] <= CRUMB;
         const bool still = g.x * g.x + g.y * g.y < STILL * STILL && g.vx * g.vx + g.vy * g.vy < STILL * STILL;
         if (!eaten && !still) {
-            shift.a[g.cell] = {sx, sy};
             k++;
             continue;
         }

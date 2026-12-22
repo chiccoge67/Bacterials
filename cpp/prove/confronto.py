@@ -32,7 +32,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 NEW_RULES = {"FOOD_PUSH": 0, "OMNI_FOUNDERS": 0, "FOOD_SHAPE": "0, 0, 0",
-             "TERRAIN": 0, "SHAPES": 0, "SOFT_BODIES": 0, "CURRENTS": 0, "SYMBIOSIS": 0}
+             "TERRAIN": 0, "SHAPES": 0, "SOFT_BODIES": 0, "CURRENTS": 0, "SYMBIOSIS": 0, "BIG_COLONIES": 0}
 NEW_STATS = {"onnivori", "sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli", "nella_corrente", "dipendenti", "in_simbiosi"}   # colonne dello storico che Python non ha
 MASK = (1 << 64) - 1
 GAMMA = 0x9E3779B97F4A7C15

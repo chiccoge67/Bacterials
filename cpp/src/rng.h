@@ -21,17 +21,20 @@ extern RngState rng;
 inline void rng_seed(uint64_t seed) { rng = {seed, 0}; }
 
 // Numero a caso in [0, 1)
-inline double rnd() {
-    rng.draws++;
-    uint64_t z = (rng.state += 0x9E3779B97F4A7C15ULL);
+inline double rnd(RngState &r = rng) {
+    r.draws++;
+    uint64_t z = (r.state += 0x9E3779B97F4A7C15ULL);
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
     z ^= z >> 31;
     return static_cast<double>(z >> 11) * (1.0 / 9007199254740992.0);
 }
+// Il numero che uscirà tra k estrazioni è subito calcolabile: così più core
+// possono estrarre in contemporanea i numeri di un'unica sequenza
+inline RngState rng_ahead(uint64_t k) { return {rng.state + k * 0x9E3779B97F4A7C15ULL, rng.draws + k}; }
 inline double uniform(double a, double b) { return a + (b - a) * rnd(); }
-inline double gauss(double mean, double sigma) {
-    double u = rnd(), v = rnd();
+inline double gauss(double mean, double sigma, RngState &r = rng) {
+    const double u = rnd(r), v = rnd(r);
     return mean + sigma * std::sqrt(-2.0 * std::log(1.0 - u)) * std::cos(TAU * v);
 }
 inline int randrange(int n) { return static_cast<int>(rnd() * n); }

@@ -1,5 +1,7 @@
 #include "world.h"
 
+#include "parallel.h"
+
 #include <limits>
 
 static const double HASH_CELL = 50;    // lato delle celle per la ricerca dei vicini
@@ -377,7 +379,16 @@ void World::regrow() {
     Oasis *target = &oases[0];
     for (Oasis &o : oases)
         if (o.bacteria < target->bacteria || (o.bacteria == target->bacteria && o.fill < target->fill)) target = &o;
-    grow(*target, C::FOOD_REGROW_TOTAL * C::FOOD_UPDATE_EVERY * regrow_mult * regrow_season);
+    const double units = C::FOOD_REGROW_TOTAL * C::FOOD_UPDATE_EVERY * regrow_mult * regrow_season;
+    grow(*target, units);
+    if (huge() && C::BIG_FOOD > 1) {
+        // COLONIE ENORMI: il cibo in più ricresce dove si vive, in proporzione agli abitanti
+        double living = 0;
+        for (const Oasis &o : oases) living += o.bacteria;
+        if (living > 0)
+            for (Oasis &o : oases)
+                if (o.bacteria) grow(o, units * (C::BIG_FOOD - 1) * o.bacteria / living);
+    }
     if (has_walls)
         for (int c = 0; c < food.size(); c++)
             if (walls.a[c]) food.a[c] = 0.0;       // sui muri non cresce niente
@@ -815,8 +826,9 @@ double World::free_direction(const Bacterium &a) const {
 void World::eyes() {
     static const double FRAC[3] = {1.0 / 3, 2.0 / 3, 1.0};
     const double step = TAU / C::EYE_RAYS;
-    for (auto &p : bacteria) {
-        Bacterium &b = *p;
+    parallel(bacteria.size(), 128, [&](size_t from, size_t to) {
+    for (size_t who = from; who < to; who++) {
+        Bacterium &b = *bacteria[who];
         double close[C::EYE_RAYS][N_EYE_KINDS] = {};
         const double view = std::sqrt(b.eye_r2);
         const bool swim = b.swim_power() >= C::SWIM_SAFE, veg = !b.hunting();
@@ -864,6 +876,7 @@ void World::eyes() {
             b.eye_kind[ray] = c > 0 ? kind : static_cast<int>(EYE_NONE);
         }
     }
+    });
 }
 
 // PIANIFICARE IL VIAGGIO: sceglie l'oasi verso cui viaggiare. Punteggio = cibo /
@@ -1533,7 +1546,9 @@ void World::step() {
     neighbors_and_push();
     if (tick % I(C::EYES_EVERY) == 0) eyes();
     if (C::SOFT_BODIES)
-        for (auto &b : bacteria) b->soften();      // CORPI MORBIDI
+        parallel(bacteria.size(), 256, [&](size_t from, size_t to) {
+            for (size_t k = from; k < to; k++) bacteria[k]->soften();      // CORPI MORBIDI
+        });
     carnivores_and_corpses();
     carnivore_radio();
     protozoa.step();                               // PREDATORI ESTERNI
@@ -1561,60 +1576,70 @@ void World::step() {
     if (tick % I(C::HISTORY_EVERY) == 0) record_history();
 }
 
+// Quello che il pensiero lascia nel batterio: memoria, traccia per imparare, previsioni
+void World::absorb(Bacterium &b, const Pass &p) {
+    const Thought &t = p.thought;
+    Brain &br = b.genome->brain;
+    for (int m = 0; m < 2; m++) b.mem[m] = t.hidden[MEM_NEURONS[m]];   // MEMORIA a breve termine
+    std::copy(std::begin(t.cells), std::end(t.cells), b.cells);
+    b.focus = t.focus;
+    std::copy(std::begin(p.x), std::end(p.x), b.last_x);               // per disegnare il cervello
+    std::copy(std::begin(t.hidden), std::end(t.hidden), b.last_h);
+    b.has_last = true;
+    if (!b.has_trace) b.trace = {};
+    b.has_trace = true;
+    for (int o = 0; o < N_OUT; o++)            // traccia: variazione × neurone
+        for (int h = 0; h < N_HID; h++) b.trace[o][h] += p.noise[o] * t.hidden[h];
+    // PREVEDERE IL FUTURO: confronta i sensi di adesso con quelli previsti al
+    // tick prima; l'errore è la sorpresa e insegna a prevedere
+    if (b.has_pred) {
+        double surprise = 0;
+        for (int i = 0; i < N_PRED; i++) {
+            const double err = p.x[PREDICT[i]] - b.pred[i];
+            surprise += std::fabs(err) / N_PRED;
+            for (int h = 0; h < N_HID; h++) br.w3[i][h] += C::PREDICT_RATE * err * b.h_prev[h];
+        }
+        b.surprise += C::SURPRISE_SMOOTH * (surprise - b.surprise);
+    }
+    for (int i = 0; i < N_PRED; i++) {
+        b.pred[i] = 0;
+        for (int h = 0; h < N_HID; h++) b.pred[i] += br.w3[i][h] * t.hidden[h];
+    }
+    std::copy(std::begin(t.hidden), std::end(t.hidden), b.h_prev);
+    b.has_pred = true;
+}
+
 // 1) tutti percepiscono, 2) tutti i cervelli pensano, 3) tutti agiscono
 void World::think_and_act() {
     const size_t n = bacteria.size();
     if (passes.size() < n) passes.resize(n + n / 2);
-    for (size_t k = 0; k < n; k++) bacteria[k]->sense(*this, passes[k].x);
+    const size_t grain = arena ? n + 1 : 64;       // (nell'arena i compagni di squadra hanno lo stesso cervello)
+    parallel(n, grain, [&](size_t from, size_t to) {
+        for (size_t k = from; k < to; k++) bacteria[k]->sense(*this, passes[k].x);
+    });
     // APPRENDIMENTO: ognuno prova piccole variazioni sulle uscite (chi GIOCA di più)
-    for (size_t k = 0; k < n; k++)
-        for (double &v : passes[k].noise) v = gauss(0.0, C::LEARN_NOISE);
-    for (size_t k = 0; k < n; k++) {
-        if (bacteria[k]->playing)
-            for (double &v : passes[k].noise) v *= C::PLAY_NOISE;
-        think(bacteria[k]->genome->brain, passes[k].x, passes[k].noise, passes[k].thought);
-    }
+    parallel(n, grain, [&](size_t from, size_t to) {
+        RngState dice = rng_ahead(from * N_OUT * 2);           // (ogni variazione usa due numeri a caso)
+        for (size_t k = from; k < to; k++) {
+            for (double &v : passes[k].noise) v = gauss(0.0, C::LEARN_NOISE, dice);
+            if (bacteria[k]->playing)
+                for (double &v : passes[k].noise) v *= C::PLAY_NOISE;
+            think(bacteria[k]->genome->brain, passes[k].x, passes[k].noise, passes[k].thought);
+            absorb(*bacteria[k], passes[k]);
+        }
+    });
+    rng = rng_ahead(n * N_OUT * 2);
     const bool learn_now = tick % I(C::LEARN_EVERY) == 0;
     for (size_t k = 0; k < n; k++) {
         Bacterium &b = *bacteria[k];
-        const Pass &p = passes[k];
-        const Thought &t = p.thought;
-        Brain &br = b.genome->brain;
-        for (int m = 0; m < 2; m++) b.mem[m] = t.hidden[MEM_NEURONS[m]];   // MEMORIA a breve termine
-        std::copy(std::begin(t.cells), std::end(t.cells), b.cells);
-        b.focus = t.focus;
-        std::copy(std::begin(p.x), std::end(p.x), b.last_x);               // per disegnare il cervello
-        std::copy(std::begin(t.hidden), std::end(t.hidden), b.last_h);
-        b.has_last = true;
-        if (!b.has_trace) b.trace = {};
-        b.has_trace = true;
-        for (int o = 0; o < N_OUT; o++)            // traccia: variazione × neurone
-            for (int h = 0; h < N_HID; h++) b.trace[o][h] += p.noise[o] * t.hidden[h];
-        // PREVEDERE IL FUTURO: confronta i sensi di adesso con quelli previsti al
-        // tick prima; l'errore è la sorpresa e insegna a prevedere
-        if (b.has_pred) {
-            double surprise = 0;
-            for (int i = 0; i < N_PRED; i++) {
-                const double err = p.x[PREDICT[i]] - b.pred[i];
-                surprise += std::fabs(err) / N_PRED;
-                for (int h = 0; h < N_HID; h++) br.w3[i][h] += C::PREDICT_RATE * err * b.h_prev[h];
-            }
-            b.surprise += C::SURPRISE_SMOOTH * (surprise - b.surprise);
-        }
-        for (int i = 0; i < N_PRED; i++) {
-            b.pred[i] = 0;
-            for (int h = 0; h < N_HID; h++) b.pred[i] += br.w3[i][h] * t.hidden[h];
-        }
-        std::copy(std::begin(t.hidden), std::end(t.hidden), b.h_prev);
-        b.has_pred = true;
-        b.step(*this, t.out);
+        b.step(*this, passes[k].thought.out);
         if (!learn_now) continue;
         if (!b.dormant && b.alive) {
             // ricompensa = energia guadagnata rispetto al solito, più un premio per
             // la sorpresa (CURIOSITÀ INTRINSECA)
             const double r = (b.energy - b.learn_energy) / C::LEARN_EVERY + C::SURPRISE_REWARD * b.surprise;
             const double adv = r - b.learn_base;
-            br.learn(b.trace, adv);
+            b.genome->brain.learn(b.trace, adv);
             b.remember(adv, b.trace);              // SONNO: tiene i momenti importanti
             b.learn_base += 0.1 * (r - b.learn_base);
         }
@@ -1636,7 +1661,7 @@ void World::births_and_deaths() {
             continue;
         }
         // (una parte dei posti resta ai carnivori)
-        if (!b.can_divide() || population >= C::MAX_BACTERIA * (b.predator() ? 1.0 : C::VEG_POP_CAP)) {
+        if (!b.can_divide() || population >= max_bacteria() * (b.predator() ? 1.0 : C::VEG_POP_CAP)) {
             b.pinch = std::max(0.0, b.pinch - 1);  // ci ripensa: la strozzatura si riapre
             survivors.push_back(p);
             continue;
@@ -1722,7 +1747,7 @@ void World::decompose(const Corpse &c) {
 // --- UTILITÀ -------------------------------------------------------------------------------------
 
 void World::spawn(double x, double y) {
-    if (bacteria.size() >= C::MAX_BACTERIA) return;
+    if (bacteria.size() >= max_bacteria()) return;
     auto b = std::make_shared<Bacterium>(x, y);
     tree.check(*b, tick);                          // un ceppo nuovo è una specie nuova
     bacteria.push_back(b);
