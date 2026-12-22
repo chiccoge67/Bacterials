@@ -9,7 +9,7 @@ constexpr Color BG{12, 14, 22}, TEXT{215, 220, 230}, DIM{130, 136, 150}, WHITE{2
 
 enum class Overlay {            // MAPPE DELL'AMBIENTE (tasto T)
     None, Temperature, Ph, Toxins, Waste, Phages, Quorum, Chemo, Colonies, Oxygen, Acetate, Iron, Death,
-    Nitrogen, Moisture, Salt, Count
+    Nitrogen, Moisture, Salt, Vitamins, Aminos, Count
 };
 enum class Brush { None, Oasis, Wall, Water, Toxin, Eraser, Reward, Punish };
 extern const char *const BRUSH_NAMES[8];

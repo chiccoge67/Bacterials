@@ -97,6 +97,7 @@ void Environment::update() {
     // LA CORRENTE porta con sé quello che è sciolto nell'acqua
     for (Field *f : {&toxin, &waste, &phage}) w.currents.carry(*f, k);
 
+    w.symbiosis.update(bac, k);    // SIMBIOSI: vitamine e amminoacidi
     w.bio.update(bac, k);          // BIOLOGIA REALE: ossigeno, acetato, ferro, luce, stagioni
     w.natura.update(bac, k);
     // COLONIE: batteriocine di ogni colonia (danno per tick a ogni batterio)
@@ -143,6 +144,7 @@ void Environment::affect(Bacterium &b, int i, int j, double bacteriocin, double 
     double dmg_bio = w.bio.cell(b, i, j, k);                 // ossigeno, UV, fotosintesi, Q10...
     if (b.alive) dmg_bio += w.natura.cell(b, i, j, k);       // azoto, sale, umidità, profagi...
     if (!b.alive) return;
+    const double dmg_need = w.symbiosis.apply(b, i, j, k);   // SIMBIOSI: nutrienti che mancano
     // 6) TOSSINE: chi le produce è immune alle sue; gli altri resistono col gene
     double hurt = std::max(0.0, 1.0 - b.gene(G_resistance) - b.gene(G_toxin));
     if (b.persister) hurt = 0.0;                             // le persistenti non sentono tossine
@@ -165,6 +167,10 @@ void Environment::affect(Bacterium &b, int i, int j, double bacteriocin, double 
     if (dmg_tox + dmg_bact + dmg_bio > C::FILAMENT_DAMAGE * k && !b.filament) {
         b.filament = b.stressed = C::FILAMENT_TICKS;
         b.log(w.tick, "danneggiato: si allunga in un filamento (risposta SOS)");
+    }
+    if (dmg_need > 0 && (b.energy -= dmg_need) <= 0) {
+        b.die("carenza");
+        return;
     }
     if (dmg > 0) {
         b.energy -= dmg;

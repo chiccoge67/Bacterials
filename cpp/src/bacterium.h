@@ -225,6 +225,8 @@ struct Bacterium : Body {
     float soft[SOFT_N] = {}, soft_v[SOFT_N] = {};
     bool wobbling = false;                 // la membrana si sta muovendo
     double pinch = 0;                      // tick di strozzatura: sta per dividersi
+    double supply[2] = {1, 1};             // SIMBIOSI: scorta di vitamine e amminoacidi che arrivano da fuori
+    double nourished = 1;                  // il più scarso dei nutrienti che non fabbrica
     unsigned char ground = 0;              // TERRENO sotto di lui (un Ground), ricalcolato a ogni tick
 
     double gene(Gene g) const { return genome->genes[g]; }
@@ -234,6 +236,11 @@ struct Bacterium : Body {
     double long_rod() const { return C::SHAPES ? std::max(0.0, 2.0 * trait(T_elong) - 1.0) : 0.0; }
     double spiral() const { return C::SHAPES ? clamp(2.5 * (trait(T_curl) - 0.4), 0.0, 1.0) : 0.0; }
     int flagella() const { return C::SHAPES ? static_cast<int>(std::lround(trait(T_flagella))) : 1; }
+    // SIMBIOSI: quanto pesa sul metabolismo fabbricare i nutrienti (1 = come la media dei fondatori)
+    double synthesis() const {
+        if (C::SYMBIOSIS == 0 || predator()) return 1.0;
+        return 1.0 + C::SYMB_COST * (trait(T_vitamins) + trait(T_aminos) - TRAITS[T_vitamins].mean - TRAITS[T_aminos].mean);
+    }
     double exposed() const { return 1.0 + C::ROD_LOSS * long_rod() - C::SPHERE_SAVE * sphere(); }    // superficie
     enum Shape { Rod, LongRod, Sphere, Spiral, N_SHAPES };
     Shape shape() const;

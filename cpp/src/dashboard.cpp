@@ -441,6 +441,15 @@ void Dashboard::bodies(const World &w, const Stats &s, Rect a) {
     y = put(fmt("vortici %d   granuli di cibo portati via %.0f", static_cast<int>(w.currents.eddies.size()), s.granuli_portati),
             water.x, y, TXT);
     chart({water.x, y + 6, water.w, water.bottom() - y - 8}, w, {{"nella_corrente", "nella corrente", SERIES[0]}});
+    const Rect bond = card({x2, a.y + h + 10, half, h}, "Simbiosi");
+    bars({bond.x, bond.y, bond.w, 75}, {{"autonomi", s.autonomi}, {"dipendenti", s.dipendenti}, {"con un partner", s.in_simbiosi}}, 2);
+    std::string pairs;
+    for (size_t k = w.symbiosis.pairs.size(); k-- > 0 && pairs.size() < 40;)
+        pairs += fmt("%sS%d e S%d", pairs.empty() ? "" : ", ", w.symbiosis.pairs[k].first, w.symbiosis.pairs[k].second);
+    y = put("specie inseparabili: " + (pairs.empty() ? std::string("ancora nessuna") : pairs), bond.x, bond.y + 80, TXT);
+    y = put(fmt("vie perse %d   morti di carenza %.0f", w.symbiosis.lost, w.deaths.get("carenza")), bond.x, y, TXT);
+    chart({bond.x, y + 6, bond.w, bond.bottom() - y - 8}, w,
+          {{"dipendenti", "dipendenti", SERIES[3]}, {"in_simbiosi", "con un partner", SERIES[2]}});
 }
 
 void Dashboard::params(const World &, const Stats &, Rect a) {

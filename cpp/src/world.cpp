@@ -179,6 +179,7 @@ void World::reset() {
     prey_scent = danger_scent = cannibal_scent = Field(sw, sh);
     natura.reset();
     currents.reset();
+    symbiosis.reset();
     missions.clear();
 }
 
@@ -1663,6 +1664,7 @@ void World::births_and_deaths() {
         }
         b.log(tick, fmt("si divide: figlie #%d e #%d", daughters[0]->id, daughters[1]->id));
         sound_events.divisions++;
+        for (auto &d : daughters) symbiosis.inherit(b, *d);
         for (auto &d : daughters) {
             d->log(tick, fmt("nasce da #%d (generazione %d)", b.id, d->generation));
             if (tree.check(*d, tick)) d->log(tick, fmt("fonda una specie nuova: S%d", d->species));
@@ -1839,6 +1841,16 @@ Stats World::stats() const {
         s.in_divisione += b.pinch > 0;
         const Point water = currents.at(b.x, b.y);
         const double water_speed = std::hypot(water.x, water.y);
+        if (C::SYMBIOSIS && !pred) {
+            const int need = Symbiosis::needs(b);
+            (need ? s.dipendenti : s.autonomi)++;
+            s.carenti += b.nourished < C::SYMB_CRITICAL;
+            for (const Bacterium *o : b.crowd)
+                if (o->alive && Symbiosis::partners(b, *o)) {
+                    s.in_simbiosi++;
+                    break;
+                }
+        }
         s.nella_corrente += water_speed > 0.1;
         s.corrente_media += water_speed / one;
         if (!pred)
@@ -1904,7 +1916,7 @@ static const struct {
     COL(con_crispr),     COL(ossigeno),    COL(luce),              COL(bdellovibrio), COL(lisogeni),
     COL(diversita),      COL(gram_pos),    COL(capsulati),         COL(fase_stazionaria), COL(onnivori),
     COL(sfere),          COL(bastoncini),  COL(bastoncini_lunghi), COL(spirali),     COL(nei_cunicoli),
-    COL(nella_corrente),
+    COL(nella_corrente), COL(dipendenti),  COL(in_simbiosi),
 #undef COL
 };
 

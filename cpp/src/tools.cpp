@@ -43,7 +43,7 @@ static std::vector<std::string> files_by_date(const std::string &folder, const s
 // --- 1) SALVATAGGIO E CARICAMENTO --------------------------------------------------
 
 // Versione dei file: aumenta quando si aggiungono campi in fondo (vedi save_fields)
-static constexpr int SAVE_VERSION = 5;
+static constexpr int SAVE_VERSION = 6;
 
 // Il genoma senza i tratti, che si salvano uno per uno perché possono aumentare
 static constexpr size_t GENOME_CORE = offsetof(Genome, traits);
@@ -206,6 +206,7 @@ static void bacterium_fields(Archive &ar, Bacterium &b) {
     if (ar.version >= 3) ar(b.grazing, b.meat);
     if (ar.version >= 4) ar(b.soft, b.soft_v, b.wobbling, b.pinch);
     if (ar.version >= 5) ar(b.ground);
+    if (ar.version >= 6) ar(b.supply, b.nourished);
     bool mate = b.mate.has_value();
     ar(mate);
     if (mate) {
@@ -265,7 +266,7 @@ static void history_names(Archive &ar, World &w) {
         names.clear();                                     // l'elenco com'era allora
         for (const std::string &n : history_columns()) {
             bool then = n.rfind("tratto_", 0) != 0 && (ar.version >= 3 || n != "onnivori");
-            for (const char *later : {"sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli", "nella_corrente"})
+            for (const char *later : {"sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli", "nella_corrente", "dipendenti", "in_simbiosi"})
                 then = then && n != later;
             if (then) names.push_back(n);
         }
@@ -396,6 +397,13 @@ void save_fields(Archive &ar, World &w) {
         ar(m.state, m.id, m.began, m.moves, m.subject, m.held, m.base);
         m.id = clampi(m.id, 0, static_cast<int>(MISSIONS.size()) - 1);
     }
+    // dalla versione 6: simbiosi (nei salvataggi più vecchi tutti fabbricano tutto)
+    if (ar.version >= 6) {
+        for (Field &f : w.symbiosis.pool) ar(f);
+        ar(w.symbiosis.lost, w.symbiosis.trades);
+        ar(w.symbiosis.bonds);
+        ar(w.symbiosis.pairs);
+    } else w.symbiosis.reset();
     history_names(ar, w);
     if (ar.loading) {
         for (int c : w.elastic.gliding)

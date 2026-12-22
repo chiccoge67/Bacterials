@@ -7,6 +7,7 @@
 #include "missions.h"
 #include "natura.h"
 #include "predators.h"
+#include "symbiosis.h"
 #include "terrain.h"
 
 // OASI: una zona di cibo circolare. Il profilo (massimo al centro, 0 al bordo)
@@ -58,6 +59,7 @@ struct Stats {
     double sfere = 0, bastoncini = 0, bastoncini_lunghi = 0, spirali = 0;      // FORME (vegetariani e carnivori)
     double nel_fango = 0, nel_gel = 0, nei_cunicoli = 0, in_divisione = 0;
     double nella_corrente = 0, corrente_media = 0, granuli_portati = 0;        // ACQUA
+    double autonomi = 0, dipendenti = 0, in_simbiosi = 0, carenti = 0;         // SIMBIOSI
 };
 
 // STORICO per i grafici e i CSV: una riga ogni HISTORY_EVERY tick. Le colonne
@@ -146,6 +148,7 @@ public:
     Natura natura{*this};
     Colonies colonies{*this};
     Protozoa protozoa{*this};
+    Symbiosis symbiosis{*this};                    // SIMBIOSI: nutrienti scambiati tra specie
     SpeciesTree tree;
     Missions missions{*this};                      // MISSIONI (F2)
     double move_scale = C::MOVE_SCALE;

@@ -22,7 +22,8 @@ static constexpr int FOOD_LEVELS = 12;       // livelli di grandezza dei granuli
 const char *const BRUSH_NAMES[8] = {"nessuno", "oasi", "muro", "acqua", "tossine", "gomma", "premia", "punisci"};
 static const char *const OVERLAY_NAMES[static_cast<int>(Overlay::Count)] = {
     "nessuna", "temperatura", "pH", "tossine", "rifiuti", "fagi", "quorum", "nutrienti diffusi",
-    "colonie (batteriocine)", "ossigeno", "acetato", "ferro", "segnali di morte", "azoto", "umidità", "sale"};
+    "colonie (batteriocine)", "ossigeno", "acetato", "ferro", "segnali di morte", "azoto", "umidità", "sale",
+    "vitamine (simbiosi)", "amminoacidi (simbiosi)"};
 
 // --- colori ------------------------------------------------------------------------
 
@@ -329,6 +330,8 @@ void Renderer::draw_overlay(const World &w) {
                  {40, 120, 255}, false};
             break;
         case Overlay::Salt: s = {&w.natura.salt, 1, BLACK, {240, 240, 255}, true}; break;
+        case Overlay::Vitamins: s = {&w.symbiosis.pool[Symbiosis::Vitamins], 2, BLACK, {90, 220, 255}, true}; break;
+        case Overlay::Aminos: s = {&w.symbiosis.pool[Symbiosis::Aminos], 2, BLACK, {255, 190, 90}, true}; break;
         default: break;
     }
     const Cells c = visible_cells(C::ENV_CELL, env.ew, env.eh);
@@ -671,6 +674,22 @@ void Renderer::draw_links(const World &w) {
             const Bacterium *f = v->alarm_from;
             if (f && !v->predator() && f->alive && (visible(v->x, v->y) || visible(f->x, f->y)))
                 scr.line({120, 110, 40}, to_screen(v->x, v->y), to_screen(f->x, f->y));
+        }
+    // SIMBIOSI: un ponte tra due partner che si nutrono a vicenda, con i nutrienti in viaggio
+    if (C::SYMBIOSIS && zoom >= 0.5)
+        for (const auto &a : w.bacteria) {
+            if (!Symbiosis::needs(*a) || !visible(a->x, a->y)) continue;
+            for (const Bacterium *o : a->crowd) {
+                if (!o->alive || o->id < a->id || !Symbiosis::partners(*a, *o)) continue;
+                const Point p = to_screen(a->x, a->y), q = to_screen(o->x, o->y);
+                scr.line({70, 130, 120}, p, q);
+                const double t = std::fmod(w.tick * 0.03 + a->id * 0.37, 1.0);
+                const bool vitamins = Symbiosis::needs(*a) == 1;           // (vanno verso chi non le fabbrica)
+                const double tv = vitamins ? 1 - t : t;
+                const int size = std::max(1, I(1.5 * zoom));
+                scr.circle({90, 220, 255}, I(p.x + (q.x - p.x) * tv), I(p.y + (q.y - p.y) * tv), size);
+                scr.circle({255, 190, 90}, I(q.x + (p.x - q.x) * tv), I(q.y + (p.y - q.y) * tv), size);
+            }
         }
     // collegamenti radio tra carnivori (chi ha ricevuto una segnalazione)
     for (const auto &c : w.bacteria) {
@@ -1368,6 +1387,7 @@ int Renderer::panel_bacterium(const World &w, const Bacterium &b, int x, int y) 
     put(fmt(" energia %.1f/%.0f  acqua %.0f%%", b.energy, b.max_energy(), b.water * 100));
     put(fmt(" raggio %.1f/%.1f", b.radius, g[G_division_size]));
     if (C::SHAPES) put(fmt(" %s, %d flagelli", b.shape_name(), b.flagella()));
+    if (C::SYMBIOSIS && !b.predator()) put(fmt(" %s%s", Symbiosis::kind_name(b), b.nourished < C::SYMB_CRITICAL ? " (carente)" : ""));
     put(fmt(" vel %.2f perc %.0f eff %.2f", g[G_max_speed], g[G_sense_radius], g[G_efficiency]));
     put(fmt(" enzimi %.2f/%.2f gusto %.1f/%.1f/%.1f", g[G_protease], g[G_lipase], b.pref[0], b.pref[1], b.pref[2]),
         {240, 200, 120});

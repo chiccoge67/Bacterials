@@ -4,3 +4,5 @@
 T(elong, 0.0, 1.0, 0.5, SHAPES, "FORMA: 0 = sfera (cocco), 0.5 = bastoncino, 1 = bastoncino lungo")
 T(curl, 0.0, 1.0, 0.1, SHAPES, "FORMA: sopra 0.5 il corpo è una spirale")
 T(flagella, 0.0, 6.0, 1.0, SHAPES, "FORMA: numero di flagelli (velocità, ma costano)")
+T(vitamins, 0.0, 1.0, 0.8, SYMBIOSIS, "SIMBIOSI: sopra 0.5 fabbrica da sé le vitamine (costa energia, e un po' esce)")
+T(aminos, 0.0, 1.0, 0.8, SYMBIOSIS, "SIMBIOSI: sopra 0.5 fabbrica da sé gli amminoacidi")

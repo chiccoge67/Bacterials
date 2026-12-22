@@ -880,6 +880,24 @@ WAKE_PULL = 0.3                     # SCIA: chi segue da vicino è trascinato fi
 WAKE_LENGTH = 45                    # lunghezza della scia (px)
 CURRENT_MOTES = 260                 # granelli di polvere che mostrano la corrente (solo disegno)
 
+# --- Simbiosi ---
+SYMBIOSIS = 1                       # 1 = vitamine e amminoacidi si fabbricano, si scambiano e si può dipendere dagli altri, 0 = no
+SYMB_COST = 0.15                    # chi non fabbrica uno dei due nutrienti risparmia circa il 12% del metabolismo di base
+SYMB_LEAK = 0.02                    # quanto ne perde nell'acqua chi li fabbrica, per tick
+SYMB_DECAY = 0.9                    # quanto ne resta nell'acqua dopo ogni aggiornamento dei campi
+SYMB_UPTAKE = 0.5                   # quanto se ne può assorbire al massimo dall'acqua (1 = tutto quello che serve)
+SYMB_CONTACT = 0.2                  # quanto ne passa un vicino a contatto
+SYMB_PARTNER = 3                    # ...tre volte tanto se i due si scambiano quello che manca all'altro
+SYMB_SYNERGY = 0.25                 # con un partner accanto il cibo rende il 25% in più: ognuno fa solo la sua parte
+SYMB_STORE = 0.01                   # velocità con cui la scorta interna si riempie o si svuota (per tick)
+SYMB_ENOUGH = 0.4                   # scorta che basta per vivere bene
+SYMB_STARVED = 0.3                  # senza un nutriente crescita e resa del cibo scendono al 30%
+SYMB_CRITICAL = 0.25                # sotto un quarto del necessario comincia la carenza...
+SYMB_DAMAGE = 0.15                  # ...che toglie energia a ogni tick, fino alla morte
+SYMB_LOSS = 0.08                    # probabilità che una figlia perda la via che non le serve più
+SYMB_BOND = 40                      # scambi recenti perché due specie siano considerate inseparabili
+SYMB_MEMBERS = 6                    # ...con almeno questi batteri vivi per specie
+
 # --- Macchina del tempo (tasto F3) ---
 REWIND_EVERY = 250                  # ogni quanti tick si tiene in memoria una fotografia del mondo (0 = mai)
 REWIND_MEMORY = 400                 # memoria massima per le fotografie, in MB (circa 10-20 MB l'una; quelle vecchie si diradano)

@@ -75,7 +75,7 @@ const char *Bacterium::shape_name() const {
 double Bacterium::metabolism() const {
     double k = predator() ? C::CARNIVORE_METABOLISM : 1.0;
     double rest = resting ? C::REST_METABOLISM : 1.0;
-    double cost = rest * C::BASE_METABOLISM * radius * radius + C::MOVE_COST * (vx * vx + vy * vy) * radius +
+    double cost = rest * C::BASE_METABOLISM * radius * radius * synthesis() + C::MOVE_COST * (vx * vx + vy * vy) * radius +
                   C::SENSE_COST * gene(G_sense_radius) +
                   C::SPEED_TRAIT_COST * gene(G_max_speed) * (biofilm ? C::FLAGELLA_BIOFILM : 1.0) +
                   C::EFFICIENCY_TRAIT_COST * gene(G_efficiency)
