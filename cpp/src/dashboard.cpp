@@ -31,7 +31,7 @@ static const struct {
     {"CARNIVORE_SPEED_FACTOR", 0.3, 1.2, "velocità dei carnivori"},
     {"PREDATION_EFFICIENCY", 0.1, 1.0, "energia presa dalla preda"},
     {"CATCH_REACH", 1.0, 2.0, "balzo dei carnivori"},
-    {"OMNI_PLANT_ENERGY", 0.0, 1.0, "onnivori: resa del vegetale (preda = 1)"},
+    {"OMNI_PLANT_ENERGY", 0.0, 1.0, "onnivori: resa del vegetale"},
     {"OMNI_GRAZE_BELOW", 0.0, 1.0, "onnivori: fame per il vegetale"},
     {"TOXIN_DAMAGE", 0.0, 0.02, "danno delle tossine"},
     {"PHAGE_INFECT", 0.0, 0.05, "contagio dei fagi"},
