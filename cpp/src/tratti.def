@@ -1,0 +1,11 @@
+// TRATTI: caratteri ereditari nati solo nella versione C++. Mutano come i geni, ma
+// stanno in un elenco a parte. Ognuno esiste solo se la sua regola è accesa.
+//   T(nome, minimo, massimo, valore medio iniziale, parametro che lo accende, descrizione)
+T(elong, 0.0, 1.0, 0.5, SHAPES, "FORMA: 0 = sfera (cocco), 0.5 = bastoncino, 1 = bastoncino lungo")
+T(curl, 0.0, 1.0, 0.1, SHAPES, "FORMA: sopra 0.5 il corpo è una spirale")
+T(flagella, 0.0, 6.0, 1.0, SHAPES, "FORMA: numero di flagelli (velocità, ma costano)")
+T(vitamins, 0.0, 1.0, 0.8, SYMBIOSIS, "SIMBIOSI: sopra 0.5 fabbrica da sé le vitamine (costa energia, e un po' esce)")
+T(aminos, 0.0, 1.0, 0.8, SYMBIOSIS, "SIMBIOSI: sopra 0.5 fabbrica da sé gli amminoacidi")
+T(adhesion, 0.0, 1.0, 0.15, MULTICELL, "CORPO: sopra 0.5 le figlie restano attaccate dopo la divisione")
+T(bodysize, 2.0, 40.0, 14.0, MULTICELL, "CORPO: a quante cellule il corpo smette di crescere e fa gemme")
+T(somatic, 0.0, 1.0, 0.5, MULTICELL, "CORPO: quota di cellule che nutrono e spingono le altre senza dividersi")

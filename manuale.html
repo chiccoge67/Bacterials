@@ -17,11 +17,11 @@ ol.steps li{margin:6px 0}img{max-width:100%;border:1px solid var(--line);border-
 kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 6px;background:var(--panel);font-family:ui-monospace,Menlo,monospace;font-size:.9em}
 @media(max-width:800px){nav{position:static;width:auto}main{margin:0;padding:20px}}
 </style></head><body>
-<nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato 2026-12-21</div>
-<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
+<nav><h1>BACTERIALS</h1><div class=ver>Manuale · aggiornato 2026-12-22</div>
+<a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#terreno">Terreno vario</a><a href="#forme">Forma del corpo</a><a href="#morbidi">Corpi morbidi</a><a href="#microscopio">Microscopio</a><a href="#correnti">Acqua che si muove</a><a href="#missioni">Missioni</a><a href="#tempo">Macchina del tempo</a><a href="#simbiosi">Simbiosi</a><a href="#enormi">Colonie enormi</a><a href="#multicellulare">Vita multicellulare</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -67,8 +67,31 @@ python main.py</div>
 <tr><td><kbd>J</kbd></td><td>Esporta statistiche e genomi in CSV</td></tr>
 <tr><td><kbd>I</kbd></td><td>Segue il batterio selezionato e mostra il suo diario</td></tr>
 <tr><td><kbd>U</kbd></td><td>Suoni accesi / spenti</td></tr>
+<tr><td><kbd>Y</kbd></td><td>Microscopio (solo C++): campo chiaro, contrasto di fase, fluorescenza, vista normale</td></tr>
+<tr><td><kbd>F2</kbd></td><td>Missioni (solo C++): elenco, poi un click per cominciare</td></tr>
+<tr><td><kbd>F3</kbd></td><td>Macchina del tempo (solo C++): ← e → scelgono il momento, INVIO ci torna</td></tr>
+<tr><td><kbd>F4</kbd></td><td>Passa all'altro futuro (solo C++)</td></tr>
+<tr><td><kbd>8</kbd></td><td>Fluorescenza: cambia il gene che si illumina (solo C++)</td></tr>
 <tr><td><kbd>R</kbd></td><td>Ricomincia da capo</td></tr>
 <tr><td><kbd>ESC</kbd></td><td>Esci</td></tr></table>
+
+<h2 id="cpp">Versione C++ (più veloce)</h2>
+<p>Nella cartella <code>cpp/</code> c'è la stessa simulazione riscritta in C++ con SDL2: stesso disegno e stessi
+comandi di questo manuale. <b>È la versione su cui si lavora</b>: le regole nuove, come il
+<a href="#elastico" style="color:var(--blue)">cibo elastico</a>, ci sono solo qui. Con la popolazione piena un tick costa circa 8 millesimi di secondo invece di
+150–175 (più circa 3 per il cibo elastico): è più di <b>10 volte più veloce</b>.</p>
+<div class=formula>cd cpp
+./compila.sh
+./bacterials</div>
+<ul><li>Sul Mac serve <a href="https://brew.sh" style="color:var(--blue)">Homebrew</a>: la prima volta lo script installa da solo quello che manca
+(cmake, sdl2, sdl2_ttf).</li>
+<li><b>Cambiare le regole:</b> si modifica <code>cpp/parametri.txt</code> e si riavvia, senza ricompilare. I nomi sono gli
+stessi della tabella <a href="#parametri" style="color:var(--blue)">Tutti i parametri</a>. Una riga sbagliata viene segnalata e ignorata.</li>
+<li><b>Senza finestra:</b> <code>./bacterials --veloce 20000 --seme 3</code>.</li>
+<li><b>Salvataggi:</b> questa versione usa file suoi (<code>.bct</code>, campioni <code>.bcc</code>) nella cartella
+<code>cpp/salvataggi/</code>; quelli della versione Python non si possono caricare.</li>
+<li><b>Seme:</b> lo stesso numero dà una partita diversa da quella in Python, ma con le stesse regole.</li></ul>
+<img src="docs/screenshot_cpp.png" alt="Schermata della versione C++">
 
 <h2 id="campo">Campo, vista e minimappa</h2>
 <p>Il campo di gioco è <b>30000×20000</b> pixel virtuali. Sullo schermo se ne vede una porzione:
@@ -87,12 +110,29 @@ più grandi). Il cibo da vicino è fatto di granuli, da lontano diventa una macc
 le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
 Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
 <p>La colonia parte al centro del campo, in un'oasi, e si espande migrando da un'oasi all'altra. Per
-mantenere la simulazione fluida c'è un tetto di sicurezza di 1500 batteri (oltre il quale nessuno si divide).</p>
+mantenere la simulazione fluida c'è un tetto di sicurezza di 1500 batteri (10.000 nella versione C++), oltre il quale nessuno si divide.</p>
 
 <h2 id="mondo">Il terreno: oasi e deserti</h2>
 <p>Il campo è diviso in celle di 20×20 pixel, ognuna con una densità di nutriente da 0 a
-1 (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo verde</b>: più è grande e
+1 (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo</b>: più è grande e
 luminoso, più nutriente contiene.</p>
+<h3>Forme dei cibi (solo versione C++)</h3>
+<p>Ogni tipo di cibo ha la sua forma, oltre al colore: <b>zuccheri</b> verdi a quadrifoglio, <b>proteine</b> arancioni
+ovali, <b>grassi</b> gialli esagonali. È solo un modo di disegnarli: le regole non cambiano. Per scambiarle si cambia
+<code>FOOD_SHAPE</code> in <code>cpp/parametri.txt</code> (0 tondo, 1 quadrifoglio, 2 ovale, 3 esagono). Da molto lontano
+si vede solo il colore.</p>
+<img src="docs/forme_cibi.png" alt="Le tre forme dei cibi">
+<h3 id="elastico">Cibo elastico (solo versione C++)</h3>
+<p>I granuli non sono fissi: un batterio (o un protozoo) che passa li <b>sposta di lato</b> per farsi strada. Il granulo
+spostato urta quelli vicini, che si spostano a loro volta: la spinta si propaga intorno e si smorza. Passato il
+batterio, i granuli <b>rimbalzano</b> avanti e indietro e tornano <b>quasi</b> dov'erano. Un granulo
+mangiato non torna. Chi è fermo mangia ma non spinge. Il batterio mangia il granulo che ha davvero più vicino, anche se
+è fuori posto; la quantità di cibo non cambia.</p>
+<img src="docs/cibo_elastico.gif" alt="Un batterio attraversa un'oasi e sposta il cibo">
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>FOOD_PUSH</code></td><td class=num>0.5</td><td>forza con cui chi passa sposta il cibo (0 = il cibo resta fermo)</td></tr><tr><td><code>FOOD_PUSH_SIDE</code></td><td class=num>0.6</td><td>quanto la spinta è di lato invece che in avanti (0..1)</td></tr><tr><td><code>FOOD_SPRING</code></td><td class=num>0.03</td><td>molla che riporta il granulo al suo posto (più alta = rimbalzo più rapido)</td></tr><tr><td><code>FOOD_WAVE</code></td><td class=num>0.15</td><td>urto tra granuli vicini: quanto la spinta si propaga intorno (massimo 0.3)</td></tr><tr><td><code>FOOD_WAVE_MIN</code></td><td class=num>1</td><td>un granulo muove i vicini solo se è spostato di almeno questi pixel</td></tr><tr><td><code>FOOD_DAMPING</code></td><td class=num>0.03</td><td>attrito: più è alto, meno rimbalzi</td></tr><tr><td><code>FOOD_SHIFT_MAX</code></td><td class=num>18</td><td>spostamento massimo di un granulo (pixel, al più una cella)</td></tr><tr><td><code>FOOD_SETTLE</code></td><td class=num>0.015</td><td>quanto il posto del granulo segue lo spostamento, a ogni tick</td></tr><tr><td><code>FOOD_SETTLE_MAX</code></td><td class=num>4</td><td>il granulo torna al suo posto a meno di questi pixel</td></tr></table>
+<p>Si cambiano in <code>cpp/parametri.txt</code>; spinta, rimbalzo, onda e attrito anche dalla dashboard, mentre la
+simulazione corre. Con <code>FOOD_PUSH = 0</code> il cibo torna fermo come prima.</p>
 <h3>Oasi e deserti</h3>
 <p>Il cibo esiste solo nelle <b>oasi</b>: 60 zone circolari con raggio da 500 a
 1300 pixel, più ricche al centro e più povere ai bordi. Le oasi non sono sparse a caso: sono
@@ -388,6 +428,114 @@ cannibali e la scheda del batterio selezionato dice "CANNIBALE" e se sta puntand
 <div class=box><b>Cosa si osserva.</b> Nelle prove i primi cannibali compaiono intorno ai 2.000 tick, quando i carnivori
 sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il 3-5% dei carnivori), ma in
 8.000 tick hanno mangiato circa 460 carnivori: tengono a freno la popolazione dei carnivori senza sostituirla.</div>
+
+<h2 id="onnivori">Onnivori (solo versione C++)</h2>
+<p>Una specie a sé, soprattutto carnivora: <b>arancione con il bordo verde</b>. Caccia i vegetariani come i carnivori, ma
+con un branco e un richiamo suoi. Se non vede prede (e nessun compagno gliene segnala) e ha fame, mangia anche il
+<b>cibo vegetale</b>; appena compare una preda smette e torna a cacciare.</p>
+<ul><li><b>Un decimo dell'energia</b>: la stessa quantità di cibo rende dal vegetale un decimo di quanto renderebbe presa
+da una preda. Non servono enzimi: conta solo il tipo di cibo.</li>
+<li><b>Si vive, ma non ci si moltiplica</b>: per dividersi un onnivoro deve aver preso un po' di energia da prede o
+cadaveri. Nella prova, da solo in un'oasi senza prede, dopo 6000 tick stava al 50% di energia; un carnivoro normale all'8%.</li>
+<li><b>Come arrivano</b>: un gruppo da fuori, sul bordo dell'oasi con più prede. Se si estinguono, più tardi ne arriva
+un altro. Restano sempre onnivori: non nascono da mutazioni dei carnivori e non diventano altro.</li>
+<li>Per il resto sono carnivori: stesso metabolismo lento, stessa velocità, vita lunga; i vegetariani ne hanno paura e i
+cannibali possono mangiarli.</li></ul>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>OMNI_FOUNDERS</code></td><td class=num>12</td><td>onnivori del gruppo che arriva da fuori (0 = niente onnivori)</td></tr><tr><td><code>OMNI_FIRST</code></td><td class=num>500</td><td>arrivano a questo tick, nell&#x27;oasi con più prede</td></tr><tr><td><code>OMNI_ARRIVE_DIST</code></td><td class=num>400</td><td>a questa distanza dal suo centro</td></tr><tr><td><code>OMNI_RETURN</code></td><td class=num>3000</td><td>se si estinguono, un altro gruppo arriva dopo questi tick</td></tr><tr><td><code>OMNI_PLANT_ENERGY</code></td><td class=num>0.1</td><td>energia dal cibo vegetale, rispetto alla stessa quantità presa da una preda</td></tr><tr><td><code>OMNI_GRAZE_BELOW</code></td><td class=num>0.4</td><td>senza prede in vista, comincia a mangiare vegetale sotto il 40% di energia...</td></tr><tr><td><code>OMNI_GRAZE_STOP</code></td><td class=num>0.6</td><td>...e smette sopra il 60% (o appena vede una preda)</td></tr><tr><td><code>OMNI_MEAT_TO_DIVIDE</code></td><td class=num>60</td><td>per dividersi deve aver preso da prede o cadaveri almeno questa energia</td></tr></table>
+<img src="docs/onnivori.png" alt="Un gruppo di onnivori in un'oasi di zuccheri">
+
+<h2 id="terreno">Terreno vario (solo versione C++)</h2>
+<p>Intorno alle oasi il terreno non è più tutto uguale. Il batterio selezionato mostra nel pannello dove si trova.</p>
+<ul><li><b>Fango</b> (marrone, spesso intorno alle pozze): si nuota piano, ma è umido e si perde meno acqua.</li>
+<li><b>Gel</b> (azzurro trasparente): si nuota ancora più piano, ma fa da filtro: tossine e batteriocine arrivano indebolite
+e il Bdellovibrio rallenta.</li>
+<li><b>Rocce</b>: sono muri. Dentro ci sono <b>cunicoli</b> con un po' di muschio da mangiare: ci passa solo chi è piccolo.
+I carnivori sono più ingombranti e restano fuori quasi sempre, e da fuori non vedono chi c'è dentro; i protozoi non entrano mai.</li></ul>
+<p>Il terreno si genera con la partita: per cambiarlo si modifica <code>parametri.txt</code> e si ricomincia.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>TERRAIN</code></td><td class=num>1</td><td>1 = il terreno è vario, 0 = tutto uguale (vale per le partite nuove)</td></tr><tr><td><code>TERRAIN_MUD</code></td><td class=num>5</td><td>chiazze di fango per ogni zona fertile (metà intorno alle pozze)</td></tr><tr><td><code>TERRAIN_GEL</code></td><td class=num>4</td><td>chiazze di gel per ogni zona fertile</td></tr><tr><td><code>TERRAIN_ROCKS</code></td><td class=num>6</td><td>rocce per ogni zona fertile, vicino alle oasi</td></tr><tr><td><code>MUD_RADIUS</code></td><td class=num>180, 420</td><td>raggio di una chiazza di fango (min, max)</td></tr><tr><td><code>MUD_SPEED</code></td><td class=num>0.5</td><td>nel fango ci si muove al 50% della velocità</td></tr><tr><td><code>MUD_WATER</code></td><td class=num>0.5</td><td>...ma si perde metà dell&#x27;acqua (il fango è umido)</td></tr><tr><td><code>GEL_RADIUS</code></td><td class=num>160, 340</td><td>raggio di una chiazza di gel (min, max)</td></tr><tr><td><code>GEL_SPEED</code></td><td class=num>0.35</td><td>nel gel ci si muove al 35% della velocità</td></tr><tr><td><code>GEL_SHIELD</code></td><td class=num>0.5</td><td>...ma tossine e batteriocine fanno metà del danno</td></tr><tr><td><code>ROCK_RADIUS</code></td><td class=num>130, 280</td><td>raggio di una roccia (min, max)</td></tr><tr><td><code>CAVE_MAX_RADIUS</code></td><td class=num>9</td><td>nei cunicoli delle rocce entra solo chi ha un raggio più piccolo di questo</td></tr><tr><td><code>CAVE_HUNTER_BULK</code></td><td class=num>2</td><td>carnivori e onnivori sono più ingombranti: il loro raggio conta il doppio</td></tr><tr><td><code>CAVE_FOOD</code></td><td class=num>0.35</td><td>nutriente nelle camere in fondo ai cunicoli (muschio) all&#x27;inizio</td></tr></table>
+<img src="docs/terreno.png" alt="A sinistra una roccia con i suoi cunicoli, a destra gel e rocce visti da lontano">
+
+<h2 id="forme">Forma del corpo ereditaria (solo versione C++)</h2>
+<p>La forma passa alle figlie e muta come gli altri geni. Ogni colonia fondatrice parte con la sua; poi decide la selezione.</p>
+<table><tr><th>Forma</th><th>Vantaggio</th><th>Costo</th></tr>
+<tr><td>Sfera</td><td>poca superficie: perde meno acqua e assorbe meno tossine</td><td>nuota più piano</td></tr>
+<tr><td>Bastoncino</td><td colspan=2>la forma di partenza, senza vantaggi né costi</td></tr>
+<tr><td>Bastoncino lungo</td><td>assorbe più cibo; i protozoi spesso non riescono a inghiottirlo</td><td>perde più acqua, assorbe più tossine, gira piano</td></tr>
+<tr><td>Spirale</td><td>si avvita: fango e gel quasi non la rallentano</td><td>mangia un po' meno</td></tr>
+<tr><td>Flagelli (0–6)</td><td>ognuno dà velocità</td><td>ognuno consuma energia a ogni tick</td></tr></table>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>SHAPES</code></td><td class=num>1</td><td>1 = la forma si eredita e ha vantaggi e costi, 0 = tutti bastoncini uguali</td></tr><tr><td><code>SPHERE_SPEED</code></td><td class=num>0.2</td><td>una sfera è più lenta del 20%...</td></tr><tr><td><code>SPHERE_SAVE</code></td><td class=num>0.35</td><td>...ma perde meno acqua e subisce meno tossine del 35% (poca superficie)</td></tr><tr><td><code>ROD_EAT</code></td><td class=num>0.2</td><td>un bastoncino lungo assorbe il 20% di cibo in più (tanta superficie)...</td></tr><tr><td><code>ROD_LOSS</code></td><td class=num>0.3</td><td>...ma perde più acqua e subisce più tossine del 30%</td></tr><tr><td><code>ROD_TURN</code></td><td class=num>0.3</td><td>...e gira il 30% più piano</td></tr><tr><td><code>ROD_GRAZE</code></td><td class=num>0.5</td><td>...e un protozoo non riesce a inghiottirlo una volta su due</td></tr><tr><td><code>SPIRAL_GRIP</code></td><td class=num>0.9</td><td>una spirale annulla il 90% del rallentamento di fango e gel (si avvita)</td></tr><tr><td><code>SPIRAL_EAT</code></td><td class=num>0.12</td><td>...ma mangia il 12% in meno</td></tr><tr><td><code>FLAGELLUM_SPEED</code></td><td class=num>0.07</td><td>ogni flagello oltre il primo: +7% di velocità (senza flagelli -7%)</td></tr><tr><td><code>FLAGELLUM_COST</code></td><td class=num>0.02</td><td>energia per tick di ogni flagello oltre il primo</td></tr></table>
+
+<h2 id="morbidi">Corpi morbidi (solo versione C++)</h2>
+<p>La membrana è fatta di 16 punti legati da molle. Un urto la ammacca dove è arrivato il colpo, l'ammaccatura si allarga
+ai punti vicini e poi il corpo vibra e torna in forma. Chi nuota veloce si allunga un po'. Quando un batterio è pronto a dividersi si
+<b>strozza</b> al centro per qualche istante, muovendosi piano, e solo alla fine diventa due; se nel frattempo resta senza
+energia o acqua ci ripensa e la strozzatura si riapre.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>SOFT_BODIES</code></td><td class=num>1</td><td>1 = i corpi si deformano e si strozzano dividendosi, 0 = rigidi</td></tr><tr><td><code>SOFT_DENT</code></td><td class=num>0.5</td><td>quanto un urto ammacca il corpo</td></tr><tr><td><code>SOFT_SPRING</code></td><td class=num>0.06</td><td>forza con cui il corpo torna alla sua forma</td></tr><tr><td><code>SOFT_WAVE</code></td><td class=num>0.1</td><td>quanto l&#x27;ammaccatura si allarga lungo la membrana</td></tr><tr><td><code>SOFT_DAMPING</code></td><td class=num>0.12</td><td>attrito interno: più è alto, meno il corpo vibra</td></tr><tr><td><code>SOFT_STRETCH</code></td><td class=num>0.1</td><td>allungamento quando nuota veloce</td></tr><tr><td><code>SOFT_SQUEEZE</code></td><td class=num>0.25</td><td>nella calca i corpi si lasciano schiacciare: gli urti spingono il 25% in meno</td></tr><tr><td><code>DIVIDE_TICKS</code></td><td class=num>45</td><td>tick per strozzarsi in due (0 = divisione istantanea)</td></tr><tr><td><code>DIVIDE_SPEED</code></td><td class=num>0.4</td><td>mentre si divide si muove al 40% della velocità</td></tr></table>
+
+<h2 id="microscopio">Grafica da microscopio (solo versione C++)</h2>
+<p>Il tasto <kbd>Y</kbd> cambia l'oculare. Cambia solo il disegno, non le regole.</p>
+<ul><li><b>Campo chiaro</b>: sfondo illuminato, corpi trasparenti con membrana, DNA e ribosomi; i grumi di riserva si vedono come puntini chiari.</li>
+<li><b>Contrasto di fase</b>: fondo grigio e alone luminoso intorno alle cellule.</li>
+<li><b>Fluorescenza</b>: buio, e brilla quello che si è marcato. Il tasto <kbd>8</kbd> cambia il colorante: colonie, velocità, tossine, batteriocine, resistenza, fotosintesi, respirazione, nuoto, capsula, cacciatori di protozoi;
+più il gene è forte, più la cellula è luminosa.</li></ul>
+<p>Alcuni batteri sono fuori fuoco, come in un vetrino vero. Il disegno costa di più: circa 20–40 millesimi di secondo a fotogramma invece di 2–8.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>MICRO_BLUR</code></td><td class=num>1</td><td>sfocatura dello sfondo e dei batteri fuori fuoco (0 = tutto nitido)</td></tr><tr><td><code>MICRO_DEPTH</code></td><td class=num>0.35</td><td>frazione dei batteri fuori fuoco</td></tr><tr><td><code>MICRO_VIGNETTE</code></td><td class=num>0.75</td><td>quanto si scurisce il bordo dell&#x27;oculare</td></tr><tr><td><code>MICRO_GLOW</code></td><td class=num>1</td><td>alone della fluorescenza</td></tr></table>
+<img src="docs/microscopio.png" alt="Lo stesso punto in vista normale, campo chiaro, contrasto di fase e fluorescenza">
+
+<h2 id="correnti">Acqua che si muove (solo versione C++)</h2>
+<p>Tutto il campo è un velo d'acqua. I fiumi e i vortici la mettono in moto, gira intorno alle rocce e ai muri e non si
+accumula da nessuna parte. I vortici nascono, vagano e si spengono.</p>
+<ul><li>La corrente <b>trascina i batteri</b>, anche quelli fermi, e sposta lentamente il cibo, le tossine, i rifiuti e i fagi. Il cibo si sposta, ma la quantità totale non cambia.</li>
+<li>Chi nuota smuove l'acqua e lascia una <b>scia</b>: chi lo segue da vicino avanza con meno fatica.</li>
+<li>Sul campo si vedono pulviscolo che segue la corrente e le scie dietro ai nuotatori.</li></ul>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>CURRENTS</code></td><td class=num>1</td><td>1 = correnti, vortici e scie, 0 = acqua ferma</td></tr><tr><td><code>CURRENT_CELL</code></td><td class=num>100</td><td>lato di una cella dell&#x27;acqua (px; ENV_CELL deve esserne un multiplo)</td></tr><tr><td><code>CURRENT_SPEED</code></td><td class=num>0.35</td><td>velocità dell&#x27;acqua al bordo di un vortice (px per tick; un batterio nuota a circa 1)</td></tr><tr><td><code>CURRENT_CARRY</code></td><td class=num>1</td><td>quanto la corrente trascina i batteri (0 = per niente, 1 = del tutto)</td></tr><tr><td><code>CURRENT_DRAG</code></td><td class=num>0.05</td><td>quanto in fretta l&#x27;acqua si ferma da sola</td></tr><tr><td><code>CURRENT_VISCOSITY</code></td><td class=num>0.1</td><td>quanto il moto si allarga all&#x27;acqua vicina</td></tr><tr><td><code>CURRENT_STIR</code></td><td class=num>2</td><td>quanto chi nuota smuove l&#x27;acqua intorno</td></tr><tr><td><code>CURRENT_FOOD</code></td><td class=num>0.4</td><td>quanto la corrente porta via i granuli di cibo (0 = restano dove sono)</td></tr><tr><td><code>CURRENT_CHEMISTRY</code></td><td class=num>8</td><td>quanto la corrente porta via tossine, rifiuti e fagi</td></tr><tr><td><code>CURRENT_EDDIES</code></td><td class=num>24</td><td>quanti vortici ci sono sul campo</td></tr><tr><td><code>CURRENT_MOTES</code></td><td class=num>260</td><td>granelli di polvere che mostrano la corrente (solo disegno)</td></tr><tr><td><code>EDDY_RADIUS</code></td><td class=num>250, 700</td><td>raggio di un vortice (min, max)</td></tr><tr><td><code>EDDY_LIFE</code></td><td class=num>4000</td><td>durata media di un vortice, in tick</td></tr><tr><td><code>EDDY_WANDER</code></td><td class=num>0.15</td><td>velocità con cui un vortice si sposta (px per tick)</td></tr><tr><td><code>WAKE_PULL</code></td><td class=num>0.3</td><td>SCIA: chi segue da vicino è trascinato fino al 30% della velocità di chi sta davanti</td></tr><tr><td><code>WAKE_LENGTH</code></td><td class=num>45</td><td>lunghezza della scia (px)</td></tr></table>
+
+<h2 id="missioni">Missioni (solo versione C++)</h2>
+<p><kbd>F2</kbd> apre l'elenco. Ogni missione comincia da un mondo nuovo, preparato apposta. Ogni click che cambia il campo costa un
+intervento; meno ne usi, più <b>stelle</b> ricevi (fino a tre). Premi e pennelli sono quelli di sempre.</p>
+<table><tr><th>Missione</th><th>Obiettivo</th></tr>
+<tr><td>L'ultima famiglia</td><td>Restano 6 batteri di una colonia, con i carnivori vicini: portala a 60</td></tr>
+<tr><td>Epidemia</td><td>Elimina il ceppo patogeno con l'antibiotico, o alla fine tienilo sotto i 150 batteri, senza dimezzare i sani. Chi sopravvive a una dose diventa più resistente e lo trasmette alle figlie</td></tr>
+<tr><td>L'altra riva</td><td>12 traversate del fiume</td></tr>
+<tr><td>Equilibrio</td><td>Almeno 450 vegetariani e 250 carnivori insieme per 1000 tick di fila</td></tr>
+<tr><td>Allevatore di spirali</td><td>Porta le spirali a 250</td></tr>
+<tr><td>La grande siccità</td><td>Almeno 40 batteri vivi alla fine</td></tr></table>
+
+<h2 id="tempo">Macchina del tempo (solo versione C++)</h2>
+<p>La simulazione si fotografa da sola a intervalli regolari. Con <kbd>F3</kbd> si apre la linea del tempo, con ← e → si sceglie un
+momento e con <kbd>INVIO</kbd> ci si torna. Il futuro che lasci non va perso: cambia un parametro nella dashboard, lascia
+correre, e i grafici mostrano <b>i due futuri uno sopra l'altro</b>, con l'elenco dei parametri diversi. <kbd>F4</kbd> passa da uno
+all'altro. Se non cambi niente, il futuro si ripete identico.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>REWIND_EVERY</code></td><td class=num>250</td><td>ogni quanti tick si tiene in memoria una fotografia del mondo (0 = mai)</td></tr><tr><td><code>REWIND_MEMORY</code></td><td class=num>600</td><td>memoria massima per le fotografie, in MB (circa 10-40 MB l&#x27;una; quelle vecchie si diradano)</td></tr></table>
+<img src="docs/tempo.png" alt="La linea del tempo con i due futuri a confronto">
+
+<h2 id="simbiosi">Simbiosi (solo versione C++)</h2>
+<p>Ogni vegetariano ha bisogno di <b>vitamine</b> e di <b>amminoacidi</b>. All'inizio tutti se li fabbricano da soli, e una parte
+esce dalla cellula: finisce nell'acqua e ai vicini.</p>
+<ol class=steps>
+<li><b>Perdita</b>: se un nutriente arriva già da fuori in abbondanza, una figlia può nascere senza la via che lo fabbrica. Risparmia energia, ma da quel momento dipende dagli altri, e fonda una specie nuova.</li>
+<li><b>Coppia</b>: chi non fa le vitamine e chi non fa gli amminoacidi si cercano, si nutrono a contatto e insieme rendono di più. Sul campo li unisce un ponte, con i nutrienti in viaggio (azzurro vitamine, arancio amminoacidi).</li>
+<li><b>Dipendenza</b>: separati, crescono piano e poi muoiono di <i>carenza</i>. Quando due specie si scambiano abbastanza nutrienti le notizie le dichiarano inseparabili.</li></ol>
+<p>Carnivori e onnivori trovano tutto nelle prede. Le due mappe dei nutrienti sono in fondo al giro del tasto <kbd>T</kbd>.</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>SYMBIOSIS</code></td><td class=num>1</td><td>1 = vitamine e amminoacidi si fabbricano, si scambiano e si può dipendere dagli altri, 0 = no</td></tr><tr><td><code>SYMB_COST</code></td><td class=num>0.15</td><td>chi non fabbrica uno dei due nutrienti risparmia circa il 12% del metabolismo di base</td></tr><tr><td><code>SYMB_LEAK</code></td><td class=num>0.02</td><td>quanto ne perde nell&#x27;acqua chi li fabbrica, per tick</td></tr><tr><td><code>SYMB_DECAY</code></td><td class=num>0.9</td><td>quanto ne resta nell&#x27;acqua dopo ogni aggiornamento dei campi</td></tr><tr><td><code>SYMB_UPTAKE</code></td><td class=num>0.5</td><td>quanto se ne può assorbire al massimo dall&#x27;acqua (1 = tutto quello che serve)</td></tr><tr><td><code>SYMB_CONTACT</code></td><td class=num>0.2</td><td>quanto ne passa un vicino a contatto</td></tr><tr><td><code>SYMB_PARTNER</code></td><td class=num>3</td><td>...tre volte tanto se i due si scambiano quello che manca all&#x27;altro</td></tr><tr><td><code>SYMB_SYNERGY</code></td><td class=num>0.25</td><td>con un partner accanto il cibo rende il 25% in più: ognuno fa solo la sua parte</td></tr><tr><td><code>SYMB_STORE</code></td><td class=num>0.01</td><td>velocità con cui la scorta interna si riempie o si svuota (per tick)</td></tr><tr><td><code>SYMB_ENOUGH</code></td><td class=num>0.4</td><td>scorta che basta per vivere bene</td></tr><tr><td><code>SYMB_STARVED</code></td><td class=num>0.3</td><td>senza un nutriente crescita e resa del cibo scendono al 30%</td></tr><tr><td><code>SYMB_CRITICAL</code></td><td class=num>0.25</td><td>sotto un quarto del necessario comincia la carenza...</td></tr><tr><td><code>SYMB_DAMAGE</code></td><td class=num>0.15</td><td>...che toglie energia a ogni tick, fino alla morte</td></tr><tr><td><code>SYMB_LOSS</code></td><td class=num>0.08</td><td>probabilità che una figlia perda la via che non le serve più</td></tr><tr><td><code>SYMB_BOND</code></td><td class=num>40</td><td>scambi recenti perché due specie siano considerate inseparabili</td></tr><tr><td><code>SYMB_MEMBERS</code></td><td class=num>6</td><td>...con almeno questi batteri vivi per specie</td></tr></table>
+
+<h2 id="enormi">Colonie enormi (solo versione C++)</h2>
+<p>Il limite passa da 1.500 a 10.000 batteri, e dove si vive ricresce più cibo. Nelle prove la popolazione si ferma da sola
+tra 5.000 e 7.000 batteri, tenuta a freno da carnivori, protozoi, virus e vecchiaia. I sensi, i cervelli, gli occhi, le membrane e il cibo elastico sono calcolati da
+tutti i core insieme; la partita è identica, numero per numero, anche con un core solo. Nelle missioni vale il limite normale.</p>
+<p>Con tanti batteri ogni tick costa di più: nelle prove, con 4 core, 40–60 millesimi di secondo contro i 14 di 1.300 batteri. Se il computer fatica, abbassa <code>BIG_COLONIES</code> (0 = come prima).</p>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>BIG_COLONIES</code></td><td class=num>10000</td><td>quanti batteri possono vivere insieme (0 = MAX_BACTERIA)</td></tr><tr><td><code>BIG_FOOD</code></td><td class=num>10</td><td>con le colonie enormi ricresce dieci volte tanto cibo; quello in più, dove si vive</td></tr><tr><td><code>THREADS</code></td><td class=num>0</td><td>core del computer da usare (0 = tutti, 1 = uno solo; la partita non cambia)</td></tr></table>
+
+<h2 id="multicellulare">Vita multicellulare (solo versione C++)</h2>
+<p>Una mutazione rara rende la membrana <b>adesiva</b>: le figlie restano legate, come nel lievito a fiocco di neve, e nasce un corpo.</p>
+<ul><li>Il corpo <b>si muove insieme</b> e fa passare energia e acqua da una cellula all'altra.</li>
+<li>Da quattro cellule in su <b>si divide i compiti</b>: il <b>soma</b>, all'esterno, nuota e nutre gli altri ma non si divide; il <b>germe</b>, al centro (nocciolo dorato), cresce in fretta e si divide per tutti.</li>
+<li>Un corpo è troppo grosso per un carnivoro da solo, e i protozoi non riescono a inghiottirlo.</li>
+<li>Arrivato alla sua misura fa <b>gemme</b>: la figlia seguente si stacca e comincia un corpo nuovo.</li>
+<li>Adesione, misura e quota di soma si ereditano e mutano. Una cellula che perde l'adesione se ne va. Solo i vegetariani formano corpi.</li></ul>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr><tr><td><code>MULTICELL</code></td><td class=num>1</td><td>1 = le figlie possono restare unite e formare un corpo, 0 = tutti separati</td></tr><tr><td><code>MULTI_JUMP</code></td><td class=num>0.005</td><td>probabilità che una figlia nasca con la membrana adesiva</td></tr><tr><td><code>MULTI_COST</code></td><td class=num>0.05</td><td>la membrana adesiva costa fino al 5% del metabolismo di base</td></tr><tr><td><code>MULTI_SPRING</code></td><td class=num>0.35</td><td>forza dei legami tra cellule</td></tr><tr><td><code>MULTI_BREAK</code></td><td class=num>2.5</td><td>un legame tirato oltre 2.5 volte la sua lunghezza si rompe</td></tr><tr><td><code>MULTI_COHESION</code></td><td class=num>0.3</td><td>quanto le cellule di un corpo si muovono insieme</td></tr><tr><td><code>MULTI_SHARE</code></td><td class=num>0.05</td><td>quanta energia e acqua passa lungo un legame a ogni tick</td></tr><tr><td><code>MULTI_FEED</code></td><td class=num>0.25</td><td>quanto il soma si priva per nutrire il germe (frazione dell&#x27;energia massima)</td></tr><tr><td><code>MULTI_JOBS_MIN</code></td><td class=num>4</td><td>da quante cellule in su il corpo si divide i compiti</td></tr><tr><td><code>MULTI_JOBS_EVERY</code></td><td class=num>20</td><td>ogni quanti tick si ridistribuiscono i compiti</td></tr><tr><td><code>MULTI_SWIM</code></td><td class=num>0.25</td><td>le cellule del soma nuotano il 25% più forte</td></tr><tr><td><code>MULTI_GERM_GROW</code></td><td class=num>1</td><td>le cellule del germe, nutrite dalle altre, crescono due volte più in fretta</td></tr><tr><td><code>MULTI_BULK</code></td><td class=num>0.12</td><td>ogni compagna di corpo fa sembrare una cellula il 12% più grossa ai carnivori</td></tr><tr><td><code>MULTI_ENGULF</code></td><td class=num>5</td><td>da quante cellule in su un protozoo non riesce più a inghiottirle</td></tr><tr><td><code>MULTI_NEWS</code></td><td class=num>6</td><td>da quante cellule in su un corpo finisce nelle notizie</td></tr></table>
+<img src="docs/multicellulare.png" alt="A sinistra un corpo di 22 cellule saldate, con i nuclei dorati del germe; a destra batteri in gruppo">
 
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>
@@ -1878,7 +2026,21 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Terzo blocco: l&#x27;elenco delle migliorie arriva a 200 (zolfo e chemiolitotrofi, riciclo di azoto e ferro, uccidi il vincitore, spegnitori di quorum, beta-lattamasi, notti fredde, vento di stagione, rete alimentare...). Le migliorie sono raggruppate per argomento.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Vita multicellulare (solo C++): cellule che restano unite dopo la divisione, con soma, germe e gemme.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Colonie enormi (solo C++): fino a 10.000 batteri, con il lavoro diviso tra i core del computer.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Simbiosi (solo C++): vitamine e amminoacidi scambiati tra specie, che finiscono per dipendere l&#x27;una dall&#x27;altra.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Macchina del tempo (solo C++, tasto F3): si torna indietro, si cambia un parametro e si confrontano i due futuri.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Missioni (solo C++, tasto F2): sei partite con un obiettivo, un tempo e un numero limitato di interventi.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Acqua che si muove (solo C++): correnti e vortici trascinano batteri, cibo e sostanze; chi nuota lascia una scia che aiuta chi lo segue.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Grafica da microscopio (solo C++, tasto Y): campo chiaro, contrasto di fase e fluorescenza dei geni (tasto 8 cambia il gene).</td></tr>
+<tr><td class=num>2026-12-22</td><td>Corpi morbidi (solo C++): negli urti i batteri si ammaccano e tornano in forma; prima di dividersi si allungano e si strozzano in due.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Forma del corpo ereditaria (solo C++): sfere, bastoncini corti e lunghi, spirali e numero di flagelli, ognuna con vantaggi e costi.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Terreno vario (solo C++): fango, gel, rocce e cunicoli dove i piccoli si nascondono.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Forme dei cibi (solo C++): zuccheri a quadrifoglio, proteine ovali, grassi esagonali.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Onnivori (solo C++): una specie nuova che caccia prede e, quando non ne trova, mangia anche il cibo vegetale, che le rende un decimo. Arriva da fuori in gruppo; arancione con il bordo verde.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Cibo elastico (solo nella versione C++): chi passa sposta i granuli di cibo, l&#x27;urto si propaga a quelli intorno, poi i granuli rimbalzano e tornano quasi al loro posto, se nessuno li ha mangiati. Da oggi si lavora solo sulla versione C++: quella Python resta ferma a prima di questa regola.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Versione C++ con SDL2 nella cartella cpp/: stesse regole, stesso disegno e stessi comandi, circa 20 volte più veloce. Le regole si cambiano in cpp/parametri.txt senza ricompilare. Le regole non sono cambiate e la versione Python resta.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Terzo blocco: l&#x27;elenco delle migliorie arriva a 200 (zolfo e chemiolitotrofi, riciclo di azoto e ferro, uccidi il vincitore, spegnitori di quorum, beta-lattamasi, notti fredde, vento di stagione, rete alimentare...). Le migliorie sono raggruppate per argomento.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Natura: altre 89 migliorie (Bdellovibrio, fagi temperati, siringa T6SS, parete di Gram e capsula, azoto e azotofissatori, umidità, sale, sorgente calda, acclimatazione, fase stazionaria, corpi fruttiferi, vento sulle spore, protozoi che evolvono, notizie in diretta, record, indice di diversità, foto con F12).</td></tr>
 <tr><td class=num>2026-12-22</td><td>Biologia reale: 200 regole numerate prese dai batteri veri (ossigeno, luce, stagioni, fase di latenza, persistenti, filamenti, sciamatura, siderofori, CRISPR, trasduzione, fermentazione, diauxia, ...). Sesta scheda della dashboard, nuove mappe ed eventi; i nuotatori esplorano i fiumi per colonizzare l&#x27;altra riva; cacciatori di protozoi più velenosi.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Dashboard (tasto TAB) con 5 schede e parametri modificabili in tempo reale.</td></tr>
