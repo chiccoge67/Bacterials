@@ -128,12 +128,12 @@ void Protozoa::step() {
                             p.hit = true;
                             b.energy = std::min(b.max_energy(), b.energy + dmg * C::HUNTER_GAIN);
                         }
-                        if (p.digest == 0) bite(p, ptr, hunter);
+                        if (p.digest == 0 && b.body_size < C::MULTI_ENGULF) bite(p, ptr, hunter);
                     } else if (!(hunter && p.infected)) {
                         // PASCOLO SELETTIVO: preferisce le prede piccole ed evita le velenose
                         double score = d2 * std::pow(b.radius / C::GRAZE_SMALL, p.small_k) *
                                        (1.0 + C::PROTO_TOXIC * b.gene(G_toxin));
-                        if (score < best_d) {
+                        if (score < best_d && b.body_size < C::MULTI_ENGULF) {
                             best = &b;
                             best_d = score;
                         }

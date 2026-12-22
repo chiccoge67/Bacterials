@@ -75,7 +75,7 @@ const char *Bacterium::shape_name() const {
 double Bacterium::metabolism() const {
     double k = predator() ? C::CARNIVORE_METABOLISM : 1.0;
     double rest = resting ? C::REST_METABOLISM : 1.0;
-    double cost = rest * C::BASE_METABOLISM * radius * radius * synthesis() + C::MOVE_COST * (vx * vx + vy * vy) * radius +
+    double cost = rest * C::BASE_METABOLISM * radius * radius * (synthesis() + glue()) + C::MOVE_COST * (vx * vx + vy * vy) * radius +
                   C::SENSE_COST * gene(G_sense_radius) +
                   C::SPEED_TRAIT_COST * gene(G_max_speed) * (biofilm ? C::FLAGELLA_BIOFILM : 1.0) +
                   C::EFFICIENCY_TRAIT_COST * gene(G_efficiency)
@@ -850,7 +850,7 @@ bool Bacterium::can_eat(const Bacterium &prey) const {
            && !(prey.predator() && is_kin(prey))       // i parenti non si mangiano
            && !fooled_by(prey)                         // crede che sia morto
            && (!prey.predator() || cannibal())         // solo i cannibali mangiano carnivori
-           && digest == 0 && prey.radius <= radius * ratio;
+           && digest == 0 && prey.bulk() <= radius * ratio;
 }
 
 // Mangia un pezzo di cadavere (ogni tick finché lo tocca)
@@ -921,10 +921,10 @@ void Bacterium::soften() {
 bool Bacterium::can_divide() const {
     return alive && !infected && !dormant && !bdello && cooldown == 0 &&
            radius >= gene(G_division_size) * bio_divsize && energy >= C::DIVISION_MIN_ENERGY &&
-           !filament && !persister                   // SOS e persistenti
+           !soma && !filament && !persister                   // SOS e persistenti
            && (!omnivore() || meat >= C::OMNI_MEAT_TO_DIVIDE)    // il vegetale basta solo per vivere
            && water >= C::DIV_WATER_MIN              // niente divisione senz'acqua
-           && neighbors < C::CONTACT_INHIBIT;        // inibizione da contatto
+           && neighbors - (body_size - 1) < C::CONTACT_INHIBIT;        // inibizione da contatto
 }
 
 // Scissione binaria: due figlie con metà energia e metà area ciascuna. Ogni

@@ -667,6 +667,19 @@ void Renderer::draw_corpses(const World &w) {
     }
 }
 
+// CORPI: le cellule dello stesso organismo sono saldate
+void Renderer::draw_bonds(const World &w) {
+    for (const Multicell::Bond &bond : w.multicell.bonds) {
+        const Bacterium &a = *bond.a, &b = *bond.b;
+        if (!a.alive || !b.alive || (!visible(a.x, a.y) && !visible(b.x, b.y))) continue;
+        const Point p = to_screen(a.x, a.y), q = to_screen(b.x, b.y);
+        const double d = std::hypot(q.x - p.x, q.y - p.y), side = std::min(a.radius, b.radius) * zoom * 0.6;
+        if (side < 1 || d < 1) continue;
+        const double nx = -(q.y - p.y) / d * side, ny = (q.x - p.x) / d * side;
+        scr.polygon(half(body_color(a)), {{p.x + nx, p.y + ny}, {q.x + nx, q.y + ny}, {q.x - nx, q.y - ny}, {p.x - nx, p.y - ny}});
+    }
+}
+
 void Renderer::draw_links(const World &w) {
     // passaggi dell'allarme tra vegetariani (linee gialle tenui)
     if (zoom >= 0.3)
@@ -675,6 +688,7 @@ void Renderer::draw_links(const World &w) {
             if (f && !v->predator() && f->alive && (visible(v->x, v->y) || visible(f->x, f->y)))
                 scr.line({120, 110, 40}, to_screen(v->x, v->y), to_screen(f->x, f->y));
         }
+    draw_bonds(w);
     // SIMBIOSI: un ponte tra due partner che si nutrono a vicenda, con i nutrienti in viaggio
     if (C::SYMBIOSIS && zoom >= 0.5)
         for (const auto &a : w.bacteria) {
@@ -775,6 +789,8 @@ void Renderer::draw_bacterium(const World &w, const Bacterium &b) {
     const double ch = std::cos(b.heading), sh = std::sin(b.heading);
     if (b.role != Role::None && r >= 2.5)                                  // SPECIALIZZAZIONE: un puntino sul dorso
         scr.circle(role_color(b.role), I(p.x - ch * r * 0.8), I(p.y - sh * r * 0.8), std::max(1, I(r * 0.25)));
+    if (b.body_size >= C::MULTI_JOBS_MIN && r >= 2.5 && !b.soma)           // GERME: un nocciolo dorato
+        scr.circle(GOLD, px, py, std::max(2, I(r * 0.5)), std::max(1, I(r * 0.15)));
     if (b.infected) scr.polygon(INFECT_COLOR, pts, std::max(1, I(z)));     // infettato da un fago: bordo viola
     if (r < 3.5) return;                                                   // lontano: niente dettagli
 
@@ -1388,6 +1404,7 @@ int Renderer::panel_bacterium(const World &w, const Bacterium &b, int x, int y) 
     put(fmt(" raggio %.1f/%.1f", b.radius, g[G_division_size]));
     if (C::SHAPES) put(fmt(" %s, %d flagelli", b.shape_name(), b.flagella()));
     if (C::SYMBIOSIS && !b.predator()) put(fmt(" %s%s", Symbiosis::kind_name(b), b.nourished < C::SYMB_CRITICAL ? " (carente)" : ""));
+    if (b.body_size > 1) put(fmt(" corpo di %d cellule%s", b.body_size, b.body_size < C::MULTI_JOBS_MIN ? "" : b.soma ? ", soma" : ", germe"), GOLD);
     put(fmt(" vel %.2f perc %.0f eff %.2f", g[G_max_speed], g[G_sense_radius], g[G_efficiency]));
     put(fmt(" enzimi %.2f/%.2f gusto %.1f/%.1f/%.1f", g[G_protease], g[G_lipase], b.pref[0], b.pref[1], b.pref[2]),
         {240, 200, 120});

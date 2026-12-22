@@ -11,6 +11,7 @@ static int check(bool ok, const std::string &what) {
 }
 
 int main(int argc, char **argv) {
+    C::THREADS = 1;                                // (così si possono lanciare più semi insieme)
     const uint64_t seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 1;
     int bad = 0;
     World w;

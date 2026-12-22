@@ -40,6 +40,9 @@ def cpp_table(*prefixes):
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Vita multicellulare (solo C++): cellule che restano unite dopo la divisione, con soma, germe e gemme."),
+    ("2026-12-22", "Colonie enormi (solo C++): fino a 10.000 batteri, con il lavoro diviso tra i core del computer."),
+    ("2026-12-22", "Simbiosi (solo C++): vitamine e amminoacidi scambiati tra specie, che finiscono per dipendere l'una dall'altra."),
     ("2026-12-22", "Macchina del tempo (solo C++, tasto F3): si torna indietro, si cambia un parametro e si confrontano "
                    "i due futuri."),
     ("2026-12-22", "Missioni (solo C++, tasto F2): sei partite con un obiettivo, un tempo e un numero limitato di interventi."),
@@ -345,7 +348,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#terreno">Terreno vario</a><a href="#forme">Forma del corpo</a><a href="#morbidi">Corpi morbidi</a><a href="#microscopio">Microscopio</a><a href="#correnti">Acqua che si muove</a><a href="#missioni">Missioni</a><a href="#tempo">Macchina del tempo</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#terreno">Terreno vario</a><a href="#forme">Forma del corpo</a><a href="#morbidi">Corpi morbidi</a><a href="#microscopio">Microscopio</a><a href="#correnti">Acqua che si muove</a><a href="#missioni">Missioni</a><a href="#tempo">Macchina del tempo</a><a href="#simbiosi">Simbiosi</a><a href="#enormi">Colonie enormi</a><a href="#multicellulare">Vita multicellulare</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -434,7 +437,7 @@ più grandi). Il cibo da vicino è fatto di granuli, da lontano diventa una macc
 le oasi, i vegetariani come punti azzurri, i carnivori come punti rossi e la vista attuale come un rettangolo bianco.
 Un click su un punto della minimappa centra lì la vista; tenendo premuto la vista segue il mouse.</li></ul>
 <p>La colonia parte al centro del campo, in un'oasi, e si espande migrando da un'oasi all'altra. Per
-mantenere la simulazione fluida c'è un tetto di sicurezza di {C.MAX_BACTERIA} batteri (oltre il quale nessuno si divide).</p>
+mantenere la simulazione fluida c'è un tetto di sicurezza di {C.MAX_BACTERIA} batteri (10.000 nella versione C++), oltre il quale nessuno si divide.</p>
 
 <h2 id="mondo">Il terreno: oasi e deserti</h2>
 <p>Il campo è diviso in celle di {C.FOOD_CELL}×{C.FOOD_CELL} pixel, ognuna con una densità di nutriente da 0 a
@@ -773,10 +776,10 @@ accumula da nessuna parte. I vortici nascono, vagano e si spengono.</p>
 intervento; meno ne usi, più <b>stelle</b> ricevi (fino a tre). Premi e pennelli sono quelli di sempre.</p>
 <table><tr><th>Missione</th><th>Obiettivo</th></tr>
 <tr><td>L'ultima famiglia</td><td>Restano 6 batteri di una colonia, con i carnivori vicini: portala a 60</td></tr>
-<tr><td>Epidemia</td><td>Elimina il ceppo patogeno con l'antibiotico, o tienilo sotto i 45 di partenza, senza dimezzare i sani. Chi sopravvive a una dose diventa più resistente e lo trasmette alle figlie</td></tr>
-<tr><td>L'altra riva</td><td>30 traversate del fiume</td></tr>
-<tr><td>Equilibrio</td><td>Almeno 500 vegetariani e 320 carnivori insieme per 1000 tick di fila</td></tr>
-<tr><td>Allevatore di spirali</td><td>Un quarto dei batteri a spirale, almeno 100</td></tr>
+<tr><td>Epidemia</td><td>Elimina il ceppo patogeno con l'antibiotico, o alla fine tienilo sotto i 150 batteri, senza dimezzare i sani. Chi sopravvive a una dose diventa più resistente e lo trasmette alle figlie</td></tr>
+<tr><td>L'altra riva</td><td>12 traversate del fiume</td></tr>
+<tr><td>Equilibrio</td><td>Almeno 450 vegetariani e 250 carnivori insieme per 1000 tick di fila</td></tr>
+<tr><td>Allevatore di spirali</td><td>Porta le spirali a 250</td></tr>
 <tr><td>La grande siccità</td><td>Almeno 40 batteri vivi alla fine</td></tr></table>
 
 <h2 id="tempo">Macchina del tempo (solo versione C++)</h2>
@@ -786,6 +789,33 @@ correre, e i grafici mostrano <b>i due futuri uno sopra l'altro</b>, con l'elenc
 all'altro. Se non cambi niente, il futuro si ripete identico.</p>
 {cpp_table("REWIND_")}
 <img src="docs/tempo.png" alt="La linea del tempo con i due futuri a confronto">
+
+<h2 id="simbiosi">Simbiosi (solo versione C++)</h2>
+<p>Ogni vegetariano ha bisogno di <b>vitamine</b> e di <b>amminoacidi</b>. All'inizio tutti se li fabbricano da soli, e una parte
+esce dalla cellula: finisce nell'acqua e ai vicini.</p>
+<ol class=steps>
+<li><b>Perdita</b>: se un nutriente arriva già da fuori in abbondanza, una figlia può nascere senza la via che lo fabbrica. Risparmia energia, ma da quel momento dipende dagli altri, e fonda una specie nuova.</li>
+<li><b>Coppia</b>: chi non fa le vitamine e chi non fa gli amminoacidi si cercano, si nutrono a contatto e insieme rendono di più. Sul campo li unisce un ponte, con i nutrienti in viaggio (azzurro vitamine, arancio amminoacidi).</li>
+<li><b>Dipendenza</b>: separati, crescono piano e poi muoiono di <i>carenza</i>. Quando due specie si scambiano abbastanza nutrienti le notizie le dichiarano inseparabili.</li></ol>
+<p>Carnivori e onnivori trovano tutto nelle prede. Le due mappe dei nutrienti sono in fondo al giro del tasto <kbd>T</kbd>.</p>
+{cpp_table("SYMB")}
+
+<h2 id="enormi">Colonie enormi (solo versione C++)</h2>
+<p>Il limite passa da 1.500 a 10.000 batteri, e dove si vive ricresce più cibo. Nelle prove la popolazione si ferma da sola
+tra 5.000 e 7.000 batteri, tenuta a freno da carnivori, protozoi, virus e vecchiaia. I sensi, i cervelli, gli occhi, le membrane e il cibo elastico sono calcolati da
+tutti i core insieme; la partita è identica, numero per numero, anche con un core solo. Nelle missioni vale il limite normale.</p>
+<p>Con tanti batteri ogni tick costa di più: nelle prove, con 4 core, 40–60 millesimi di secondo contro i 14 di 1.300 batteri. Se il computer fatica, abbassa <code>BIG_COLONIES</code> (0 = come prima).</p>
+{cpp_table("BIG_", "THREADS")}
+
+<h2 id="multicellulare">Vita multicellulare (solo versione C++)</h2>
+<p>Una mutazione rara rende la membrana <b>adesiva</b>: le figlie restano legate, come nel lievito a fiocco di neve, e nasce un corpo.</p>
+<ul><li>Il corpo <b>si muove insieme</b> e fa passare energia e acqua da una cellula all'altra.</li>
+<li>Da quattro cellule in su <b>si divide i compiti</b>: il <b>soma</b>, all'esterno, nuota e nutre gli altri ma non si divide; il <b>germe</b>, al centro (nocciolo dorato), cresce in fretta e si divide per tutti.</li>
+<li>Un corpo è troppo grosso per un carnivoro da solo, e i protozoi non riescono a inghiottirlo.</li>
+<li>Arrivato alla sua misura fa <b>gemme</b>: la figlia seguente si stacca e comincia un corpo nuovo.</li>
+<li>Adesione, misura e quota di soma si ereditano e mutano. Una cellula che perde l'adesione se ne va. Solo i vegetariani formano corpi.</li></ul>
+{cpp_table("MULTI")}
+<img src="docs/multicellulare.png" alt="A sinistra un corpo di 22 cellule saldate, con i nuclei dorati del germe; a destra batteri in gruppo">
 
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>

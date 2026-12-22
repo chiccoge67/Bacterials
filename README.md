@@ -58,6 +58,9 @@ I segui un batterio con il suo diario · U suoni ·
 - **Acqua che si muove** (solo C++, `CURRENTS`): correnti e vortici trascinano batteri, cibo e sostanze; chi nuota lascia una scia.
 - **Missioni** (solo C++, F2): sei obiettivi con tempo, interventi contati e stelle.
 - **Macchina del tempo** (solo C++, F3): si torna indietro, si cambia un parametro e si confrontano due futuri (F4 per passare dall'uno all'altro).
+- **Simbiosi** (solo C++, `SYMBIOSIS`): vitamine e amminoacidi passano tra specie; chi smette di fabbricarli risparmia ma dipende dal partner.
+- **Colonie enormi** (solo C++, `BIG_COLONIES`): fino a 10.000 batteri, lavoro diviso tra i core.
+- **Vita multicellulare** (solo C++, `MULTICELL`): cellule che restano unite, con soma, germe e gemme.
 - **Tipi di cibo**: zuccheri (verde, ×1), proteine (arancio, ×1.6, servono proteasi) e grassi (giallo, ×2.4, servono lipasi). I batteri imparano quale cibo rende di più e lo cercano.
 - **Colonie**: 5 colonie con nome, colore e specialità competono con le batteriocine, vanno in guerra, si alleano contro la più forte e si incrociano: gli ibridi fondano colonie e specie nuove.
 - **Fiumi**: separano le colonie; chi non sa nuotare annega; il nuoto si evolve (gene) e si impara attraversando.

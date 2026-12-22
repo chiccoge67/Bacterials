@@ -206,7 +206,7 @@ static void bacterium_fields(Archive &ar, Bacterium &b) {
     if (ar.version >= 3) ar(b.grazing, b.meat);
     if (ar.version >= 4) ar(b.soft, b.soft_v, b.wobbling, b.pinch);
     if (ar.version >= 5) ar(b.ground);
-    if (ar.version >= 6) ar(b.supply, b.nourished);
+    if (ar.version >= 6) ar(b.supply, b.nourished, b.body, b.body_size, b.soma);
     bool mate = b.mate.has_value();
     ar(mate);
     if (mate) {
@@ -266,7 +266,8 @@ static void history_names(Archive &ar, World &w) {
         names.clear();                                     // l'elenco com'era allora
         for (const std::string &n : history_columns()) {
             bool then = n.rfind("tratto_", 0) != 0 && (ar.version >= 3 || n != "onnivori");
-            for (const char *later : {"sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli", "nella_corrente", "dipendenti", "in_simbiosi"})
+            for (const char *later : {"sfere", "bastoncini", "bastoncini_lunghi", "spirali", "nei_cunicoli", "nella_corrente", "dipendenti", "in_simbiosi", "multicellulari",
+                                      "organismi", "corpo_max"})
                 then = then && n != later;
             if (then) names.push_back(n);
         }
@@ -403,7 +404,20 @@ void save_fields(Archive &ar, World &w) {
         ar(w.symbiosis.lost, w.symbiosis.trades);
         ar(w.symbiosis.bonds);
         ar(w.symbiosis.pairs);
-    } else w.symbiosis.reset();
+        // vita multicellulare
+        Multicell &m = w.multicell;
+        m.bonds.resize(ar.count(m.bonds.size()));
+        for (Multicell::Bond &bond : m.bonds) {
+            ar.ref(bond.a);
+            ar.ref(bond.b);
+        }
+        m.bonds.erase(std::remove_if(m.bonds.begin(), m.bonds.end(), [](const Multicell::Bond &b) { return !b.a || !b.b; }), m.bonds.end());
+        ar(m.buds, m.largest, m.announced);
+        if (ar.loading) m.organisms.clear();
+    } else {
+        w.symbiosis.reset();
+        w.multicell.reset();
+    }
     history_names(ar, w);
     if (ar.loading) {
         for (int c : w.elastic.gliding)

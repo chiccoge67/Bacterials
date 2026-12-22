@@ -145,6 +145,7 @@ void Environment::affect(Bacterium &b, int i, int j, double bacteriocin, double 
     if (b.alive) dmg_bio += w.natura.cell(b, i, j, k);       // azoto, sale, umidità, profagi...
     if (!b.alive) return;
     const double dmg_need = w.symbiosis.apply(b, i, j, k);   // SIMBIOSI: nutrienti che mancano
+    w.multicell.apply(b);                                    // CORPO: soma e germe
     // 6) TOSSINE: chi le produce è immune alle sue; gli altri resistono col gene
     double hurt = std::max(0.0, 1.0 - b.gene(G_resistance) - b.gene(G_toxin));
     if (b.persister) hurt = 0.0;                             // le persistenti non sentono tossine

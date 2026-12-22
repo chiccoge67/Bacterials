@@ -182,6 +182,7 @@ void World::reset() {
     natura.reset();
     currents.reset();
     symbiosis.reset();
+    multicell.reset();
     missions.clear();
 }
 
@@ -720,7 +721,7 @@ void World::meet(Bacterium &a, Bacterium &b, double dx, double dy, double d2, do
         a.vx -= vn * ux;
         a.vy -= vn * uy;
     }
-    a.bumped = true;
+    a.bumped = !(a.body && a.body == b.body) || a.bumped;      // (le cellule dello stesso corpo non si scansano)
 }
 
 static bool has_ally(const Bacterium &a, int id) {
@@ -1544,6 +1545,7 @@ void World::step() {
     }
     think_and_act();
     neighbors_and_push();
+    multicell.step();                              // CORPI: cellule legate
     if (tick % I(C::EYES_EVERY) == 0) eyes();
     if (C::SOFT_BODIES)
         parallel(bacteria.size(), 256, [&](size_t from, size_t to) {
@@ -1689,6 +1691,7 @@ void World::births_and_deaths() {
         }
         b.log(tick, fmt("si divide: figlie #%d e #%d", daughters[0]->id, daughters[1]->id));
         sound_events.divisions++;
+        multicell.divide(b, daughters);
         for (auto &d : daughters) symbiosis.inherit(b, *d);
         for (auto &d : daughters) {
             d->log(tick, fmt("nasce da #%d (generazione %d)", b.id, d->generation));
@@ -1876,6 +1879,8 @@ Stats World::stats() const {
                     break;
                 }
         }
+        s.multicellulari += b.body_size >= 3;
+        s.soma += b.soma;
         s.nella_corrente += water_speed > 0.1;
         s.corrente_media += water_speed / one;
         if (!pred)
@@ -1884,6 +1889,11 @@ Stats World::stats() const {
     for (double &g : s.genes) g /= one;
     for (double &g : s.gusto) g /= std::max(1.0, s.vegetariani);
     s.granuli_portati = currents.grains;
+    s.gemme = multicell.buds;
+    for (const Multicell::Organism &o : multicell.organisms) {
+        s.organismi += o.cells.size() >= 3;
+        s.corpo_max = std::max(s.corpo_max, static_cast<double>(o.cells.size()));
+    }
     s.geni_scambiati = env.hgt;
     s.falsi_allarmi = false_alarms;
     s.imitazioni = imitations;
@@ -1942,6 +1952,7 @@ static const struct {
     COL(diversita),      COL(gram_pos),    COL(capsulati),         COL(fase_stazionaria), COL(onnivori),
     COL(sfere),          COL(bastoncini),  COL(bastoncini_lunghi), COL(spirali),     COL(nei_cunicoli),
     COL(nella_corrente), COL(dipendenti),  COL(in_simbiosi),
+    COL(multicellulari), COL(organismi),   COL(corpo_max),
 #undef COL
 };
 

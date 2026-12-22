@@ -6,15 +6,15 @@ const std::vector<MissionInfo> MISSIONS = {
     {"L'ultima famiglia", "Di una colonia restano 6 batteri e un branco di carnivori li ha già fiutati.",
      "Porta la colonia a 60 batteri vivi", "Muri per fermare i carnivori, premi (6) per far fare figli, cibo vicino.", 1400, 30},
     {"Epidemia", "Un ceppo patogeno velenoso si sta moltiplicando in mezzo alle altre colonie.",
-     "Elimina il ceppo, o alla fine tienilo sotto i 45 di partenza, senza dimezzare i sani",
+     "Elimina il ceppo, o alla fine tienilo sotto i 150 batteri, senza dimezzare i sani",
      "Antibiotico: pennello tossine (4), un click = una dose. Uccide anche i sani, e chi si salva diventa resistente.", 4000, 50},
     {"L'altra riva", "Oltre il fiume c'è da mangiare, ma quasi nessuno sa nuotare.",
-     "30 batteri devono attraversare il fiume", "Premia (6) i nuotatori: figlie e nipoti nuotano meglio.", 6000, 40},
+     "12 batteri devono attraversare il fiume", "Premia (6) i nuotatori: figlie e nipoti nuotano meglio.", 6000, 40},
     {"Equilibrio", "Prede e predatori: se uno dei due vince troppo, perdono tutti.",
-     "Tieni almeno 500 vegetariani e 320 carnivori insieme per 1000 tick di fila",
+     "Tieni almeno 450 vegetariani e 250 carnivori insieme per 1000 tick di fila",
      "I carnivori crescono solo se le prede bastano: premiali (6) al momento giusto.", 7000, 40},
     {"Allevatore di spirali", "Le spirali sono poche. Un bravo allevatore sa farle diventare tante.",
-     "Un quarto di tutti i batteri devono essere spirali (almeno 100)", "Premia (6) le spirali, punisci (7) le altre. La forma si eredita.", 5000, 60},
+     "Porta le spirali a 250", "Premia (6) le spirali, punisci (7) le altre. La forma si eredita.", 5000, 60},
     {"La grande siccità", "Le oasi sono quasi vuote, le pozze dimezzate, e la siccità dura per tutta la missione.",
      "Arriva alla fine con almeno 40 batteri vivi", "Pozze (3) e oasi (1) dove i batteri ci sono già.", 4000, 15},
 };
@@ -181,23 +181,23 @@ void Missions::step() {
             const int sick = members(subject), healthy = population - sick;
             if (sick == 0 && healthy >= base / 2) finish(true, "il ceppo patogeno è sparito");
             else if (healthy < base / 2) finish(false, "sono morti troppi batteri sani");
-            else if (over && sick < PATHOGENS * static_cast<int>(w.homes.size())) finish(true, fmt("epidemia contenuta, restano %d patogeni", sick));
+            else if (over && sick < CONTAINED) finish(true, fmt("epidemia contenuta, restano %d patogeni", sick));
             break;
         }
         case 2:
-            if (w.river_crossings >= 30) finish(true, "la vita è arrivata sull'altra riva");
+            if (w.river_crossings >= 12) finish(true, "la vita è arrivata sull'altra riva");
             break;
         case 3: {
             int veg = 0;
             for (const auto &b : w.bacteria) veg += !b->predator();
-            held = veg >= 500 && population - veg >= 320 ? held + 5 : 0;
+            held = veg >= 450 && population - veg >= 250 ? held + 5 : 0;
             if (held >= 1000) finish(true, "prede e predatori in equilibrio");
             break;
         }
         case 4: {
             int n = 0;
             for (const auto &b : w.bacteria) n += b->shape() == Bacterium::Spiral;
-            if (n >= 100 && 4 * n >= population) finish(true, "le spirali sono dappertutto");
+            if (n >= 250) finish(true, "le spirali sono dappertutto");
             else if (n == 0) finish(false, "non ci sono più spirali");
             break;
         }
@@ -216,16 +216,16 @@ std::string Missions::progress() const {
             const int sick = members(subject);
             return fmt("patogeni %d   sani %d (minimo %.0f)", sick, population - sick, std::ceil(base / 2));
         }
-        case 2: return fmt("traversate %d / 30", w.river_crossings);
+        case 2: return fmt("traversate %d / 12", w.river_crossings);
         case 3: {
             int veg = 0;
             for (const auto &b : w.bacteria) veg += !b->predator();
-            return fmt("vegetariani %d / 500   carnivori %d / 320   equilibrio %d / 1000", veg, population - veg, held);
+            return fmt("vegetariani %d / 450   carnivori %d / 250   equilibrio %d / 1000", veg, population - veg, held);
         }
         case 4: {
             int n = 0;
             for (const auto &b : w.bacteria) n += b->shape() == Bacterium::Spiral;
-            return fmt("spirali %d (servono %d)", n, std::max(100, (population + 3) / 4));
+            return fmt("spirali %d / 250", n);
         }
         default: return fmt("vivi %d / 40", population);
     }

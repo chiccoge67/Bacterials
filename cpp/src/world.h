@@ -7,6 +7,7 @@
 #include "missions.h"
 #include "natura.h"
 #include "predators.h"
+#include "multicell.h"
 #include "symbiosis.h"
 #include "terrain.h"
 
@@ -60,6 +61,7 @@ struct Stats {
     double nel_fango = 0, nel_gel = 0, nei_cunicoli = 0, in_divisione = 0;
     double nella_corrente = 0, corrente_media = 0, granuli_portati = 0;        // ACQUA
     double autonomi = 0, dipendenti = 0, in_simbiosi = 0, carenti = 0;         // SIMBIOSI
+    double multicellulari = 0, organismi = 0, corpo_max = 0, soma = 0, gemme = 0;      // CORPI (da 3 cellule in su)
 };
 
 // STORICO per i grafici e i CSV: una riga ogni HISTORY_EVERY tick. Le colonne
@@ -152,6 +154,7 @@ public:
     Colonies colonies{*this};
     Protozoa protozoa{*this};
     Symbiosis symbiosis{*this};                    // SIMBIOSI: nutrienti scambiati tra specie
+    Multicell multicell{*this};                    // VITA MULTICELLULARE: corpi di cellule legate
     SpeciesTree tree;
     Missions missions{*this};                      // MISSIONI (F2)
     double move_scale = C::MOVE_SCALE;

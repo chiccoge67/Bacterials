@@ -26,6 +26,7 @@ public:
     bool spend();                                  // un intervento: false se sono finiti
     static constexpr double DOSE_RADIUS = 110;     // px
     static constexpr int PATHOGENS = 9;            // epidemia: patogeni all'inizio vicino a ogni casa
+    static constexpr int CONTAINED = 150;          // ...e quanti ne possono restare alla fine
     bool dosing() const { return state == Running && id == 1; }
     int dose(double x, double y);                  // epidemia: una dose di antibiotico; quanti ne uccide
     int stars() const;                             // 1-3 se è vinta

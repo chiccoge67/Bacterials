@@ -227,6 +227,8 @@ struct Bacterium : Body {
     double pinch = 0;                      // tick di strozzatura: sta per dividersi
     double supply[2] = {1, 1};             // SIMBIOSI: scorta di vitamine e amminoacidi che arrivano da fuori
     double nourished = 1;                  // il più scarso dei nutrienti che non fabbrica
+    int body = 0, body_size = 1;           // CORPO: numero dell'organismo di cui fa parte (0 = da sola) e sue cellule
+    bool soma = false;                     // lavora per le altre e non si divide
     unsigned char ground = 0;              // TERRENO sotto di lui (un Ground), ricalcolato a ogni tick
 
     double gene(Gene g) const { return genome->genes[g]; }
@@ -236,6 +238,8 @@ struct Bacterium : Body {
     double long_rod() const { return C::SHAPES ? std::max(0.0, 2.0 * trait(T_elong) - 1.0) : 0.0; }
     double spiral() const { return C::SHAPES ? clamp(2.5 * (trait(T_curl) - 0.4), 0.0, 1.0) : 0.0; }
     int flagella() const { return C::SHAPES ? static_cast<int>(std::lround(trait(T_flagella))) : 1; }
+    double bulk() const { return radius * (1.0 + C::MULTI_BULK * (body_size - 1)); }    // ingombro visto da un carnivoro
+    double glue() const { return C::MULTICELL && !predator() ? C::MULTI_COST * trait(T_adhesion) : 0.0; }
     // SIMBIOSI: quanto pesa sul metabolismo fabbricare i nutrienti (1 = come la media dei fondatori)
     double synthesis() const {
         if (C::SYMBIOSIS == 0 || predator()) return 1.0;

@@ -107,6 +107,7 @@ private:
     void draw_protozoa(const World &w);
     void draw_corpses(const World &w);
     void draw_links(const World &w);
+    void draw_bonds(const World &w);
     void draw_bacterium(const World &w, const Bacterium &b);
     static void outline(std::vector<Point> &pts, const Bacterium &b, Point p, double r, double wave);
     void draw_flagella(const World &w, const Bacterium &b, Point p, double r, Color c);

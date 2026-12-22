@@ -1,5 +1,7 @@
 #include "dashboard.h"
 
+#include "parallel.h"
+
 #include <SDL_keycode.h>
 
 static const char *const TABS[] = {"Panoramica", "Colonie", "Ecologia", "Evoluzione", "Biologia", "Corpi e mondo",
@@ -69,6 +71,13 @@ static const struct {
     {"CURRENT_FOOD", 0.0, 3.0, "correnti: trascinano il cibo", 1},
     {"CURRENT_STIR", 0.0, 20.0, "acqua smossa da chi nuota", 1},
     {"WAKE_PULL", 0.0, 1.0, "scia: quanto tira chi segue", 1},
+    {"SYMB_LOSS", 0.0, 0.5, "simbiosi: vie che si perdono", 1},
+    {"SYMB_SYNERGY", 0.0, 1.0, "simbiosi: resa in più in coppia", 1},
+    {"MULTI_JUMP", 0.0, 0.05, "corpi: mutazione adesiva", 1},
+    {"MULTI_SHARE", 0.0, 0.2, "corpi: energia che passa", 1},
+    {"MULTI_BULK", 0.0, 0.5, "corpi: difesa dai carnivori", 1},
+    {"BIG_COLONIES", 0, 10000, "batteri al massimo (0 = 1500)", 1},
+    {"BIG_FOOD", 1.0, 20.0, "cibo in più per le colonie enormi", 1},
     {"MICRO_BLUR", 0.0, 3.0, "microscopio: sfocatura", 1},
     {"MICRO_DEPTH", 0.0, 1.0, "microscopio: batteri fuori fuoco", 1},
 };
@@ -422,8 +431,8 @@ void Dashboard::biology(const World &w, const Stats &s, Rect a) {
 
 // Le regole nate nella versione C++: forma dei corpi e mondo che li circonda
 void Dashboard::bodies(const World &w, const Stats &s, Rect a) {
-    const int half = (a.w - 10) / 2, x2 = a.x + half + 10, h = (a.h - 10) / 2;
-    const Rect shapes = card({a.x, a.y, half, h}, "Forma del corpo (vegetariani e carnivori)");
+    const int third = (a.w - 20) / 3, x2 = a.x + third + 10, x3 = x2 + third + 10, h = (a.h - 10) / 2;
+    const Rect shapes = card({a.x, a.y, third, h}, "Forma del corpo");
     bars({shapes.x, shapes.y, shapes.w, 100},
          {{"sfere", s.sfere}, {"bastoncini", s.bastoncini}, {"bastoncini lunghi", s.bastoncini_lunghi}, {"spirali", s.spirali}}, 2);
     put(fmt("flagelli medi %.1f   si stanno dividendo %.0f", s.traits[T_flagella], s.in_divisione), shapes.x,
@@ -431,25 +440,37 @@ void Dashboard::bodies(const World &w, const Stats &s, Rect a) {
     chart({shapes.x, shapes.y + 126, shapes.w, shapes.h - 128}, w,
           {{"sfere", "sfere", SERIES[2]}, {"bastoncini", "bastonc.", SERIES[3]},
            {"bastoncini_lunghi", "lunghi", SERIES[4]}, {"spirali", "spirali", SERIES[5]}});
-    const Rect ground = card({x2, a.y, half, h}, "Terreno");
+    const Rect ground = card({x2, a.y, third, h}, "Terreno");
     bars({ground.x, ground.y, ground.w, 75},
          {{"nel fango", s.nel_fango}, {"nel gel", s.nel_gel}, {"nei cunicoli", s.nei_cunicoli}}, 2);
     chart({ground.x, ground.y + 82, ground.w, ground.h - 84}, w, {{"nei_cunicoli", "nei cunicoli", SERIES[4]}});
-    const Rect water = card({a.x, a.y + h + 10, half, h}, "Acqua che si muove");
-    int y = put(fmt("trascinati dalla corrente %.0f   velocità media dell'acqua %.2f px per tick", s.nella_corrente, s.corrente_media),
+    const Rect water = card({x3, a.y, third, h}, "Acqua che si muove");
+    int y = put(fmt("trascinati dalla corrente %.0f   vortici %d", s.nella_corrente, static_cast<int>(w.currents.eddies.size())),
                 water.x, water.y, TXT);
-    y = put(fmt("vortici %d   granuli di cibo portati via %.0f", static_cast<int>(w.currents.eddies.size()), s.granuli_portati),
-            water.x, y, TXT);
+    y = put(fmt("velocità media dell'acqua %.2f px per tick", s.corrente_media), water.x, y, TXT);
+    y = put(fmt("granuli di cibo portati via %.0f", s.granuli_portati), water.x, y, TXT);
     chart({water.x, y + 6, water.w, water.bottom() - y - 8}, w, {{"nella_corrente", "nella corrente", SERIES[0]}});
-    const Rect bond = card({x2, a.y + h + 10, half, h}, "Simbiosi");
+    const Rect bond = card({a.x, a.y + h + 10, third, h}, "Simbiosi");
     bars({bond.x, bond.y, bond.w, 75}, {{"autonomi", s.autonomi}, {"dipendenti", s.dipendenti}, {"con un partner", s.in_simbiosi}}, 2);
     std::string pairs;
-    for (size_t k = w.symbiosis.pairs.size(); k-- > 0 && pairs.size() < 40;)
+    for (size_t k = w.symbiosis.pairs.size(); k-- > 0 && pairs.size() < 24;)
         pairs += fmt("%sS%d e S%d", pairs.empty() ? "" : ", ", w.symbiosis.pairs[k].first, w.symbiosis.pairs[k].second);
-    y = put("specie inseparabili: " + (pairs.empty() ? std::string("ancora nessuna") : pairs), bond.x, bond.y + 80, TXT);
+    y = put("inseparabili: " + (pairs.empty() ? std::string("ancora nessuna") : pairs), bond.x, bond.y + 80, TXT);
     y = put(fmt("vie perse %d   morti di carenza %.0f", w.symbiosis.lost, w.deaths.get("carenza")), bond.x, y, TXT);
     chart({bond.x, y + 6, bond.w, bond.bottom() - y - 8}, w,
           {{"dipendenti", "dipendenti", SERIES[3]}, {"in_simbiosi", "con un partner", SERIES[2]}});
+    const Rect multi = card({x2, a.y + h + 10, third, h}, "Vita multicellulare");
+    y = put(fmt("organismi %.0f   cellule nei corpi %.0f", s.organismi, s.multicellulari), multi.x, multi.y, TXT);
+    y = put(fmt("corpo più grande %.0f (mai: %d)", s.corpo_max, w.multicell.largest), multi.x, y, TXT);
+    y = put(fmt("soma %.0f   germe %.0f   gemme %.0f", s.soma, std::max(0.0, s.multicellulari - s.soma), s.gemme), multi.x, y, TXT);
+    chart({multi.x, y + 6, multi.w, multi.bottom() - y - 8}, w,
+          {{"multicellulari", "cellule nei corpi", SERIES[3]}, {"organismi", "organismi", SERIES[2]}});
+    const Rect big = card({x3, a.y + h + 10, third, h}, "Colonie enormi");
+    y = put(fmt("batteri %.0f su %.0f   core usati %d", s.popolazione, w.max_bacteria(), cores()), big.x, big.y, TXT);
+    int crowded = 0;
+    for (const Colony &c : w.colonies.list) crowded = std::max(crowded, c.alive);
+    y = put(fmt("colonia più numerosa: %d batteri", crowded), big.x, y, TXT);
+    chart({big.x, y + 6, big.w, big.bottom() - y - 8}, w, {{"vegetariani", "vegetariani", SERIES[2]}, {"carnivori", "carnivori", SERIES[5]}});
 }
 
 void Dashboard::params(const World &, const Stats &, Rect a) {
@@ -472,7 +493,7 @@ void Dashboard::params(const World &, const Stats &, Rect a) {
         scr.line(FAINT, start, s.y - 4, start, s.bottom() + 4);
         scr.round_rect({90, 140, 220}, {s.x, s.y, place(v), s.h}, 3);
         scr.circle(changed ? ACCENT : Color{230, 235, 245}, s.x + place(v), s.y + s.h / 2, 7);
-        put(fmt("%.4g", v), s.right() + 14, y + 4, changed ? ACCENT : TXT);
+        put(fmt("%.5g", v), s.right() + 14, y + 4, changed ? ACCENT : TXT);
     }
     reset_button = {box.x, box.bottom() - 22, 230, 22};
     scr.round_rect(BUTTON, reset_button, 5);

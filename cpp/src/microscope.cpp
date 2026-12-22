@@ -216,6 +216,7 @@ void Renderer::microscope(const World &w, const Bacterium *selected) {
     scr.ink(lens == Lens::Fluorescence ? 60 : 120);
     draw_protozoa(w);
     draw_corpses(w);
+    draw_bonds(w);
     scr.ink(256);
     for (const Bdello &b : w.natura.bdellos)
         if (visible(b.x, b.y)) {

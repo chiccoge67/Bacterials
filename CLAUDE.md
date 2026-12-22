@@ -88,7 +88,7 @@ F4 altro futuro (solo C++) ·
 6. Consumo ∝ velocità², scatto per fuggire, rallentare con poca energia, da
    fermi si recupera; carnivori con metabolismo più lento.
 7. Campo 30000×20000 con vista, pan e minimappa cliccabile. Popolazione
-   massima `MAX_BACTERIA` = 1500 per le prestazioni.
+   massima `MAX_BACTERIA` = 1500 per le prestazioni (nel C++ 10.000, regola 45).
 8. Cibo solo nelle oasi; il cibo mangiato ricresce in un'altra oasi (quella con
    meno batteri); le oasi esaurite si seccano e rinascono altrove; nel deserto
    si segue il "profumo" delle oasi.
@@ -284,6 +284,16 @@ F4 altro futuro (solo C++) ·
 43. Macchina del tempo (`timeline.*`, F3): fotografie compresse (`pack_world`) entro `REWIND_MEMORY` MB. Un mondo
     ricaricato deve rifare lo STESSO futuro (`prove/tempo.cpp`): ogni campo nuovo va salvato. A 8000 tick
     (vegetariani, carnivori, onnivori): seme 2 1007, 251, 14; seme 5 961, 293, 21; seme 7 983, 244, 48.
+44. Simbiosi (`symbiosis.*`, `SYMBIOSIS`, tratti vitamins e aminos): la via più inutile si perde alla nascita
+    (`inherit`), chi cambia dipendenza fonda una specie; `partners()` = si scambiano quello che manca.
+45. Colonie enormi (`BIG_COLONIES` = 10.000, `BIG_FOOD`): usare sempre `World::max_bacteria()`, mai `MAX_BACTERIA`;
+    durante le missioni vale il limite normale (`huge()`). Più core con `parallel()` (`parallel.*`): solo per
+    calcoli senza numeri a caso in cui ognuno cambia sé stesso; la partita dev'essere identica con `THREADS = 1`.
+46. Vita multicellulare (`multicell.*`, `MULTICELL`, tratti adhesion, bodysize, somatic): legami `bonds`, corpi
+    `organisms` ricalcolati a ogni tick, `Bacterium::body`, `body_size`, `soma`; `bulk()` = ingombro per i carnivori.
+    A 8000 tick, con tutto acceso (vegetariani, carnivori, cellule in corpi): seme 2 5058, 942, 208; seme 5
+    3542, 1569, 167; seme 7 3990, 2350, 95; corpo più grande 24 cellule; da 14 a 37 coppie di specie
+    inseparabili. Un tick con 5.000-7.000 batteri costa 40-60 ms con 4 core (il disegno 3-10 ms).
 
 ## Versione C++ (`cpp/`)
 
@@ -299,7 +309,8 @@ F4 altro futuro (solo C++) ·
   numero: il C++ estrae i numeri a caso nello stesso ordine del Python;
   una regola spenta non deve estrarre numeri a caso, se no il confronto salta),
   `prove/confronto_foto.py`, `build/prova_salvataggio`, `build/prova_cibo`,
-  `build/prova_onnivori`, `build/prova_corpi`, `prova_acqua`, `prova_missioni`, `prova_tempo`. Il
+  `build/prova_onnivori`, `build/prova_corpi`, `prova_acqua`, `prova_missioni`, `prova_tempo`, `prova_simbiosi`, `prova_multicellulare`.
+  Prove lanciate insieme: aggiungere `THREADS=1`, se no si rubano i core. Il
   confronto con Python spegne le regole nate solo in C++ (`NEW_RULES` in
   `confronto.py`, `ONLY_CPP` in `parametri.py`): aggiungere lì ogni regola nuova.
 - I puntatori ai batteri morti valgono solo per pochi tick (`World::graveyard`):
@@ -313,8 +324,7 @@ F4 altro futuro (solo C++) ·
 
 ## Prossimi lavori
 
-Delle dieci idee della regola 36 restano: simbiosi, colonie enormi (5.000-10.000 batteri, più core),
-vita multicellulare (per ultima).
+Nessuna richiesta aperta: le dieci idee della regola 36 sono tutte fatte. Chiedere a Chicco cosa vuole aggiungere.
 
 ## Problemi noti
 
