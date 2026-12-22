@@ -32,6 +32,9 @@ def cpp_params(prefix):
 
 # Cronologia delle modifiche alle regole (più recente in alto)
 CRONOLOGIA = [
+    ("2026-12-22", "Forme dei cibi (solo C++): zuccheri a quadrifoglio, proteine ovali, grassi esagonali."),
+    ("2026-12-22", "Onnivori (solo C++): una specie nuova che caccia prede e, quando non ne trova, mangia anche il cibo "
+                   "vegetale, che le rende un decimo. Arriva da fuori in gruppo; arancione con il bordo verde."),
     ("2026-12-22", "Cibo elastico (solo nella versione C++): chi passa sposta i granuli di cibo, l'urto si propaga a quelli "
                    "intorno, poi i granuli rimbalzano e tornano quasi al loro posto, se nessuno li ha mangiati. Da oggi "
                    "si lavora solo sulla versione C++: quella Python resta ferma a prima di questa regola."),
@@ -322,7 +325,7 @@ def genera():
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -410,8 +413,14 @@ mantenere la simulazione fluida c'è un tetto di sicurezza di {C.MAX_BACTERIA} b
 
 <h2 id="mondo">Il terreno: oasi e deserti</h2>
 <p>Il campo è diviso in celle di {C.FOOD_CELL}×{C.FOOD_CELL} pixel, ognuna con una densità di nutriente da 0 a
-{fmt(C.FOOD_MAX)} (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo verde</b>: più è grande e
+{fmt(C.FOOD_MAX)} (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo</b>: più è grande e
 luminoso, più nutriente contiene.</p>
+<h3>Forme dei cibi (solo versione C++)</h3>
+<p>Ogni tipo di cibo ha la sua forma, oltre al colore: <b>zuccheri</b> verdi a quadrifoglio, <b>proteine</b> arancioni
+ovali, <b>grassi</b> gialli esagonali. È solo un modo di disegnarli: le regole non cambiano. Per scambiarle si cambia
+<code>FOOD_SHAPE</code> in <code>cpp/parametri.txt</code> (0 tondo, 1 quadrifoglio, 2 ovale, 3 esagono). Da molto lontano
+si vede solo il colore.</p>
+<img src="docs/forme_cibi.png" alt="Le tre forme dei cibi">
 <h3 id="elastico">Cibo elastico (solo versione C++)</h3>
 <p>I granuli non sono fissi: un batterio (o un protozoo) che passa li <b>sposta di lato</b> per farsi strada. Il granulo
 spostato urta quelli vicini, che si spostano a loro volta: la spinta si propaga intorno e si smorza. Passato il
@@ -420,7 +429,7 @@ mangiato non torna. Chi è fermo mangia ma non spinge. Il batterio mangia il gra
 è fuori posto; la quantità di cibo non cambia.</p>
 <img src="docs/cibo_elastico.gif" alt="Un batterio attraversa un'oasi e sposta il cibo">
 <table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
-{"".join(f"<tr><td><code>{n}</code></td><td class=num>{v}</td><td>{e(d)}</td></tr>" for n, v, d in cpp_params("FOOD_"))}</table>
+{"".join(f"<tr><td><code>{n}</code></td><td class=num>{v}</td><td>{e(d)}</td></tr>" for n, v, d in cpp_params("FOOD_") if n != "FOOD_SHAPE")}</table>
 <p>Si cambiano in <code>cpp/parametri.txt</code>; spinta, rimbalzo, onda e attrito anche dalla dashboard, mentre la
 simulazione corre. Con <code>FOOD_PUSH = 0</code> il cibo torna fermo come prima.</p>
 <h3>Oasi e deserti</h3>
@@ -671,6 +680,22 @@ cannibali e la scheda del batterio selezionato dice "CANNIBALE" e se sta puntand
 <div class=box><b>Cosa si osserva.</b> Nelle prove i primi cannibali compaiono intorno ai 2.000 tick, quando i carnivori
 sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il 3-5% dei carnivori), ma in
 8.000 tick hanno mangiato circa 460 carnivori: tengono a freno la popolazione dei carnivori senza sostituirla.</div>
+
+<h2 id="onnivori">Onnivori (solo versione C++)</h2>
+<p>Una specie a sé, soprattutto carnivora: <b>arancione con il bordo verde</b>. Caccia i vegetariani come i carnivori, ma
+con un branco e un richiamo suoi. Se non vede prede (e nessun compagno gliene segnala) e ha fame, mangia anche il
+<b>cibo vegetale</b>; appena compare una preda smette e torna a cacciare.</p>
+<ul><li><b>Un decimo dell'energia</b>: la stessa quantità di cibo rende dal vegetale un decimo di quanto renderebbe presa
+da una preda. Non servono enzimi: conta solo il tipo di cibo.</li>
+<li><b>Si vive, ma non ci si moltiplica</b>: per dividersi un onnivoro deve aver preso un po' di energia da prede o
+cadaveri. Nella prova, da solo in un'oasi senza prede, dopo 6000 tick stava al 50% di energia; un carnivoro normale all'8%.</li>
+<li><b>Come arrivano</b>: un gruppo da fuori, sul bordo dell'oasi con più prede. Se si estinguono, più tardi ne arriva
+un altro. Restano sempre onnivori: non nascono da mutazioni dei carnivori e non diventano altro.</li>
+<li>Per il resto sono carnivori: stesso metabolismo lento, stessa velocità, vita lunga; i vegetariani ne hanno paura e i
+cannibali possono mangiarli.</li></ul>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+{"".join(f"<tr><td><code>{n}</code></td><td class=num>{v}</td><td>{e(d)}</td></tr>" for n, v, d in cpp_params("OMNI_"))}</table>
+<img src="docs/onnivori.png" alt="Un gruppo di onnivori in un'oasi di zuccheri">
 
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>

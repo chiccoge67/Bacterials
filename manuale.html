@@ -21,7 +21,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 <a href="#panoramica">Panoramica</a><a href="#avvio">Avvio e comandi</a><a href="#cpp">Versione C++</a><a href="#campo">Campo, vista e minimappa</a><a href="#mondo">Oasi e deserti</a>
 <a href="#batterio">Il batterio</a><a href="#ciclo">Un tick di vita</a><a href="#energia">Energia e metabolismo</a>
 <a href="#acqua">Acqua e sete</a><a href="#scatto">Scatto, riposo e letargo</a><a href="#crescita">Crescita e divisione</a><a href="#morte">Morte</a><a href="#genoma">Il genoma</a>
-<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
+<a href="#mutazioni">Mutazioni ed evoluzione</a><a href="#carnivori">I carnivori</a><a href="#cadaveri">Cadaveri e saprofagi</a><a href="#cannibali">Cannibali</a><a href="#onnivori">Onnivori</a><a href="#allarme">Allarme dei vegetariani</a><a href="#ambiente">Ambiente realistico</a><a href="#specie">Specie e albero genealogico</a><a href="#cervello">Il cervello (AI)</a><a href="#intelligenza">Intelligenza</a><a href="#ai">AI avanzata</a><a href="#gruppo">AI di gruppo</a><a href="#reale">Simulatore realistico</a><a href="#biologia">Biologia reale</a><a href="#interazioni">Interazioni</a>
 <a href="#strumenti">Strumenti</a><a href="#pannello">Il pannello</a><a href="#parametri">Tutti i parametri</a><a href="#cronologia">Cronologia</a></nav>
 <main>
 <h2 id="panoramica">Panoramica</h2>
@@ -109,8 +109,14 @@ mantenere la simulazione fluida c'è un tetto di sicurezza di 1500 batteri (oltr
 
 <h2 id="mondo">Il terreno: oasi e deserti</h2>
 <p>Il campo è diviso in celle di 20×20 pixel, ognuna con una densità di nutriente da 0 a
-1 (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo verde</b>: più è grande e
+1 (per area di 10×10 pixel). Sulla mappa ogni cella mostra un <b>granulo</b>: più è grande e
 luminoso, più nutriente contiene.</p>
+<h3>Forme dei cibi (solo versione C++)</h3>
+<p>Ogni tipo di cibo ha la sua forma, oltre al colore: <b>zuccheri</b> verdi a quadrifoglio, <b>proteine</b> arancioni
+ovali, <b>grassi</b> gialli esagonali. È solo un modo di disegnarli: le regole non cambiano. Per scambiarle si cambia
+<code>FOOD_SHAPE</code> in <code>cpp/parametri.txt</code> (0 tondo, 1 quadrifoglio, 2 ovale, 3 esagono). Da molto lontano
+si vede solo il colore.</p>
+<img src="docs/forme_cibi.png" alt="Le tre forme dei cibi">
 <h3 id="elastico">Cibo elastico (solo versione C++)</h3>
 <p>I granuli non sono fissi: un batterio (o un protozoo) che passa li <b>sposta di lato</b> per farsi strada. Il granulo
 spostato urta quelli vicini, che si spostano a loro volta: la spinta si propaga intorno e si smorza. Passato il
@@ -417,6 +423,22 @@ cannibali e la scheda del batterio selezionato dice "CANNIBALE" e se sta puntand
 <div class=box><b>Cosa si osserva.</b> Nelle prove i primi cannibali compaiono intorno ai 2.000 tick, quando i carnivori
 sono già tanti e le prede si fanno rare. Restano una minoranza (circa 30-50, il 3-5% dei carnivori), ma in
 8.000 tick hanno mangiato circa 460 carnivori: tengono a freno la popolazione dei carnivori senza sostituirla.</div>
+
+<h2 id="onnivori">Onnivori (solo versione C++)</h2>
+<p>Una specie a sé, soprattutto carnivora: <b>arancione con il bordo verde</b>. Caccia i vegetariani come i carnivori, ma
+con un branco e un richiamo suoi. Se non vede prede (e nessun compagno gliene segnala) e ha fame, mangia anche il
+<b>cibo vegetale</b>; appena compare una preda smette e torna a cacciare.</p>
+<ul><li><b>Un decimo dell'energia</b>: la stessa quantità di cibo rende dal vegetale un decimo di quanto renderebbe presa
+da una preda. Non servono enzimi: conta solo il tipo di cibo.</li>
+<li><b>Si vive, ma non ci si moltiplica</b>: per dividersi un onnivoro deve aver preso un po' di energia da prede o
+cadaveri. Nella prova, da solo in un'oasi senza prede, dopo 6000 tick stava al 50% di energia; un carnivoro normale all'8%.</li>
+<li><b>Come arrivano</b>: un gruppo da fuori, sul bordo dell'oasi con più prede. Se si estinguono, più tardi ne arriva
+un altro. Restano sempre onnivori: non nascono da mutazioni dei carnivori e non diventano altro.</li>
+<li>Per il resto sono carnivori: stesso metabolismo lento, stessa velocità, vita lunga; i vegetariani ne hanno paura e i
+cannibali possono mangiarli.</li></ul>
+<table><tr><th>Parametro</th><th>Valore</th><th>Significato</th></tr>
+<tr><td><code>OMNI_FOUNDERS</code></td><td class=num>12</td><td>onnivori del gruppo che arriva da fuori (0 = niente onnivori)</td></tr><tr><td><code>OMNI_FIRST</code></td><td class=num>500</td><td>arrivano a questo tick, nell&#x27;oasi con più prede</td></tr><tr><td><code>OMNI_ARRIVE_DIST</code></td><td class=num>400</td><td>a questa distanza dal suo centro</td></tr><tr><td><code>OMNI_RETURN</code></td><td class=num>3000</td><td>se si estinguono, un altro gruppo arriva dopo questi tick</td></tr><tr><td><code>OMNI_PLANT_ENERGY</code></td><td class=num>0.1</td><td>energia dal cibo vegetale, rispetto alla stessa quantità presa da una preda</td></tr><tr><td><code>OMNI_GRAZE_BELOW</code></td><td class=num>0.4</td><td>senza prede in vista, comincia a mangiare vegetale sotto il 40% di energia...</td></tr><tr><td><code>OMNI_GRAZE_STOP</code></td><td class=num>0.6</td><td>...e smette sopra il 60% (o appena vede una preda)</td></tr><tr><td><code>OMNI_MEAT_TO_DIVIDE</code></td><td class=num>60</td><td>per dividersi deve aver preso da prede o cadaveri almeno questa energia</td></tr></table>
+<img src="docs/onnivori.png" alt="Un gruppo di onnivori in un'oasi di zuccheri">
 
 <h2 id="allarme">Allarme dei vegetariani</h2>
 <p>I vegetariani si difendono avvisandosi a vicenda.</p>
@@ -1907,7 +1929,9 @@ dimensione media del cervello e falsi allarmi; falchi, lotte per il cibo e cattu
 </table>
 
 <h2 id="cronologia">Cronologia delle regole</h2>
-<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Cibo elastico (solo nella versione C++): chi passa sposta i granuli di cibo, l&#x27;urto si propaga a quelli intorno, poi i granuli rimbalzano e tornano quasi al loro posto, se nessuno li ha mangiati. Da oggi si lavora solo sulla versione C++: quella Python resta ferma a prima di questa regola.</td></tr>
+<table><tr><th>Data</th><th>Modifica</th></tr><tr><td class=num>2026-12-22</td><td>Forme dei cibi (solo C++): zuccheri a quadrifoglio, proteine ovali, grassi esagonali.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Onnivori (solo C++): una specie nuova che caccia prede e, quando non ne trova, mangia anche il cibo vegetale, che le rende un decimo. Arriva da fuori in gruppo; arancione con il bordo verde.</td></tr>
+<tr><td class=num>2026-12-22</td><td>Cibo elastico (solo nella versione C++): chi passa sposta i granuli di cibo, l&#x27;urto si propaga a quelli intorno, poi i granuli rimbalzano e tornano quasi al loro posto, se nessuno li ha mangiati. Da oggi si lavora solo sulla versione C++: quella Python resta ferma a prima di questa regola.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Versione C++ con SDL2 nella cartella cpp/: stesse regole, stesso disegno e stessi comandi, circa 20 volte più veloce. Le regole si cambiano in cpp/parametri.txt senza ricompilare. Le regole non sono cambiate e la versione Python resta.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Terzo blocco: l&#x27;elenco delle migliorie arriva a 200 (zolfo e chemiolitotrofi, riciclo di azoto e ferro, uccidi il vincitore, spegnitori di quorum, beta-lattamasi, notti fredde, vento di stagione, rete alimentare...). Le migliorie sono raggruppate per argomento.</td></tr>
 <tr><td class=num>2026-12-22</td><td>Natura: altre 89 migliorie (Bdellovibrio, fagi temperati, siringa T6SS, parete di Gram e capsula, azoto e azotofissatori, umidità, sale, sorgente calda, acclimatazione, fase stazionaria, corpi fruttiferi, vento sulle spore, protozoi che evolvono, notizie in diretta, record, indice di diversità, foto con F12).</td></tr>

@@ -50,6 +50,7 @@ I segui un batterio con il suo diario · U suoni ·
 
 - **Cibo**: esiste solo nelle oasi (60, raggruppate in 5 zone fertili), il resto è deserto. Il cibo mangiato ricresce nell'oasi con meno batteri; le oasi svuotate si seccano e ne nasce una nuova in un'area diversa. Nel deserto i batteri seguono il profumo delle oasi.
 - **Cibo elastico** (solo C++, parametri `FOOD_PUSH`... in `cpp/parametri.txt`): chi passa sposta i granuli, l'urto si propaga a quelli vicini, poi rimbalzano e tornano quasi al loro posto se non vengono mangiati.
+- **Forme dei cibi** (solo C++, `FOOD_SHAPE`): zuccheri a quadrifoglio, proteine ovali, grassi esagonali.
 - **Tipi di cibo**: zuccheri (verde, ×1), proteine (arancio, ×1.6, servono proteasi) e grassi (giallo, ×2.4, servono lipasi). I batteri imparano quale cibo rende di più e lo cercano.
 - **Colonie**: 5 colonie con nome, colore e specialità competono con le batteriocine, vanno in guerra, si alleano contro la più forte e si incrociano: gli ibridi fondano colonie e specie nuove.
 - **Fiumi**: separano le colonie; chi non sa nuotare annega; il nuoto si evolve (gene) e si impara attraversando.
@@ -74,6 +75,7 @@ I segui un batterio con il suo diario · U suoni ·
 - **Cannibali**: quando le prede scarseggiano alcuni carnivori mutano in cannibali (bordo giallo), che mangiano anche altri carnivori ma preferiscono sempre i vegetariani.
 - **Allarme e richiamo**: un vegetariano che vede un carnivoro dà l'allarme, che passa di compagno in compagno e fa fuggire tutti; un carnivoro che vede una preda richiama il branco, e il richiamo viene ripetuto dai compagni.
 - **Urti**: niente sovrapposizioni; dopo un urto il batterio sceglie la direzione più libera.
+- **Onnivori** (solo C++, parametri `OMNI_...`): una specie nuova, arancione con il bordo verde. Caccia come i carnivori; senza prede e con fame mangia anche il cibo vegetale, che le rende un decimo. Per dividersi le serve carne.
 - **Carnivori**: con il cibo scarso un vegetariano può mutare in carnivoro (rosso). I carnivori sono un po' più lenti (85%), catturano con un balzo e possono mangiare prede fino a 1,4 volte la loro taglia ma si segnalano le prede via radio, cacciano in branco e dividono il pasto.
 
 ## File

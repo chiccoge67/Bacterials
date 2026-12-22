@@ -172,7 +172,7 @@ Renderer::Cells Renderer::visible_cells(double cell, int gw, int gh, int margin)
     return c;
 }
 
-// CIBO: ogni cella mostra un granulo del colore del suo tipo, tanto più grande e
+// CIBO: ogni cella mostra un granulo con il colore e la forma del suo tipo, tanto più grande e
 // luminoso quanto più nutriente contiene, su un alone scuro. Si disegnano solo
 // le celle visibili, alla scala dello zoom.
 void Renderer::draw_food(const World &w) {
@@ -187,22 +187,44 @@ void Renderer::draw_food(const World &w) {
     scr.clear_clip();
 }
 
+// FORME DEI CIBI: il punto (x, y), dal centro del granulo, è dentro la forma?
+static bool in_grain(int shape, double x, double y, double rad) {
+    if (rad <= 0 || shape < 1 || shape > 3) return std::hypot(x, y) <= rad;      // tondo
+    const double u = std::fabs(x) / rad, v = std::fabs(y) / rad;
+    switch (shape) {
+        case 1:                                                                  // quadrifoglio: 4 foglie e il centro
+            return std::hypot(u - 0.49, v - 0.49) <= 0.45 || std::hypot(u, v) <= 0.32;
+        case 2: return u * u + v * v / (0.62 * 0.62) <= 0.92;                    // ovale
+        default: return v <= 0.82 && 0.866 * u + 0.5 * v <= 0.82;                // esagono
+    }
+}
+
 void Renderer::food_grains(const World &w, const Cells &c) {
     const int m = static_cast<int>(std::lround(C::FOOD_CELL * zoom));
-    // mezza larghezza del granulo per ogni livello e ogni riga della cella
-    std::vector<int> first(FOOD_LEVELS * m), last(FOOD_LEVELS * m, -1);
-    for (int k = 0; k < FOOD_LEVELS; k++) {
-        const double rad = m / 2.0 * std::sqrt(static_cast<double>(k) / (FOOD_LEVELS - 1)), mid = (m - 1) / 2.0;
-        for (int y = 0; y < m; y++)
-            for (int x = 0; x < m; x++)
-                if (std::hypot(x - mid, y - mid) <= rad) {
-                    if (last[k * m + y] < 0) first[k * m + y] = x;
-                    last[k * m + y] = x;
+    // strisce orizzontali (inizio, larghezza) di ogni riga del granulo, per ogni
+    // tipo di cibo e livello di grandezza
+    struct Span {
+        int y, x, w;
+    };
+    std::vector<Span> spans[3][FOOD_LEVELS];
+    const double mid = (m - 1) / 2.0;
+    for (int kind = 0; kind < 3; kind++)
+        for (int k = 0; k < FOOD_LEVELS; k++) {
+            const double rad = m / 2.0 * std::sqrt(static_cast<double>(k) / (FOOD_LEVELS - 1));
+            for (int y = 0; y < m; y++)
+                for (int x = 0, start = -1; x <= m; x++) {
+                    const bool in = x < m && in_grain(I(C::FOOD_SHAPE[kind]), x - mid, y - mid, rad);
+                    if (in && start < 0) start = x;
+                    if (!in && start >= 0) {
+                        spans[kind][k].push_back({y, start, x - start});
+                        start = -1;
+                    }
                 }
-    }
+        }
     struct Grain {
         Color color;
-        int x, y, rows, level;
+        int x, y, rows;
+        const std::vector<Span> *shape;
     };
     std::vector<Grain> grains;
     for (int i = c.i0; i < c.i1; i++)
@@ -226,13 +248,13 @@ void Renderer::food_grains(const World &w, const Cells &c) {
             const ElasticFood::Shift s = w.elastic.shift(i, j);
             const int dx = static_cast<int>(std::lround(s.x * zoom)), dy = static_cast<int>(std::lround(s.y * zoom));
             grains.push_back({{I(grain[0]), I(grain[1]), I(grain[2])}, cell.x + dx, cell.y + dy,
-                              dx || dy ? m : std::min(m, cell.h), static_cast<int>(f * (FOOD_LEVELS - 1) + 0.5) * m});
+                              dx || dy ? m : std::min(m, cell.h),
+                              &spans[static_cast<int>(w.food_kind(i, j))][static_cast<int>(f * (FOOD_LEVELS - 1) + 0.5)]});
         }
     // i granuli dopo tutti gli aloni, se no l'alone della cella dopo li coprirebbe
     for (const Grain &g : grains)
-        for (int y = 0; y < g.rows; y++)
-            if (last[g.level + y] >= 0)
-                scr.fill(g.color, {g.x + first[g.level + y], g.y + y, last[g.level + y] - first[g.level + y] + 1, 1});
+        for (const Span &p : *g.shape)
+            if (p.y < g.rows) scr.fill(g.color, {g.x + p.x, g.y + p.y, p.w, 1});
 }
 
 void Renderer::food_far(const World &w, const Cells &c) {

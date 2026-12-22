@@ -26,7 +26,8 @@ Per riavere un file pulito: cancellalo e lancia `./bacterials --scrivi parametri
 
 ## Cosa cambia rispetto a Python
 
-- **Cibo elastico** (`FOOD_PUSH` e seguenti): solo qui.
+- Solo qui: **cibo elastico** (`FOOD_PUSH` e seguenti), **onnivori** (`OMNI_...`) e
+  **forme dei cibi** (`FOOD_SHAPE`).
 - I salvataggi e i campioni della versione Python (`.pkl`) non si possono
   caricare: questa usa file suoi (`.bct` e `.bcc`), in `cpp/salvataggi/`.
 - Lo stesso seme dà una partita diversa da quella in Python (generatore di
@@ -59,6 +60,7 @@ python3 prove/confronto.py 21 200 --misto     # stessa partita, numero per numer
 python3 prove/confronto_foto.py 7 180 /tmp/foto --misto    # stesse schermate
 build/prova_salvataggio 5 100                # salvare, caricare, arena
 build/prova_cibo /tmp/film                    # cibo elastico, con i fotogrammi
+build/prova_onnivori                          # onnivori
 ```
 
 `confronto.py` mette in Python il generatore di numeri a caso del C++: così le due

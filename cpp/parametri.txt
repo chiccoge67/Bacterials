@@ -151,7 +151,8 @@ CANNIBAL_REVERT = 0.01              # probabilità che un cannibale torni carniv
 # Onnivori: una specie a sé. Cacciano come i carnivori; se non vedono prede e hanno
 # fame mangiano anche il cibo vegetale, che rende loro un decimo di una preda.
 OMNI_FOUNDERS = 12                  # onnivori del gruppo che arriva da fuori (0 = niente onnivori)
-OMNI_FIRST = 500                    # arrivano a questo tick, in un'oasi libera vicina alle colonie
+OMNI_FIRST = 500                    # arrivano a questo tick, nell'oasi con più prede
+OMNI_ARRIVE_DIST = 400              # a questa distanza dal suo centro
 OMNI_RETURN = 3000                  # se si estinguono, un altro gruppo arriva dopo questi tick
 OMNI_PLANT_ENERGY = 0.1             # energia dal cibo vegetale, rispetto alla stessa quantità presa da una preda
 OMNI_GRAZE_BELOW = 0.4              # senza prede in vista, comincia a mangiare vegetale sotto il 40% di energia...
@@ -462,6 +463,7 @@ IQ_EVERY = 500                      # ogni quanti tick si misura l'intelligenza 
 FOOD_KIND_ENERGY = 1, 1.6, 2.4      # energia di un'unità di cibo di quel tipo (× FOOD_TO_ENERGY)
 FOOD_KIND_SHARE = 0.55, 0.3, 0.15   # frequenza dei tipi nelle oasi nuove
 FOOD_KIND_COLOR = 95, 215, 90, 235, 140, 70, 240, 220, 90 # verde, arancio, giallo
+FOOD_SHAPE = 1, 2, 3                # forma dei granuli di ogni tipo: 0 tondo, 1 quadrifoglio, 2 ovale, 3 esagono
 DIGEST_MIN = 0.1                    # senza enzima si digerisce comunque il 10% di proteine e grassi
 ENZYME_COST = 0.012                 # costo per tick di ogni enzima (× gene)
 TASTE_LEARN = 0.05                  # RICERCA DEL CIBO MIGLIORE: velocità con cui impara quanto rende ogni tipo

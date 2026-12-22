@@ -249,6 +249,20 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
     `FOOD_PUSH = 0` spegne tutto. Popolazioni a 8000 tick (vegetariani e
     carnivori): seme 2 1065 e 210, seme 5 1126 e 149, seme 7 1125 e 150.
 
+34. Onnivori (solo C++, chiesto da Chicco): specie a sé, prevalentemente
+    carnivora (`Genome::omnivore`, sempre anche `predator`), arancione con bordo
+    verde. Un gruppo arriva da fuori (`World::omnivores_arrive`) con una colonia
+    sua; se si estingue ne arriva un altro. Senza prede (né viste né segnalate) e
+    con fame pascola (`Bacterium::grazing`, `hunting()`); il vegetale rende un
+    decimo (`OMNI_PLANT_ENERGY`) della stessa quantità presa da una preda. Per
+    dividersi serve carne (`meat`, `OMNI_MEAT_TO_DIVIDE`): scelta di Claude, se no
+    col metabolismo lento si moltiplicherebbero di solo vegetale. Radio e branco
+    separati dai carnivori; in `Stats` sono contati a parte. I carnivori restano
+    come prima (solo prede). A 8000 tick (vegetariani, carnivori, onnivori): seme 2
+    1073, 187, 15 (secondo gruppo); seme 5 1116, 159, 0; seme 7 1003, 232, 41.
+35. Forme dei cibi (solo C++, chiesto da Chicco): zuccheri a quadrifoglio, proteine
+    ovali, grassi esagonali (`FOOD_SHAPE`, `in_grain` in render.cpp). Solo disegno.
+
 ## Versione C++ (`cpp/`)
 
 - Un file C++ per ogni file Python, con gli stessi nomi (tabella in
@@ -262,7 +276,8 @@ X regioni isolate · M veloce · J CSV · I segui con diario · U suoni ·
 - Prove: `prove/parametri.py`, `prove/confronto.py` (stessa partita numero per
   numero: il C++ estrae i numeri a caso nello stesso ordine del Python;
   una regola spenta non deve estrarre numeri a caso, se no il confronto salta),
-  `prove/confronto_foto.py`, `build/prova_salvataggio`, `build/prova_cibo`. Il
+  `prove/confronto_foto.py`, `build/prova_salvataggio`, `build/prova_cibo`,
+  `build/prova_onnivori`. Il
   confronto con Python spegne le regole nate solo in C++ (`NEW_RULES` in
   `confronto.py`, `ONLY_CPP` in `parametri.py`): aggiungere lì ogni regola nuova.
 - I puntatori ai batteri morti valgono solo per pochi tick (`World::graveyard`):

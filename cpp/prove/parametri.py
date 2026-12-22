@@ -13,7 +13,7 @@ import config as C
 ONLY_CPP = ("FOOD_PUSH", "FOOD_PUSH_SIDE", "FOOD_SPRING", "FOOD_WAVE", "FOOD_WAVE_MIN", "FOOD_DAMPING",
             "FOOD_SHIFT_MAX", "FOOD_SETTLE", "FOOD_SETTLE_MAX",
             "OMNI_FOUNDERS", "OMNI_FIRST", "OMNI_ARRIVE_DIST", "OMNI_RETURN", "OMNI_PLANT_ENERGY", "OMNI_GRAZE_BELOW", "OMNI_GRAZE_STOP",
-            "OMNI_MEAT_TO_DIVIDE")
+            "OMNI_MEAT_TO_DIVIDE", "FOOD_SHAPE")
 FIXED = {"BRAIN_MAX_HIDDEN", "EYE_RAYS", "MEM_CELLS"}     # nel C++ sono in config.h (danno la forma al cervello)
 
 

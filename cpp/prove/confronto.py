@@ -31,7 +31,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-NEW_RULES = {"FOOD_PUSH": 0, "OMNI_FOUNDERS": 0}      # cibo elastico, onnivori
+NEW_RULES = {"FOOD_PUSH": 0, "OMNI_FOUNDERS": 0, "FOOD_SHAPE": "0, 0, 0"}   # cibo elastico, onnivori, forme
 NEW_STATS = {"onnivori"}          # colonne dello storico che Python non ha
 MASK = (1 << 64) - 1
 GAMMA = 0x9E3779B97F4A7C15
